@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""Draw a project's roadmap tree from roadmap.toml and its git history.
+
+roadmap.toml says what exists, roadmap/<id>.md holds the detail of a feature
+(what Claude builds from), roadmap/<id>*.png|webp|jpg|svg its pictures, and git
+says when. A commit belongs to a feature when its conventional scope is the
+feature id: ``fix(agenda): ...``.
+
+roadmap.toml may hold ``lang = "fr"``: the page and the messages are then in French.
+
+Usage: azimut.py [project] [--list | --check | --hook | --json | --stdout]
+       azimut.py --all [folder of projects]
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+import webbrowser
+from collections.abc import Callable
+from fnmatch import fnmatchcase
+from pathlib import Path
+from typing import Any
+
+STATUSES = ("idea", "planned", "active", "done", "retired")
+FIELDS = {
+    "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
+}  # fmt: skip
+IMAGES = {
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+}
+STEP = re.compile(r"^\s*- \[( |x)\] (.+)", re.MULTILINE)
+DECIDED = re.compile(r"^## (Decisions|Décisions)", re.MULTILINE)
+OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
+# git's well-known empty tree: what the first release is compared with
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
+HOOK = Path(__file__).with_name("commit-msg")
+SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
+
+
+Say = Callable[[str, str], str]
+
+
+def speak(lang: str) -> Say:
+    """Return the function that picks the English or the French text."""
+    return (lambda en, fr: fr) if lang == "fr" else (lambda en, fr: en)
+
+
+def git(root: Path, *args: str) -> str:
+    """Run a git command in the project and return its output."""
+    return subprocess.run(
+        ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def find_ref(root: Path, name: str) -> str | None:
+    """Return the most advanced of the local and remote branch of that name.
+
+    Full ref names on purpose: a directory called "dev" makes "dev" ambiguous.
+    """
+    refs = git(
+        root, "for-each-ref", "--format=%(refname)",
+        f"refs/heads/{name}", f"refs/remotes/origin/{name}",
+    ).split()  # fmt: skip
+    return max(
+        refs,
+        key=lambda ref: int(git(root, "rev-list", "--count", ref)),
+        default=None,
+    )
+
+
+def count_lines(root: Path, old: str, new: str) -> list[int]:
+    """Count the lines added and removed between two commits, lock files aside."""
+    added = removed = 0
+    for line in git(
+        root, "diff", "--numstat", old, new, "--", ".", ":!*lock*", ":!*.svg"
+    ).splitlines():
+        plus, minus, _ = line.split("\t", 2)
+        if plus != "-":  # binary file
+            added += int(plus)
+            removed += int(minus)
+    return [added, removed]
+
+
+def read_releases(root: Path, main: str) -> list[dict[str, Any]]:
+    """List what reached main: its tags and merges, with the commits each brought."""
+    tags: dict[str, tuple[str, str]] = {}
+    for record in git(
+        root,
+        "for-each-ref",
+        "refs/tags",
+        "--format=%(objecttype)%00%(objectname)%00%(*objectname)%00%(refname:short)"
+        "%00%(contents:subject)%0a%(contents:body)%01",
+    ).split("\x01"):
+        if record.strip():
+            kind, sha, target, name, message = record.lstrip("\n").split("\0", 4)
+            note = message.strip() if kind == "tag" else ""
+            tags[target or sha] = (name, "" if note == name else note)
+    parents: dict[str, list[str]] = {}
+    info: dict[str, tuple[str, str]] = {}
+    for line in git(root, "log", "--format=%H%x00%P%x00%as%x00%s", main).splitlines():
+        sha, parent_shas, date, subject = line.split("\0", 3)
+        parents[sha] = parent_shas.split()
+        info[sha] = (date, subject)
+    chain = []
+    sha = next(iter(parents), "")
+    while sha:
+        chain.append(sha)
+        sha = next(iter(parents[sha]), "")
+    releases: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    fresh: list[str] = []
+    previous = EMPTY_TREE
+    for sha in reversed(chain):
+        stack = [sha]
+        while stack:
+            commit = stack.pop()
+            if commit not in seen:
+                seen.add(commit)
+                fresh.append(commit[:7])
+                stack.extend(parents[commit])
+        if sha in tags or len(parents[sha]) > 1:
+            date, subject = info[sha]
+            tag, note = tags.get(sha, (None, ""))
+            releases.append(
+                {
+                    "date": date,
+                    "subject": subject,
+                    "tag": tag,
+                    "note": note,
+                    "lines": count_lines(root, previous, sha),
+                    "shas": fresh,
+                }
+            )
+            fresh = []
+            previous = sha
+    return releases
+
+
+def read_history(root: Path) -> dict[str, Any]:
+    """Read commits, releases and branches from git."""
+    main = find_ref(root, "main")
+    in_production = set(git(root, "rev-list", main).split()) if main else set()
+    log = git(
+        root, "log", "--branches", "--remotes", "--no-merges", "--reverse",
+        "--date-order", "--format=%H%x00%as%x00%s",
+    )  # fmt: skip
+    commits = []
+    for line in log.splitlines():
+        sha, date, subject = line.split("\0", 2)
+        match = SUBJECT.match(subject)
+        commits.append(
+            {
+                "sha": sha[:7],
+                "date": date,
+                "subject": subject,
+                "type": match["type"] if match else "",
+                "scope": match["scope"] if match else "",
+                "production": sha in in_production,
+            }
+        )
+    branches = git(
+        root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"
+    ).split()
+    unpushed = 0
+    if git(root, "remote").strip():
+        unpushed = int(
+            git(root, "rev-list", "--count", "--branches", "--not", "--remotes")
+        )
+    return {
+        "commits": commits,
+        "releases": read_releases(root, main) if main else [],
+        "branches": branches,
+        "unpushed": unpushed,
+        "uncommitted": len(git(root, "status", "--porcelain").splitlines()),
+    }
+
+
+def hook_target(root: Path) -> Path:
+    """Return where git looks for the commit-msg hook of this repository."""
+    folder = git(root, "rev-parse", "--git-path", "hooks").strip()
+    return root / folder / "commit-msg"
+
+
+def install_hook(root: Path, say: Say) -> int:
+    """Copy the commit-msg hook into the repository, never over someone else's."""
+    target = hook_target(root)
+    own = not target.exists() or "# azimut:" in target.read_text(encoding="utf-8")
+    if (
+        not own
+        or target.parent
+        != root / git(root, "rev-parse", "--git-common-dir").strip() / "hooks"
+    ):
+        print(
+            say(
+                f"This project has its own hooks ({target.parent}): add {HOOK} to them",
+                f"Ce projet a ses propres hooks ({target.parent}) : y ajouter {HOOK}",
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HOOK, target)
+    target.chmod(0o755)
+    print(target)
+    return 0
+
+
+def check_git(root: Path, branches: list[str], say: Say) -> list[str]:
+    """Report breaches of the branch rules since roadmap.toml exists."""
+    problems = []
+    target = hook_target(root)
+    if not target.exists() or target.read_bytes() != HOOK.read_bytes():
+        problems.append(
+            say(
+                "git rules hook missing or outdated: azimut.py --hook",
+                "hook des règles git absent ou périmé : azimut.py --hook",
+            )
+        )
+    if "dev" not in branches:
+        return [*problems, say("no dev branch", "pas de branche dev")]
+    dev = "refs/heads/dev"
+    trunk = set(git(root, "rev-list", "--first-parent", dev).split())
+    merged = git(
+        root, "for-each-ref", f"--merged={dev}", "refs/heads",
+        "--format=%(objectname) %(refname:lstrip=2)",
+    )  # fmt: skip
+    for line in merged.splitlines():
+        sha, branch = line.split()
+        # a branch just created still points at the trunk: it is not merged work
+        if WORK_BRANCH.match(branch) and sha not in trunk:
+            problems.append(
+                say(
+                    f"branch {branch} merged into dev, to delete",
+                    f"branche {branch} fusionnée dans dev, à supprimer",
+                )
+            )
+    adopted = git(
+        root, "log", "--diff-filter=A", "--format=%H", dev, "--", "roadmap.toml"
+    ).split()
+    if adopted:
+        direct = git(
+            root, "log", "--first-parent", "--no-merges", "--format=%h %s",
+            f"{adopted[-1]}..{dev}",
+        )  # fmt: skip
+        problems += [
+            say(
+                f"commit made directly on dev: {line}",
+                f"commit posé directement sur dev : {line}",
+            )
+            for line in direct.splitlines()
+            if re.match(r"(feat|fix)\b", line.split(" ", 1)[1])
+        ]
+    return problems
+
+
+def read_sheet(root: Path, name: str) -> dict[str, Any]:
+    """Read a feature's sheet, what it says is next or undecided, and its pictures."""
+    folder = root / "roadmap"
+    path = folder / f"{name}.md"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    steps = STEP.findall(text)
+    undecided = OPEN.search(text)
+    pictures = [
+        {
+            "caption": image.stem.removeprefix(name).strip("_").replace("_", " "),
+            "src": f"data:{IMAGES[image.suffix]};base64,"
+            + base64.b64encode(image.read_bytes()).decode(),
+        }
+        for image in sorted(folder.glob(f"{name}*"))
+        if image.suffix in IMAGES
+        if image.stem == name or image.stem.startswith(f"{name}__")
+    ]
+    return {
+        "sheet": text,
+        "steps": [sum(tick == "x" for tick, _ in steps), len(steps)],
+        "next": next((step for tick, step in steps if tick == " "), None),
+        "ready": bool(DECIDED.search(text)),
+        "open": len(re.findall(r"^- ", undecided[1], re.MULTILINE)) if undecided else 0,
+        "pictures": pictures,
+    }
+
+
+def build(root: Path) -> tuple[dict[str, Any], list[str]]:
+    """Merge roadmap.toml with git; return the page data and the problems found."""
+    roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    features: list[dict[str, Any]] = roadmap.get("feature", [])
+    areas: list[dict[str, Any]] = roadmap.get("area", [])
+    area_ids = {area.get("id") for area in areas}
+    say = speak(roadmap.get("lang", "en"))
+    history = read_history(root)
+    problems = check_git(root, history["branches"], say)
+    by_id: dict[str, dict[str, Any]] = {}
+    for feature in features:
+        name = feature.get("id", "?")
+        if name in by_id:
+            problems.append(
+                say(f"{name}: duplicate id", f"{name} : identifiant en double")
+            )
+        by_id[name] = feature
+        if unknown := set(feature) - FIELDS:
+            problems.append(
+                say(
+                    f"{name}: unknown field {', '.join(sorted(unknown))}",
+                    f"{name} : champ inconnu {', '.join(sorted(unknown))}",
+                )
+            )
+        if not feature.get("id") or not feature.get("title"):
+            problems.append(
+                say(
+                    f"{name}: id and title are required",
+                    f"{name} : id et title sont obligatoires",
+                )
+            )
+        if feature.get("status") not in STATUSES:
+            problems.append(
+                say(
+                    f"{name}: status must be one of {', '.join(STATUSES)}",
+                    f"{name} : status doit valoir {', '.join(STATUSES)}",
+                )
+            )
+        if areas and feature.get("area") not in area_ids:
+            problems.append(
+                say(
+                    f"{name}: area missing or unknown",
+                    f"{name} : partie « area » absente ou inconnue",
+                )
+            )
+            feature["area"] = areas[0].get("id")
+        feature.update(read_sheet(root, name))
+    if (root / "roadmap").is_dir():
+        for sheet in sorted((root / "roadmap").glob("*.md")):
+            if sheet.stem not in by_id:
+                problems.append(
+                    say(
+                        f"sheet roadmap/{sheet.name} without a feature",
+                        f"fiche roadmap/{sheet.name} sans feature",
+                    )
+                )
+
+    claimed: set[str] = set()
+    for name, feature in by_id.items():
+        seen = {name}
+        parent = feature.get("parent")
+        while parent:
+            if parent not in by_id or parent in seen:
+                reason = (
+                    say("loops", "en boucle")
+                    if parent in seen
+                    else say("unknown", "inconnu")
+                )
+                problems.append(
+                    say(
+                        f"{name}: parent {parent} {reason}",
+                        f"{name} : parent {parent} {reason}",
+                    )
+                )
+                feature["parent"] = None
+                break
+            seen.add(parent)
+            parent = by_id[parent].get("parent")
+
+        scopes = [name, *feature.get("scopes", [])]
+        feature["commits"] = [
+            commit
+            for commit in history["commits"]
+            if any(fnmatchcase(commit["scope"], scope) for scope in scopes)
+        ]
+        claimed.update(commit["sha"] for commit in feature["commits"])
+        feature["branches"] = [
+            branch
+            for branch in history["branches"]
+            if re.fullmatch(
+                rf"(feature|fix|experiment)/{re.escape(name)}(_.*)?", branch
+            )
+        ]
+        status = feature.get("status")
+        started = bool(feature["commits"] or feature["branches"])
+        if status == "done" and not feature.get("delivered"):
+            problems.append(
+                say(
+                    f"{name}: done without a 'delivered' date",
+                    f"{name} : livrée sans date « delivered »",
+                )
+            )
+        if status in ("idea", "planned") and started:
+            problems.append(
+                say(
+                    f"{name}: work started but status = {status}",
+                    f"{name} : travail commencé mais status = {status}",
+                )
+            )
+        if status == "active" and not started:
+            problems.append(
+                say(
+                    f"{name}: active without a commit or a branch",
+                    f"{name} : active sans commit ni branche",
+                )
+            )
+        if status == "active" and not feature["sheet"]:
+            problems.append(
+                say(
+                    f"{name}: active without a sheet roadmap/{name}.md",
+                    f"{name} : en cours sans fiche roadmap/{name}.md",
+                )
+            )
+        done, total = feature["steps"]
+        if status == "done" and done < total:
+            problems.append(
+                say(
+                    f"{name}: done with {total - done} unticked step(s)",
+                    f"{name} : livrée avec {total - done} étape(s) non cochée(s)",
+                )
+            )
+
+    orphans = sorted(
+        {
+            commit["scope"]
+            for commit in history["commits"]
+            if commit["type"] in ("feat", "fix") and commit["scope"]
+            if commit["sha"] not in claimed
+        }
+    )
+    if orphans:
+        problems.append(
+            say(
+                f"commits outside the roadmap, scopes: {', '.join(orphans)}",
+                f"commits hors roadmap, scopes : {', '.join(orphans)}",
+            )
+        )
+    data = {
+        "lang": roadmap.get("lang", "en"),
+        "project": roadmap.get("project", root.name),
+        "summary": roadmap.get("summary", ""),
+        "today": dt.date.today(),
+        "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
+        "features": features,
+        "releases": history["releases"],
+        "unpushed": history["unpushed"],
+        "uncommitted": history["uncommitted"],
+        "last": max((commit["date"] for commit in history["commits"]), default=None),
+        "problems": problems,
+    }
+    return data, problems
+
+
+def summarize(data: dict[str, Any]) -> dict[str, Any]:
+    """Keep what the pane and the page of all projects show."""
+    kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
+            "ready")  # fmt: skip
+    copied = ("lang", "project", "summary", "areas", "unpushed", "uncommitted", "last",
+              "problems")  # fmt: skip
+    return {
+        **{key: data[key] for key in copied},
+        "features": [{key: f.get(key) for key in kept} for f in data["features"]],
+        "to_release": len(
+            {
+                commit["sha"]
+                for feature in data["features"]
+                for commit in feature["commits"]
+                if not commit["production"]
+            }
+        ),
+        "version": next(
+            (r["tag"] for r in reversed(data["releases"]) if r["tag"]), None
+        ),
+    }
+
+
+def render(data: dict[str, Any], template: str = "project.html") -> str:
+    """Return a standalone HTML page."""
+    # "<" escaped so that no commit subject can close the script element
+    payload = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c")
+    folder = Path(__file__).parent
+    page = (folder / template).read_text(encoding="utf-8")
+    for mark, name in (("__CSS__", "common.css"), ("__JS__", "common.js")):
+        page = page.replace(mark, (folder / name).read_text(encoding="utf-8"))
+    return page.replace("__DATA__", payload)
+
+
+def write_page(name: str, html: str) -> Path:
+    """Write a page in the cache folder and return its path."""
+    page = cache_folder() / f"{name}.html"
+    page.write_text(html, encoding="utf-8")
+    return page
+
+
+def cache_folder() -> Path:
+    """Return the folder of the generated pages."""
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "azimut"
+    cache.mkdir(parents=True, exist_ok=True)
+    return cache
+
+
+def write_all(folder: Path) -> Path:
+    """Write the page of every project of a folder, and the one that gathers them."""
+    projects, broken = [], []
+    for path in sorted(folder.glob("*/roadmap.toml")):
+        root = path.parent
+        try:
+            data, _ = build(root)
+        except (tomllib.TOMLDecodeError, subprocess.CalledProcessError) as error:
+            broken.append(f"{root.name}: {error}")
+            continue
+        write_page(root.name, render(data | {"index": True}))
+        projects.append(summarize(data) | {"page": f"{root.name}.html"})
+    projects.sort(key=lambda project: project["last"] or "", reverse=True)
+    others = sorted(
+        path.parent.name
+        for path in folder.glob("*/.git")
+        if not (path.parent / "roadmap.toml").exists()
+    )
+    for problem in broken:
+        print(f"! {problem}", file=sys.stderr)
+    everything = {
+        "lang": projects[0]["lang"] if projects else "en",
+        "today": dt.date.today(),
+        "projects": projects,
+        "others": others,
+        "broken": broken,
+    }
+    return write_page("index", render(everything, "projects.html"))
+
+
+def show(page: Path, quiet: bool) -> int:
+    """Print where the page is and open it."""
+    print(page)
+    if not quiet:
+        webbrowser.open(page.as_uri())
+    return 0
+
+
+def main() -> int:
+    """Run the command line."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("project", nargs="?", default=".", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="print the feature ids")
+    mode.add_argument("--check", action="store_true", help="only report problems")
+    mode.add_argument("--hook", action="store_true", help="install the git rules")
+    mode.add_argument("--json", action="store_true", help="print a summary as JSON")
+    mode.add_argument("--all", action="store_true", help="all projects of a folder")
+    mode.add_argument("--stdout", action="store_true", help="print the page")
+    parser.add_argument("--no-open", action="store_true", help="write, do not open")
+    args = parser.parse_args()
+
+    if args.all:
+        folder = args.project.resolve()
+        if (folder / ".git").exists():  # run from a project: its neighbours
+            folder = folder.parent
+        return show(write_all(folder), args.no_open)
+    root = Path(git(args.project, "rev-parse", "--show-toplevel").strip())
+    if not (root / "roadmap.toml").exists():
+        print(f"No roadmap.toml in {root}", file=sys.stderr)
+        return 2
+    if args.hook:
+        text = (root / "roadmap.toml").read_text(encoding="utf-8")
+        return install_hook(root, speak(tomllib.loads(text).get("lang", "en")))
+    data, problems = build(root)
+    if args.list:
+        for feature in data["features"]:
+            print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")
+        return 0
+    if args.json:
+        json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)
+        return 0
+    for problem in problems:
+        print(f"! {problem}", file=sys.stderr)
+    if args.check:
+        return 1 if problems else 0
+    if args.stdout:
+        sys.stdout.write(render(data))
+        return 0
+    data["index"] = (cache_folder() / "index.html").exists()
+    return show(write_page(root.name, render(data)), args.no_open)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
