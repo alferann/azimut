@@ -28,6 +28,7 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
+| `/azimut theme <neon\|eclipse>` | Sets the look of the pages |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
 | `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut-new` | Starts a project from nothing |
@@ -92,6 +93,13 @@ Dates, versions and what is in production are never written by hand: they are re
 The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
 the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
+## Themes
+
+**Neon**, the default, is the one in the pictures above. **Eclipse** has near-black surfaces, rounded cards, wide titles and a halo behind the header. `/azimut theme eclipse` sets
+it for all your projects; the switch at the top right of a page tries it for that visit. The state colors are the same in both.
+
+![The same project in the Eclipse theme](docs/eclipse.webp)
+
 ## Git
 
 ```text
@@ -138,3 +146,5 @@ To [GSD](https://github.com/open-gsd/gsd-core), for the discussion before the co
 ## License
 
 [CC BY-NC 4.0](LICENSE): use it and adapt it with credit, not for commercial purposes.
+
+The Archivo font in `skills/azimut` has [its own license](skills/azimut/archivo_OFL.txt), the SIL Open Font License.

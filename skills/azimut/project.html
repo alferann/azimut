@@ -1,22 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="__THEME__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Azimut</title>
 <style>
 __CSS__
+__ECLIPSE__
 nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line-2); }
-nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 14px var(--mono); }
+nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 600 14px var(--title); }
 nav button:hover { color: var(--ink); }
-nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
+nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
 #overview, #timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
 /* Overview: now */
 #now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #now > div { padding: 14px 10px 14px 18px; }
 #now > div + div { border-left: 1px solid var(--line); }
-#now h3 { margin-bottom: 6px; font: 13px var(--mono); }
+#now h3 { margin-bottom: 6px; font: 600 13px var(--title); }
 .task { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 8px; width: 100%; padding: 7px 8px; margin-left: -8px; }
 .task:hover, .chip:hover { background: var(--raise); }
 .task .sub { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -50,11 +51,11 @@ nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
 #git .scroll { scrollbar-width: none; }
 .name { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px 0 18px; }
 .name .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name.head { font: 600 13px var(--mono); background: var(--head); }
+.name.head { font: 600 13px var(--title); background: var(--head); }
 .name.git { height: 52px; justify-content: space-between; }
 button.name:hover { background: var(--raise); }
 svg { display: block; }
-svg text { fill: var(--ink-2); font: 11px var(--mono); }
+svg text { fill: var(--ink-2); font: 11px var(--label); }
 svg .hit { fill: transparent; cursor: pointer; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -64,7 +65,7 @@ svg .hit { fill: transparent; cursor: pointer; }
 .panel > header + .version { border-top: 0; }
 .version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; cursor: pointer; list-style: none; }
 .version > summary:hover, .version[open] > summary { background: var(--raise); }
-.version > summary::after { content: "+"; font-family: var(--mono); color: var(--ink-2); }
+.version > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
 .version[open] > summary::after { content: "−"; }
 .version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .version .what span { display: inline-flex; gap: 6px; }
@@ -84,29 +85,29 @@ dialog::backdrop { background: #04060bcc; }
 dialog > header { position: sticky; top: 0; z-index: 1; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
 dialog > header h2 { font-size: 19px; }
 .button { flex: none; padding: 5px 12px; border: 1px solid var(--line-2); font-size: 13px; }
-.button:hover { border-color: var(--done); }
+.button:hover { border-color: var(--accent); }
 #sheet { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
 #body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
 #body .lead { font-size: 16px; }
 #body figure { margin: 4px 0; }
 #body img { display: block; max-width: 100%; border: 1px solid var(--line-2); }
 #body figcaption { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
-#body h3 { margin-top: 12px; font: 600 14px var(--mono); color: var(--done); }
+#body h3 { margin-top: 12px; font: 600 14px var(--title); color: var(--accent); }
 #body :is(p, ul, ol) { max-width: 76ch; }
 #body :is(ul, ol) { padding-left: 20px; }
 #body ul.commits { padding: 0; max-width: none; }
 #body li + li { margin-top: 3px; }
 #body li.step { list-style: none; margin-left: -20px; }
 #body summary { cursor: pointer; }
-#body code { font: 12px var(--mono); }
-#body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--mono); }
+#body code { font: 12px var(--code); }
+#body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--code); }
 #body table { border-collapse: collapse; font-size: 13px; }
 #body :is(th, td) { padding: 4px 10px; border: 1px solid var(--line-2); text-align: left; vertical-align: top; }
-.warn { padding: 10px 14px; border: 1px solid #e0a02a66; background: #e0a02a12; }
+.warn { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--review) 40%, transparent); background: color-mix(in srgb, var(--review) 7%, transparent); }
 .warn strong { color: var(--review); }
-#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: #0c111b; }
-#side h3 { margin-bottom: 4px; font: 12px var(--mono); color: var(--ink-2); }
-#side .button { width: 100%; font: 12px var(--mono); overflow-wrap: anywhere; }
+#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: var(--side); }
+#side h3 { margin-bottom: 4px; font: 12px var(--label); color: var(--ink-2); }
+#side .button { width: 100%; font: 12px var(--code); overflow-wrap: anywhere; }
 #side .mark { display: inline-block; }
 #tip { position: fixed; z-index: 2; pointer-events: none; max-width: 380px; padding: 8px 11px; font-size: 12px; background: var(--raise); border: 1px solid var(--line-2); }
 
@@ -127,7 +128,7 @@ dialog > header h2 { font-size: 19px; }
 </style>
 </head>
 <body>
-<button type="button" id="lang" class="mono"></button>
+<div id="choices" class="mono"><button type="button" id="theme"></button><button type="button" id="lang"></button></div>
 <main>
   <header id="top">
     <div><a id="all" class="mono muted" href="index.html" data-fr="← tous les projets" hidden>← all projects</a><h1 id="title"></h1><p id="summary" class="muted"></p></div>
@@ -197,7 +198,7 @@ const waiting = features.reduce((n, f) => n + f.waiting, 0);
 document.title = `${data.project} · Azimut`;
 $("title").textContent = data.project;
 $("all").hidden = !data.index;
-$("all").href += `?lang=${lang}`;
+$("all").href += choices;
 $("summary").textContent = data.summary;
 q(".cells").append(...counted.map((f) => el("i", "", { className: f.status, title: f.title })));
 $("counts").append(el("b", `${inOrder("done").length}/${counted.length} ${say("delivered", "livrées")}`), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
@@ -522,11 +523,12 @@ const views = [...document.querySelectorAll("nav button")];
 function showView(name) {
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
-  try { history.replaceState(null, "", `#${name}`); } catch { /* refused in some embedded views */ }
+  try { history.replaceState(null, "", `#/${name}`); } catch { /* refused in some embedded views */ }
   if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
-showView(views.some((button) => button.dataset.view === location.hash.slice(1)) ? location.hash.slice(1) : "overview");
+// "#/name", not "#name": the browser would scroll to the element of that id
+showView(views.find((button) => `#/${button.dataset.view}` === location.hash)?.dataset.view ?? "overview");
 </script>
 </body>
 </html>

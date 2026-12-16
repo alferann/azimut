@@ -77,7 +77,8 @@ parent = "commands"
 id = "themes"
 title = "Themes"
 area = "see"
-status = "active"
+status = "done"
+delivered = 2026-12-16
 goal = "Read the pages in the look you prefer, Neon or Eclipse."
 parent = "pages"
 
