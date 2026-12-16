@@ -1,4 +1,4 @@
-/* Neon, the default look. Another theme overrides it, see eclipse.css */
+/* Neon, the default look. Another theme overrides it, see graphite.css */
 :root {
   color-scheme: dark;
   --bg: #080b12; --panel: #0f1420; --head: #131a29; --raise: #172033; --side: #0c111b; --line: #1e293c; --line-2: #35465f;
@@ -20,6 +20,7 @@ button { border: 0; background: none; color: inherit; font: inherit; text-align:
 
 #choices { position: absolute; top: 12px; right: 28px; display: flex; gap: 18px; color: var(--ink-2); }
 #choices button:hover { color: var(--ink); }
+@media (max-width: 900px) { main { padding-top: 34px; } }
 
 /* Header */
 #top { display: flex; flex-wrap: wrap; gap: 16px 48px; align-items: end; justify-content: space-between; }
@@ -30,7 +31,10 @@ h1 { font: 600 26px/1.2 var(--title); }
 .cells i { flex: 1; height: 10px; background: var(--line-2); }
 .cells i.done { background: var(--done); }
 .cells i.active { background: var(--active); box-shadow: 0 0 10px color-mix(in srgb, var(--active) 50%, transparent); }
-#progress b { color: var(--ink); font-weight: 600; }
+#progress .score { color: var(--ink); font-weight: 600; }
+.score b { font-weight: inherit; }
+/* headings a table has no use for, but cards do */
+.cap { display: none; }
 
 /* Panels: one frame per set of information, marked by two lit corners */
 .panel { position: relative; min-width: 0; background: var(--panel); border: 1px solid var(--line); }

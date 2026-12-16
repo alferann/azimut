@@ -6,7 +6,6 @@
 <title>Azimut</title>
 <style>
 __CSS__
-__ECLIPSE__
 nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line-2); }
 nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 600 14px var(--title); }
 nav button:hover { color: var(--ink); }
@@ -29,12 +28,14 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 
 /* Overview: one row per part, one column per state */
 #parts { display: grid; grid-template-columns: minmax(210px, 1.1fr) repeat(4, minmax(0, 1.25fr)); }
-#parts > * { padding: 12px 14px; border-top: 1px solid var(--line); min-width: 0; }
-#parts > .col { padding-block: 9px; border-top: 0; color: var(--ink-2); }
-#parts > :not(:nth-child(5n + 1)) { border-left: 1px solid var(--line); }
-#parts > :nth-child(5n + 1) { padding-left: 18px; }
+#parts > section { display: contents; }
+#parts > section > * { padding: 12px 14px; border-top: 1px solid var(--line); min-width: 0; }
+#parts .col { padding-block: 9px; border-top: 0; color: var(--ink-2); }
+#parts > section > :not(:first-child) { border-left: 1px solid var(--line); }
+#parts > section > :first-child { padding-left: 18px; }
 #parts .part { background: var(--head); }
 #parts .part h3 { font-size: 15px; }
+#parts .part .score { display: none; }
 #parts .bar { display: flex; gap: 2px; margin-top: 10px; }
 #parts .bar i { flex: 1; max-width: 26px; height: 5px; background: var(--line-2); }
 #parts .bar i.done { background: var(--done); }
@@ -117,14 +118,15 @@ dialog > header h2 { font-size: 19px; }
   #now, #sheet, #parts { grid-template-columns: minmax(0, 1fr); }
   #now > div + div { border-left: 0; border-top: 1px solid var(--line); }
   #side { border-left: 0; border-top: 1px solid var(--line); }
-  #parts > .col, #parts > .empty { display: none; }
-  #parts > :not(:nth-child(5n + 1)) { border-left: 0; }
-  #parts > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
+  #parts .col, #parts .empty { display: none; }
+  #parts > section > :not(:first-child) { border-left: 0; }
+  #parts > section > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
   .name .mono { display: none; }
   .version > summary { grid-template-columns: 90px minmax(0, 1fr) 14px; gap: 10px; }
   .version > summary .size { display: none; }
   .version .inside { padding-left: 18px; }
 }
+__GRAPHITE__
 </style>
 </head>
 <body>
@@ -201,7 +203,7 @@ $("all").hidden = !data.index;
 $("all").href += choices;
 $("summary").textContent = data.summary;
 q(".cells").append(...counted.map((f) => el("i", "", { className: f.status, title: f.title })));
-$("counts").append(el("b", `${inOrder("done").length}/${counted.length} ${say("delivered", "livrées")}`), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
+$("counts").append(score(inOrder("done").length, counted.length), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
   ...(data.to_release ? [` · ${plural(data.to_release, "commit")} ${say("to release", "à mettre en production")}`] : []));
 const local = [data.unpushed && `${plural(data.unpushed, "commit")} ${say("only on this computer", "sans copie hors de ce PC")}`,
   data.uncommitted && `${plural(data.uncommitted, say("file", "fichier"))} ${say("not committed", data.uncommitted > 1 ? "non commités" : "non commité")}`].filter(Boolean);
@@ -225,20 +227,22 @@ column(say("To review", "À revoir"), features.filter((f) => f.points.length).ma
 
 // Overview: parts. Every part has the same shape, whatever it holds.
 const COLUMNS = [["done", say("Delivered", "Livré")], ["active", STATE.active], ["planned", STATE.planned], ["idea", say("Ideas", "Idées")]];
-$("parts").append(el("div", say("Part", "Partie"), { className: "col mono" }), ...COLUMNS.map(([, label]) => el("div", label, { className: "col mono" })));
+$("parts").append(el("section", "", {}, el("div", say("Part", "Partie"), { className: "col mono" }), ...COLUMNS.map(([, label]) => el("div", label, { className: "col mono" }))));
 const flag = () => el("span", "⚠", { className: "flag", title: say("To review or to decide", "À revoir ou à décider") });
 const chip = (f) => el("button", "", { type: "button", className: `chip ${f.status}`, onclick: () => openFeature(f), title: f.goal ?? "" },
   mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
 data.areas.forEach((area) => {
   const scope = counted.filter((f) => area.features.includes(f));
-  const bar = el("div", "", { className: "bar", title: `${scope.filter((f) => f.status === "done").length}/${scope.length} ${say("delivered", "livrées")}` },
+  const delivered = scope.filter((f) => f.status === "done").length;
+  const bar = el("div", "", { className: "bar", title: `${delivered}/${scope.length} ${say("delivered", "livrées")}` },
     ...scope.map((f) => el("i", "", { className: f.status })));
-  $("parts").append(el("div", "", { className: "part" }, el("h3", area.title ?? data.project), el("p", area.summary, { className: "muted" }), bar));
-  COLUMNS.forEach(([status]) => {
+  const part = el("section", "", {}, el("div", "", { className: "part" }, el("h3", area.title ?? data.project), el("p", area.summary, { className: "muted" }), score(delivered, scope.length), bar));
+  $("parts").append(part);
+  COLUMNS.forEach(([status, label]) => {
     const list = inOrder(status).filter((f) => area.features.includes(f)).map(chip);
-    const cell = el("div", "", { className: list.length ? "list" : "list empty" }, ...list.slice(0, 6));
+    const cell = el("div", "", { className: list.length ? "list" : "list empty" }, cap(label), ...list.slice(0, 6));
     if (list.length > 6) cell.append(el("details", "", {}, el("summary", say(`and ${list.length - 6} more`, `et ${plural(list.length - 6, "autre")}`), { className: "mono" }), ...list.slice(6)));
-    $("parts").append(cell);
+    part.append(cell);
   });
 });
 
