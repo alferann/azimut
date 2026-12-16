@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="__THEME__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,16 +7,16 @@
 <style>
 __CSS__
 nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line-2); }
-nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 14px var(--mono); }
+nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 600 14px var(--title); }
 nav button:hover { color: var(--ink); }
-nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
+nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
 #overview, #timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
 /* Overview: now */
 #now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #now > div { padding: 14px 10px 14px 18px; }
 #now > div + div { border-left: 1px solid var(--line); }
-#now h3 { margin-bottom: 6px; font: 13px var(--mono); }
+#now h3 { margin-bottom: 6px; font: 600 13px var(--title); }
 .task { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 8px; width: 100%; padding: 7px 8px; margin-left: -8px; }
 .task:hover, .chip:hover { background: var(--raise); }
 .task .sub { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -28,12 +28,14 @@ nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
 
 /* Overview: one row per part, one column per state */
 #parts { display: grid; grid-template-columns: minmax(210px, 1.1fr) repeat(4, minmax(0, 1.25fr)); }
-#parts > * { padding: 12px 14px; border-top: 1px solid var(--line); min-width: 0; }
-#parts > .col { padding-block: 9px; border-top: 0; color: var(--ink-2); }
-#parts > :not(:nth-child(5n + 1)) { border-left: 1px solid var(--line); }
-#parts > :nth-child(5n + 1) { padding-left: 18px; }
+#parts > section { display: contents; }
+#parts > section > * { padding: 12px 14px; border-top: 1px solid var(--line); min-width: 0; }
+#parts .col { padding-block: 9px; border-top: 0; color: var(--ink-2); }
+#parts > section > :not(:first-child) { border-left: 1px solid var(--line); }
+#parts > section > :first-child { padding-left: 18px; }
 #parts .part { background: var(--head); }
 #parts .part h3 { font-size: 15px; }
+#parts .part .score { display: none; }
 #parts .bar { display: flex; gap: 2px; margin-top: 10px; }
 #parts .bar i { flex: 1; max-width: 26px; height: 5px; background: var(--line-2); }
 #parts .bar i.done { background: var(--done); }
@@ -47,14 +49,18 @@ nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
 .chart { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
 .names { padding-top: 28px; border-right: 1px solid var(--line); }
 .scroll { overflow-x: auto; }
+.scroll.moved { mask: linear-gradient(90deg, transparent, #000 40px); }
 #git .scroll { scrollbar-width: none; }
 .name { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px 0 18px; }
 .name .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name.head { font: 600 13px var(--mono); background: var(--head); }
+.name.head { font: 600 13px var(--title); background: var(--head); }
 .name.git { height: 52px; justify-content: space-between; }
 button.name:hover { background: var(--raise); }
 svg { display: block; }
-svg text { fill: var(--ink-2); font: 11px var(--mono); }
+.scroll > svg { min-width: 100%; }
+svg text { fill: var(--ink-2); font: 11px var(--label); }
+/* readable over the lines it crosses */
+svg .version-name { fill: var(--ink); stroke: var(--panel); stroke-width: 5px; paint-order: stroke; }
 svg .hit { fill: transparent; cursor: pointer; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -64,7 +70,7 @@ svg .hit { fill: transparent; cursor: pointer; }
 .panel > header + .version { border-top: 0; }
 .version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; cursor: pointer; list-style: none; }
 .version > summary:hover, .version[open] > summary { background: var(--raise); }
-.version > summary::after { content: "+"; font-family: var(--mono); color: var(--ink-2); }
+.version > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
 .version[open] > summary::after { content: "−"; }
 .version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .version .what span { display: inline-flex; gap: 6px; }
@@ -84,29 +90,29 @@ dialog::backdrop { background: #04060bcc; }
 dialog > header { position: sticky; top: 0; z-index: 1; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
 dialog > header h2 { font-size: 19px; }
 .button { flex: none; padding: 5px 12px; border: 1px solid var(--line-2); font-size: 13px; }
-.button:hover { border-color: var(--done); }
+.button:hover { border-color: var(--accent); }
 #sheet { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
 #body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
 #body .lead { font-size: 16px; }
 #body figure { margin: 4px 0; }
 #body img { display: block; max-width: 100%; border: 1px solid var(--line-2); }
 #body figcaption { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
-#body h3 { margin-top: 12px; font: 600 14px var(--mono); color: var(--done); }
+#body h3 { margin-top: 12px; font: 600 14px var(--title); color: var(--accent); }
 #body :is(p, ul, ol) { max-width: 76ch; }
 #body :is(ul, ol) { padding-left: 20px; }
 #body ul.commits { padding: 0; max-width: none; }
 #body li + li { margin-top: 3px; }
 #body li.step { list-style: none; margin-left: -20px; }
 #body summary { cursor: pointer; }
-#body code { font: 12px var(--mono); }
-#body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--mono); }
+#body code { font: 12px var(--code); }
+#body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--code); }
 #body table { border-collapse: collapse; font-size: 13px; }
 #body :is(th, td) { padding: 4px 10px; border: 1px solid var(--line-2); text-align: left; vertical-align: top; }
-.warn { padding: 10px 14px; border: 1px solid #e0a02a66; background: #e0a02a12; }
+.warn { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--review) 40%, transparent); background: color-mix(in srgb, var(--review) 7%, transparent); }
 .warn strong { color: var(--review); }
-#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: #0c111b; }
-#side h3 { margin-bottom: 4px; font: 12px var(--mono); color: var(--ink-2); }
-#side .button { width: 100%; font: 12px var(--mono); overflow-wrap: anywhere; }
+#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: var(--side); }
+#side h3 { margin-bottom: 4px; font: 12px var(--label); color: var(--ink-2); }
+#side .button { width: 100%; font: 12px var(--code); overflow-wrap: anywhere; }
 #side .mark { display: inline-block; }
 #tip { position: fixed; z-index: 2; pointer-events: none; max-width: 380px; padding: 8px 11px; font-size: 12px; background: var(--raise); border: 1px solid var(--line-2); }
 
@@ -116,18 +122,19 @@ dialog > header h2 { font-size: 19px; }
   #now, #sheet, #parts { grid-template-columns: minmax(0, 1fr); }
   #now > div + div { border-left: 0; border-top: 1px solid var(--line); }
   #side { border-left: 0; border-top: 1px solid var(--line); }
-  #parts > .col, #parts > .empty { display: none; }
-  #parts > :not(:nth-child(5n + 1)) { border-left: 0; }
-  #parts > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
+  #parts .col, #parts .empty { display: none; }
+  #parts > section > :not(:first-child) { border-left: 0; }
+  #parts > section > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
   .name .mono { display: none; }
   .version > summary { grid-template-columns: 90px minmax(0, 1fr) 14px; gap: 10px; }
   .version > summary .size { display: none; }
   .version .inside { padding-left: 18px; }
 }
+__GRAPHITE__
 </style>
 </head>
 <body>
-<button type="button" id="lang" class="mono"></button>
+<div id="choices" class="mono"><button type="button" id="theme"></button><button type="button" id="lang"></button></div>
 <main>
   <header id="top">
     <div><a id="all" class="mono muted" href="index.html" data-fr="← tous les projets" hidden>← all projects</a><h1 id="title"></h1><p id="summary" class="muted"></p></div>
@@ -197,10 +204,10 @@ const waiting = features.reduce((n, f) => n + f.waiting, 0);
 document.title = `${data.project} · Azimut`;
 $("title").textContent = data.project;
 $("all").hidden = !data.index;
-$("all").href += `?lang=${lang}`;
+$("all").href += choices;
 $("summary").textContent = data.summary;
 q(".cells").append(...counted.map((f) => el("i", "", { className: f.status, title: f.title })));
-$("counts").append(el("b", `${inOrder("done").length}/${counted.length} ${say("delivered", "livrées")}`), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
+$("counts").append(score(inOrder("done").length, counted.length), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
   ...(data.to_release ? [` · ${plural(data.to_release, "commit")} ${say("to release", "à mettre en production")}`] : []));
 const local = [data.unpushed && `${plural(data.unpushed, "commit")} ${say("only on this computer", "sans copie hors de ce PC")}`,
   data.uncommitted && `${plural(data.uncommitted, say("file", "fichier"))} ${say("not committed", data.uncommitted > 1 ? "non commités" : "non commité")}`].filter(Boolean);
@@ -224,35 +231,40 @@ column(say("To review", "À revoir"), features.filter((f) => f.points.length).ma
 
 // Overview: parts. Every part has the same shape, whatever it holds.
 const COLUMNS = [["done", say("Delivered", "Livré")], ["active", STATE.active], ["planned", STATE.planned], ["idea", say("Ideas", "Idées")]];
-$("parts").append(el("div", say("Part", "Partie"), { className: "col mono" }), ...COLUMNS.map(([, label]) => el("div", label, { className: "col mono" })));
+$("parts").append(el("section", "", {}, el("div", say("Part", "Partie"), { className: "col mono" }), ...COLUMNS.map(([, label]) => el("div", label, { className: "col mono" }))));
 const flag = () => el("span", "⚠", { className: "flag", title: say("To review or to decide", "À revoir ou à décider") });
 const chip = (f) => el("button", "", { type: "button", className: `chip ${f.status}`, onclick: () => openFeature(f), title: f.goal ?? "" },
   mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
 data.areas.forEach((area) => {
   const scope = counted.filter((f) => area.features.includes(f));
-  const bar = el("div", "", { className: "bar", title: `${scope.filter((f) => f.status === "done").length}/${scope.length} ${say("delivered", "livrées")}` },
+  const delivered = scope.filter((f) => f.status === "done").length;
+  const bar = el("div", "", { className: "bar", title: `${delivered}/${scope.length} ${say("delivered", "livrées")}` },
     ...scope.map((f) => el("i", "", { className: f.status })));
-  $("parts").append(el("div", "", { className: "part" }, el("h3", area.title ?? data.project), el("p", area.summary, { className: "muted" }), bar));
-  COLUMNS.forEach(([status]) => {
+  const part = el("section", "", {}, el("div", "", { className: "part" }, el("h3", area.title ?? data.project), el("p", area.summary, { className: "muted" }), score(delivered, scope.length), bar));
+  $("parts").append(part);
+  COLUMNS.forEach(([status, label]) => {
     const list = inOrder(status).filter((f) => area.features.includes(f)).map(chip);
-    const cell = el("div", "", { className: list.length ? "list" : "list empty" }, ...list.slice(0, 6));
+    const cell = el("div", "", { className: list.length ? "list" : "list empty" }, cap(label), ...list.slice(0, 6));
     if (list.length > 6) cell.append(el("details", "", {}, el("summary", say(`and ${list.length - 6} more`, `et ${plural(list.length - 6, "autre")}`), { className: "mono" }), ...list.slice(6)));
-    $("parts").append(cell);
+    part.append(cell);
   });
 });
 
 // Timeline scale: real dates up to today, then one slot per planned feature, then ideas
 const dates = [...features.flatMap((f) => f.commits.map((c) => c.date)), ...data.releases.map((r) => r.date), data.today];
 const first = Math.min(...dates.map(time)), days = (time(data.today) - first) / DAY;
-const perDay = Math.min(28, Math.max(3, 640 / Math.max(days, 1)));
-const x = (iso) => 34 + ((time(iso) - first) / DAY) * perDay;
-const now = x(data.today);
 const planned = inOrder("planned").filter((f) => !f.commits.length), ideas = features.filter((f) => f.status === "idea" && !f.commits.length);
 const ideaParents = [...new Set(ideas.map((f) => f.parent || ""))];
-const plannedEnd = now + 40 + planned.length * 34;
+const ahead = Math.max(40 + planned.length * 34, planned.length && ideas.length ? 130 : 0); // "to do, in order" fits before "ideas"
+const after = ahead + 90 + ideaParents.length * 16;
+// The past takes the room the future leaves beside the names, and scrolls when that is too little
+const room = q("main").clientWidth - parseInt(getComputedStyle(root).getPropertyValue("--names")) - 36 - after;
+const perDay = Math.min(28, Math.max(3, Math.max(400, room) / Math.max(days, 1)));
+const START = Math.max(34, 88 - days * perDay); // room for "today" when the project has just begun
+const x = (iso) => START + ((time(iso) - first) / DAY) * perDay;
+const now = x(data.today), plannedEnd = now + ahead, width = now + after;
 planned.forEach((f, i) => { f.x0 = now + 40 + i * 34; });
 ideas.forEach((f) => { f.x0 = plannedEnd + 30 + ideaParents.indexOf(f.parent || "") * 16; });
-const width = plannedEnd + 30 + ideaParents.length * 16 + 60;
 rows.forEach((f, i) => {
   f.y = HEAD + i * ROW + ROW / 2;
   if (f.heading) return;
@@ -278,10 +290,12 @@ const tip = (node, lines) => {
 const drawing = (panel, height, label) => {
   const chart = svg("svg", { width, height, role: "group", "aria-label": label });
   q(`${panel} .scroll`).append(chart);
-  for (let t = new Date(first); t <= time(data.today); t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) {
-    const at = x(t.toISOString().slice(0, 10));
+  const day = (t) => x(t.toISOString().slice(0, 10));
+  for (let t = new Date(first), next; t <= time(data.today); t = next) {
+    next = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1));
+    const at = day(t);
     svg("line", { x1: at, x2: at, y1: HEAD, y2: height, stroke: "var(--line)" }, chart);
-    if (now - at > 150) svg("text", { x: at + 4, y: 17 }, chart).textContent =
+    if (now - at > 150 && day(next) - at > 64) svg("text", { x: at + 4, y: 17 }, chart).textContent =
       t.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
   }
   svg("line", { x1: now, x2: now, y1: 22, y2: height, stroke: "var(--ink-2)", "stroke-dasharray": "2 3" }, chart);
@@ -360,8 +374,8 @@ q("#git .names").append(
   el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
   el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
 $("pending").textContent = data.to_release ? `${plural(data.to_release, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
-svg("line", { x1: 34, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
-svg("line", { x1: 34, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
+svg("line", { x1: START, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
+svg("line", { x1: START, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
 const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
 daily.forEach((list, date) => {
   const tall = Math.max(3, (list.length / most) * 34), w = Math.max(2, Math.min(10, perDay - 2)), late = list.filter((c) => !c.production).length;
@@ -370,10 +384,18 @@ daily.forEach((list, date) => {
   gitChart.hit(x(date), devY - 16, [`${show(date)} : ${plural(list.length, "commit")}`, late ? `${late} ${say("not in production yet", "pas encore en production")}` : say("all in production", "tous en production")],
     () => version && openVersion(version), Math.max(w, 12), 34);
 });
-versions.forEach((v) => {
-  svg("circle", { cx: x(v.date), cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
-  if (v.tag) svg("text", { x: x(v.date), y: mainY - 11, "text-anchor": "middle" }, gitChart).textContent = v.tag;
-  gitChart.hit(x(v.date), mainY, [`${v.tag ? v.tag + ", " : ""}${show(v.date)}`, ...[...v.brought.keys()].map((f) => f.title)], () => openVersion(v));
+// One mark per day, whatever the number of versions; from the latest back, a name is written if it has room
+let free = Infinity;
+[...Map.groupBy(versions, (v) => v.date)].reverse().forEach(([date, list]) => {
+  const at = x(date), tags = list.map((v) => v.tag).filter(Boolean), name = tags.length > 1 ? `${tags[0]} – ${tags.at(-1)}` : tags[0] ?? "", half = name.length * 3.5 + 4;
+  svg("circle", { cx: at, cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
+  if (name && at + half < free) {
+    svg("text", { x: at, y: mainY - 12, "text-anchor": "middle", class: "version-name" }, gitChart).textContent = name;
+    free = at - half;
+  }
+  const brought = (v) => [...v.brought.keys()].map((f) => f.title).join(", ");
+  gitChart.hit(at, mainY, list.length > 1 ? [show(date), ...list.map((v) => [v.tag, brought(v)].filter(Boolean).join(" : "))]
+    : [`${tags[0] ? tags[0] + ", " : ""}${show(date)}`, ...[...list[0].brought.keys()].map((f) => f.title)], () => openVersion(list.at(-1)));
 });
 
 // Timeline: features
@@ -384,7 +406,7 @@ const reach = (list, base) => Math.max(base, ...list.map((f) => f.x0 - 10));
 rows.forEach((f) => {
   if (f.heading) {
     q("#tree .names").append(el("div", f.heading, { className: "name head" }));
-    svg("rect", { x: 0, y: f.y - ROW / 2, width, height: ROW, fill: "var(--head)" }, tree);
+    svg("rect", { x: 0, y: f.y - ROW / 2, width: "100%", height: ROW, fill: "var(--head)" }, tree);
     return;
   }
   const button = el("button", "", { className: "name", type: "button", title: f.title, onclick: () => openFeature(f) },
@@ -393,7 +415,7 @@ rows.forEach((f) => {
   q("#tree .names").append(button);
 });
 features.forEach((f) => {
-  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(34, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
+  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(START, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
   // A feature without parent comes from dev, drawn in the panel above
   const from = f.parent ? all.get(f.parent).y : HEAD, up = f.y < from ? 1 : -1;
   svg("path", { d: `M ${bend} ${from} V ${f.y + 8 * up} Q ${bend} ${f.y} ${bend + 8} ${f.y} H ${f.x0}`, fill: "none", stroke: COLOR[f.status], "stroke-width": 1.5, ...dash }, tree);
@@ -428,7 +450,7 @@ features.forEach((f) => {
 });
 q("#tree .legend").append(el("span", say("● commits in production", "● commits en production")), el("span", say("○ commits not in production yet", "○ commits pas encore en production")), el("span", say("⚠ to review or to decide", "⚠ à revoir ou à décider")));
 const scrollers = [...document.querySelectorAll(".scroll")];
-scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; })));
+scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; box.classList.toggle("moved", box.scrollLeft > 0); })));
 
 // Markdown of the sheets: headings, lists, steps, tables, code, bold, inline code. Text only, never HTML.
 function inline(node, text) {
@@ -522,11 +544,12 @@ const views = [...document.querySelectorAll("nav button")];
 function showView(name) {
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
-  try { history.replaceState(null, "", `#${name}`); } catch { /* refused in some embedded views */ }
+  try { history.replaceState(null, "", `#/${name}`); } catch { /* refused in some embedded views */ }
   if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
-showView(views.some((button) => button.dataset.view === location.hash.slice(1)) ? location.hash.slice(1) : "overview");
+// "#/name", not "#name": the browser would scroll to the element of that id
+showView(views.find((button) => `#/${button.dataset.view}` === location.hash)?.dataset.view ?? "overview");
 </script>
 </body>
 </html>

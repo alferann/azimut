@@ -117,10 +117,17 @@ def check_page(repo: Repo) -> None:
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
     assert text.endswith("Next command: /azimut-discuss couleurs")
     assert data["problems"][0][1].startswith("hook des règles git")
-    setting().parent.mkdir(parents=True)
-    setting().write_text("fr\n")
+    setting("lang").parent.mkdir(parents=True)
+    setting("lang").write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
-    setting().unlink()
+    setting("lang").unlink()
+    assert 'data-theme="neon"' in render(data)
+    setting("theme").write_text("graphite\n")
+    page = render(data)
+    assert 'data-theme="graphite"' in page and "__" not in page.split("<body>")[0]
+    setting("theme").write_text("gone\n")
+    assert 'data-theme="neon"' in render(data)
+    setting("theme").unlink()
     os.environ["LC_ALL"] = "fr_FR.UTF-8"
     assert read_lang() == "fr"
     os.environ["LC_ALL"] = "C"
@@ -263,8 +270,8 @@ def check_progress_midway(repo: Repo) -> None:
     text = run_progress(repo, LC_ALL="fr_FR.UTF-8")
     assert "prochaine étape : write the file" in text, text
     assert text.endswith("Commande suivante : /azimut start export"), text
-    setting().parent.mkdir(parents=True)
-    setting().write_text("en\n")
+    setting("lang").parent.mkdir(parents=True)
+    setting("lang").write_text("en\n")
     assert "Next command:" in run_progress(repo, LC_ALL="fr_FR.UTF-8")
 
 

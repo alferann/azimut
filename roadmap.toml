@@ -74,6 +74,15 @@ goal = "Have each feature tried and reviewed by someone who did not write it."
 parent = "commands"
 
 [[feature]]
+id = "themes"
+title = "Themes"
+area = "see"
+status = "done"
+delivered = 2026-12-16
+goal = "Read the pages in the look you prefer, Neon or Graphite."
+parent = "pages"
+
+[[feature]]
 id = "paseo"
 title = "Paseo plugin"
 area = "see"

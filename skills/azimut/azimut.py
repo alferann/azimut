@@ -7,11 +7,13 @@ says when. A commit belongs to a feature when its conventional scope is the
 feature id: ``fix(agenda): ...``.
 
 The pages and messages speak the reader's language, English or French: the one set
-with --lang, else the one of the system. The page also has a switch.
+with --lang, else the one of the system. --theme sets the look of the pages. The page
+also has a switch for both.
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
+       azimut.py --theme neon|graphite
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -57,19 +60,26 @@ IDLE = re.compile(r"(docs|test|ci|style)\b")
 Say = Callable[[str, str], str]
 
 
-def setting() -> Path:
-    """Return the file that holds the reader's language."""
+def setting(name: str) -> Path:
+    """Return the file that holds a choice of the reader, "lang" or "theme"."""
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return config / "azimut" / "lang"
+    return config / "azimut" / name
 
 
 def read_lang() -> str:
     """Return the language of the interface, "en" or "fr"."""
     names = ("LC_ALL", "LC_MESSAGES", "LANG")
     lang = next((os.environ[name] for name in names if os.environ.get(name)), "")
-    if setting().exists():
-        lang = setting().read_text(encoding="utf-8").strip() or lang
+    if setting("lang").exists():
+        lang = setting("lang").read_text(encoding="utf-8").strip() or lang
     return "fr" if lang.startswith("fr") else "en"
+
+
+def read_theme() -> str:
+    """Return the look of the pages, the first one unless the reader chose."""
+    path = setting("theme")
+    theme = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    return theme if theme in THEMES else THEMES[0]
 
 
 def speak(lang: str) -> Say:
@@ -634,8 +644,13 @@ def render(data: dict[str, Any], template: str = "project.html") -> str:
     payload = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c")
     folder = Path(__file__).parent
     page = (folder / template).read_text(encoding="utf-8")
-    for mark, name in (("__CSS__", "common.css"), ("__JS__", "common.js")):
+    for mark, name in (
+        ("__CSS__", "common.css"),
+        ("__GRAPHITE__", "graphite.css"),
+        ("__JS__", "common.js"),
+    ):
         page = page.replace(mark, (folder / name).read_text(encoding="utf-8"))
+    page = page.replace("__THEME__", read_theme())
     return page.replace("__DATA__", payload)
 
 
@@ -705,13 +720,15 @@ def main() -> int:
     mode.add_argument("--stdout", action="store_true", help="print the page")
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
+    mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
     args = parser.parse_args()
 
-    if args.lang:
-        setting().parent.mkdir(parents=True, exist_ok=True)
-        setting().write_text(args.lang + "\n", encoding="utf-8")
-        print(setting())
-        return 0
+    for name, choice in (("lang", args.lang), ("theme", args.theme)):
+        if choice:
+            setting(name).parent.mkdir(parents=True, exist_ok=True)
+            setting(name).write_text(choice + "\n", encoding="utf-8")
+            print(setting(name))
+            return 0
 
     if args.all:
         folder = args.project.resolve()

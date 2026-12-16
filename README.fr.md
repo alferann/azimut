@@ -28,6 +28,7 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | `/azimut all` | Ouvre la page de tous tes projets |
 | `/azimut idea <texte>` | Note une idée |
 | `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
+| `/azimut theme <neon\|graphite>` | Choisit l'apparence des pages |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
 | `/azimut-discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut-new` | Crée un projet à partir de zéro |
@@ -93,6 +94,13 @@ Les dates, les versions et ce qui est en production ne s'écrivent jamais à la 
 
 Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
 le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
+
+## Thèmes
+
+**Neon**, celui par défaut, est celui des images ci-dessus. **Graphite** est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. `/azimut theme graphite` le
+fixe pour tous tes projets ; le bouton en haut à droite d'une page l'essaie le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
+
+![Le même projet avec le thème Graphite](docs/graphite.webp)
 
 ## Git
 
