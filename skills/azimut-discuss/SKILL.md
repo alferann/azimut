@@ -28,3 +28,4 @@ matches : it is a new idea, add it. The sheet's format, the git rules and when a
 6. **Show it** : for anything visible, draw a mockup in the project's own style, save it as the sheet's picture.
 7. **Write the sheet**, split the feature if it holds several deliverable ones, mark which steps could be built in parallel, commit `docs(roadmap): ...`.
    Open the page and ask for the go.
+8. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then `/azimut start <feature>`.

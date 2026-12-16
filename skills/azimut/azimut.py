@@ -9,7 +9,7 @@ feature id: ``fix(agenda): ...``.
 The pages and messages speak the reader's language, English or French: the one set
 with --lang, else the one of the system. The page also has a switch.
 
-Usage: azimut.py [project] [--list | --check | --hook | --json | --stdout]
+Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
 """
@@ -202,6 +202,7 @@ def read_history(root: Path) -> dict[str, Any]:
         "branches": branches,
         "unpushed": unpushed,
         "uncommitted": len(git(root, "status", "--porcelain").splitlines()),
+        "branch": git(root, "branch", "--show-current").strip(),
     }
 
 
@@ -467,6 +468,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "releases": history["releases"],
         "unpushed": history["unpushed"],
         "uncommitted": history["uncommitted"],
+        "branch": history["branch"],
         "last": max((commit["date"] for commit in history["commits"]), default=None),
         "problems": problems,
     }
@@ -477,8 +479,8 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the pane and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "ready")  # fmt: skip
-    copied = ("lang", "project", "summary", "areas", "unpushed", "uncommitted", "last",
-              "problems")  # fmt: skip
+    copied = ("lang", "project", "summary", "areas", "unpushed", "uncommitted", "branch",
+              "last", "problems")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],
@@ -494,6 +496,69 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
             (r["tag"] for r in reversed(data["releases"]) if r["tag"]), None
         ),
     }
+
+
+def suggest(summary: dict[str, Any]) -> str:
+    """Return the command that moves the project forward."""
+    features = summary["features"]
+    for feature in features:
+        done, total = feature["steps"]
+        if feature["status"] == "active":
+            step = "deliver" if total and done == total else "start"
+            return f"/azimut {step} {feature['id']}"
+    for feature in features:
+        if feature["status"] == "planned":
+            step = "/azimut start" if feature["ready"] else "/azimut-discuss"
+            return f"{step} {feature['id']}"
+    return "/azimut release <x.y>" if summary["to_release"] else "/azimut idea <text>"
+
+
+def progress(summary: dict[str, Any], say: Say) -> str:
+    """Tell in a few lines where the project stands and what to type next."""
+    by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
+    for feature in summary["features"]:
+        by_status.setdefault(feature["status"], []).append(feature)
+    done, active, planned = (by_status[s] for s in ("done", "active", "planned"))
+    total = len(done) + len(active) + len(planned)
+    delivered = f"{len(done)}/{total} {say('delivered', 'livrées')}"
+    branch = f"{say('branch', 'branche')} {summary['branch'] or '?'}"
+    lines = [f"{summary['project']} · {delivered} · {branch}"]
+
+    def block(title: str, features: list[dict[str, Any]]) -> None:
+        if features:
+            lines.append(f"\n{title}")
+        for feature in features:
+            ticked, steps = feature["steps"]
+            note = f"  {ticked}/{steps}" if steps else ""
+            if feature["status"] == "planned":
+                ready = say("ready", "prête"), say("to discuss", "à discuter")
+                note = f"  ({ready[0] if feature['ready'] else ready[1]})"
+            lines.append(f"  {feature['id']:16} {feature['title']}{note}")
+            if feature["status"] == "active" and feature["next"]:
+                label = say("next step:", "prochaine étape :")
+                lines.append(f"    {label} {feature['next']}")
+            if feature["open"]:
+                lines.append(f"    {feature['open']} {say('to decide', 'à décider')}")
+
+    block(say("In progress", "En cours"), active)
+    block(say("Next", "Ensuite"), planned[:3])
+    review = [feature["id"] for feature in summary["features"] if feature["review"]]
+    if review:
+        lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")
+    counts = (
+        (
+            summary["to_release"],
+            say("commits to release", "commits à mettre en production"),
+        ),
+        (summary["unpushed"], say("commits not pushed", "commits non poussés")),
+        (summary["uncommitted"], say("files not committed", "fichiers non commités")),
+    )
+    waiting = ", ".join(f"{label} ({count})" for count, label in counts if count)
+    if waiting:
+        lines.append(f"\n{say('Git:', 'Git :')} {waiting}")
+    lines += [f"! {problem}" for problem in summary["problems"]]
+    lines.append(f"\n{say('Next command:', 'Commande suivante :')} {suggest(summary)}")
+    return "\n".join(lines)
 
 
 def render(data: dict[str, Any], template: str = "project.html") -> str:
@@ -564,6 +629,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("project", nargs="?", default=".", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--progress", action="store_true", help="where things stand")
     mode.add_argument("--list", action="store_true", help="print the feature ids")
     mode.add_argument("--check", action="store_true", help="only report problems")
     mode.add_argument("--hook", action="store_true", help="install the git rules")
@@ -595,6 +661,9 @@ def main() -> int:
     if args.list:
         for feature in data["features"]:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")
+        return 0
+    if args.progress:
+        print(progress(summarize(data), speak(data["lang"])))
         return 0
     if args.json:
         json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)
