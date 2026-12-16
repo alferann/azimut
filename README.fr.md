@@ -24,9 +24,10 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `/azimut` | Ouvre la page du projet et dit ce qui est en cours, ensuite et à revoir |
-| `/azimut tous` | Ouvre la page de tous tes projets |
-| `/azimut idée <texte>` | Note une idée |
-| `/azimut commencer`, `livrer <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
+| `/azimut all` | Ouvre la page de tous tes projets |
+| `/azimut idea <texte>` | Note une idée |
+| `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
+| `/azimut start`, `deliver <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
 | `/azimut-discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut-new` | Crée un projet à partir de zéro |
 | `/azimut-convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
@@ -36,7 +37,7 @@ Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fich
 
 ## Ce que tu vois
 
-Les images sont en anglais ; avec `lang = "fr"` dans `roadmap.toml`, la page, le panneau et les messages sont en français.
+Les images sont en anglais, mais l'interface existe aussi en français.
 
 **Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
 
@@ -67,7 +68,6 @@ roadmap/<id>.webp     son image, si elle en a une
 ```toml
 project = "tidebook"
 summary = "Un carnet de bord pour petits voiliers."
-lang = "fr"                 # page en français, anglais par défaut
 
 [[area]]
 id = "log"
@@ -84,6 +84,11 @@ parent = "offline"          # la feature dont elle découle
 ```
 
 Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.
+
+## Langue
+
+Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
+le bouton en haut à droite d'une page en change sur place. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Git
 

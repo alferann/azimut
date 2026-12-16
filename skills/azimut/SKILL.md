@@ -15,8 +15,7 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Commands
 
-`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are accepted in the user's language
-(`idée`, `commencer`, `livrer`, `tous`).
+`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
 - `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
@@ -25,12 +24,14 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
+- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
+  a switch at the top of each page changes that page alone.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
   Run it before committing a change to the roadmap and at the start of a session on a project; fix what it reports.
 
 ## roadmap.toml
 
-At the top: `project`, `summary`, and `lang = "fr"` for a French page (English otherwise).
+At the top: `project` and `summary`.
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 

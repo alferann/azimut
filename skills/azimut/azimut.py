@@ -6,10 +6,12 @@ roadmap.toml says what exists, roadmap/<id>.md holds the detail of a feature
 says when. A commit belongs to a feature when its conventional scope is the
 feature id: ``fix(agenda): ...``.
 
-roadmap.toml may hold ``lang = "fr"``: the page and the messages are then in French.
+The pages and messages speak the reader's language, English or French: the one set
+with --lang, else the one of the system. The page also has a switch.
 
 Usage: azimut.py [project] [--list | --check | --hook | --json | --stdout]
        azimut.py --all [folder of projects]
+       azimut.py --lang en|fr
 """
 
 from __future__ import annotations
@@ -51,6 +53,21 @@ SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
 
 
 Say = Callable[[str, str], str]
+
+
+def setting() -> Path:
+    """Return the file that holds the reader's language."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return config / "azimut" / "lang"
+
+
+def read_lang() -> str:
+    """Return the language of the interface, "en" or "fr"."""
+    names = ("LC_ALL", "LC_MESSAGES", "LANG")
+    lang = next((os.environ[name] for name in names if os.environ.get(name)), "")
+    if setting().exists():
+        lang = setting().read_text(encoding="utf-8").strip()
+    return "fr" if lang.startswith("fr") else "en"
 
 
 def speak(lang: str) -> Say:
@@ -299,7 +316,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
     area_ids = {area.get("id") for area in areas}
-    say = speak(roadmap.get("lang", "en"))
+    say = speak(read_lang())
     history = read_history(root)
     problems = check_git(root, history["branches"], say)
     by_id: dict[str, dict[str, Any]] = {}
@@ -441,7 +458,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
             )
         )
     data = {
-        "lang": roadmap.get("lang", "en"),
+        "lang": read_lang(),
         "project": roadmap.get("project", root.name),
         "summary": roadmap.get("summary", ""),
         "today": dt.date.today(),
@@ -525,7 +542,7 @@ def write_all(folder: Path) -> Path:
     for problem in broken:
         print(f"! {problem}", file=sys.stderr)
     everything = {
-        "lang": projects[0]["lang"] if projects else "en",
+        "lang": read_lang(),
         "today": dt.date.today(),
         "projects": projects,
         "others": others,
@@ -554,7 +571,14 @@ def main() -> int:
     mode.add_argument("--all", action="store_true", help="all projects of a folder")
     mode.add_argument("--stdout", action="store_true", help="print the page")
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
+    mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     args = parser.parse_args()
+
+    if args.lang:
+        setting().parent.mkdir(parents=True, exist_ok=True)
+        setting().write_text(args.lang + "\n", encoding="utf-8")
+        print(setting())
+        return 0
 
     if args.all:
         folder = args.project.resolve()
@@ -566,8 +590,7 @@ def main() -> int:
         print(f"No roadmap.toml in {root}", file=sys.stderr)
         return 2
     if args.hook:
-        text = (root / "roadmap.toml").read_text(encoding="utf-8")
-        return install_hook(root, speak(tomllib.loads(text).get("lang", "en")))
+        return install_hook(root, speak(read_lang()))
     data, problems = build(root)
     if args.list:
         for feature in data["features"]:
