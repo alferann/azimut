@@ -1,0 +1,131 @@
+# Azimut
+
+**English** · [Français](README.fr.md)
+
+A light way to run a project with [Claude Code](https://claude.com/claude-code): one roadmap file, one short sheet per feature, and git for
+everything that has a date. From that, you get a page that shows where the project stands, what comes next and what each version brought.
+
+Made for people who work alone on several projects and want a frame without the paperwork. (An *azimuth* is the direction to follow, measured from where you stand.)
+
+![Overview of a project](docs/overview.webp)
+
+## Install
+
+At the prompt of a Claude Code session:
+
+```text
+/plugin install azimut --marketplace alferann/azimut
+```
+
+You need git and Python 3.11 or later, nothing else. Tested on Linux only so far.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/azimut` | Opens the project's page and says what is active, next and to review |
+| `/azimut all` | Opens the page of all your projects |
+| `/azimut idea <text>` | Notes an idea |
+| `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
+| `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
+| `/azimut-new` | Starts a project from nothing |
+| `/azimut-convert` | Moves an existing project onto the method, with or without GSD planning files |
+| `/azimut-pane` | Shows the roadmap in a pane beside the chat |
+
+No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
+
+## What you see
+
+**All projects**, one line each: progress, what is being built, what comes next, what needs you.
+
+![All projects](docs/projects.webp)
+
+**Timeline**: production and integration on top, then each feature growing out of the one it depends on. What is planned and the ideas are on the right.
+
+![Timeline](docs/timeline.webp)
+
+**Versions**: one line per release, opened on demand.
+
+![Versions](docs/versions.webp)
+
+**The sheet of a feature**, one click away from anywhere. You read it, Claude builds from it: the same text serves both.
+
+![Sheet of a feature](docs/sheet.webp)
+
+**The pane** (`/azimut-pane`) keeps the essentials beside the chat. Press a feature to open it, and its button writes the right command in your prompt, without sending it.
+
+## What is written in your project
+
+```text
+roadmap.toml          the parts of the project and its features, in order
+roadmap/<id>.md       the sheet of a feature
+roadmap/<id>.webp     its picture, if it has one
+```
+
+```toml
+project = "tidebook"
+summary = "A logbook for small sailing boats."
+lang = "en"                 # "fr" for a French page
+
+[[area]]
+id = "log"
+title = "Logbook"
+summary = "Every trip, written on board."
+
+[[feature]]
+id = "photos"               # also the commit scope and the branch name
+title = "Photos in an entry"
+area = "log"
+status = "active"           # idea, planned, active, done, retired
+goal = "Attach photos to a trip without filling the phone."
+parent = "offline"          # the feature it grows from
+```
+
+Dates, versions and what is in production are never written by hand: they are read from git.
+
+## Git
+
+```text
+main      ──●─────────────────●──   production only, one tag per version
+             \               /
+release/0.2   \         ●───●       short-lived, checked in pre-production, fixes only
+               \       /
+dev       ──────●──●──●──────────   integration
+                 \   /
+feature/photos    ●─●               one branch per feature, deleted once merged
+```
+
+- A commit says which feature it belongs to: `feat(photos): queue that survives a restart`. This is how the page knows when each feature was built.
+- One intent per commit, made as soon as it works and its tests pass.
+- A hook, installed once per clone with `azimut.py --hook`, refuses a malformed message, work directly on `main` or `dev`, an unknown feature,
+  and a new feature on a `release/` branch. It never replaces a hook you already have.
+- `azimut.py --check` reports the rest: merged branches still there, work started on a feature marked as an idea, commits outside the roadmap.
+- Pushing, tagging, deploying and merging into `main` wait for your go.
+
+## Agents
+
+The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
+all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and a reviewer who has not seen
+how the code was written. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
+
+## Under the hood
+
+Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,
+nothing leaves your computer, no dependency beyond the standard library.
+
+```bash
+python3 skills/azimut/azimut.py <project>          # the page
+python3 skills/azimut/azimut.py <folder> --all     # all projects of a folder
+python3 skills/azimut/azimut.py <project> --check  # what disagrees
+python3 -B skills/azimut/test_azimut.py            # the tests
+claude plugin test .                             # the tests of the pane
+```
+
+## Thanks
+
+To [GSD](https://github.com/open-gsd/gsd-core), for the discussion before the code and the decisions written down, and to
+[claude-factory](https://github.com/kazax-inc/claude-factory), for testing the risky assumption first, the running skeleton, the reviewer kept apart from the author, and the pane.
+
+## License
+
+[CC BY-NC 4.0](LICENSE): use it and adapt it with credit, not for commercial purposes.

@@ -1,0 +1,102 @@
+---
+name: azimut
+description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut-discuss, to start a project azimut-new, to move an existing one onto the method azimut-convert.
+argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y>]"
+---
+
+# Azimut
+
+- `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
+- `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
+  brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.
+- git : when. Dates, versions and what is in production are read from it, never written by hand.
+
+Nothing else is written: no phase folder, no state file, no report.
+
+## Commands
+
+`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are accepted in the user's language
+(`idée`, `commencer`, `livrer`, `tous`).
+
+- `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
+- `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
+  parent is the default. Then one line per project that needs something.
+- `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
+- `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
+- `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
+  ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
+- `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
+  Run it before committing a change to the roadmap and at the start of a session on a project; fix what it reports.
+
+## roadmap.toml
+
+At the top: `project`, `summary`, and `lang = "fr"` for a French page (English otherwise).
+
+`[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
+
+`[[feature]]` : `id` (snake_case, also the commit scope and branch name), `title`, `area`, `status` (`idea`,
+`planned`, `active`, `done`, `retired`), `goal` (one sentence, what it changes for the user), and when useful `parent` (the
+feature it grows from, possibly in another part), `review` (one text or a list: why a delivered feature needs attention),
+`delivered` (date), `scopes` (old commit scopes, wildcards allowed). Planned features are in the intended order.
+
+## Sheet
+
+Short, in the project's language, no personal data, no secret. Only the sections that have something to say, in this order:
+`Flow`, `Done when`, `Decisions` (each with its reason), `Edge cases`, `To decide`, `Steps` (`- [ ]`, large features only), `Out of scope`,
+`Where in the code`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
+`Repères dans le code`. Once delivered, it shrinks to what it does, the decisions, what was set aside and where the code is. A planned
+feature counts as ready when its sheet has a `Decisions` section.
+
+## How much process
+
+| Size | Process |
+| --- | --- |
+| Fix or small feature | branch, code, tests, merge |
+| Medium feature | discuss, build, fresh review |
+| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, fresh review |
+
+Tick the `Steps` as they are done, in the same commit. A decision made while building goes into the sheet at once.
+
+## Agents
+
+The main conversation keeps the user, the decisions, the roadmap and git. An agent is worth its cost when it brings one of three things:
+a fresh eye, work in parallel, or a long read whose conclusion is all that matters.
+
+| When | Agent | Worth it if |
+| --- | --- | --- |
+| Discuss, convert | one reader per area of the code (`Explore`) | more than a handful of files |
+| Discuss, new | one researcher per question, in parallel | the design hangs on several outside facts |
+| Build | one builder per step, each in its own worktree | two steps or more share no file and have nothing left to decide |
+| Deliver | one reviewer who has not seen the conversation | every medium or large feature |
+| Deliver | a second reviewer, for security | login, money, personal data, public exposure |
+
+- **Brief** : the sheet, the files that matter, what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
+  that needs more means the sheet is not ready.
+- **Reviewer** : gets the sheet and `git diff dev...`, not the story of how it was built. It checks each line of `Done when` and looks for what
+  breaks. It answers PASS or FAIL, each finding with file, line and how it goes wrong, and edits nothing. Check a finding before fixing it.
+- **Builder** : commits on its own branch, touches neither `roadmap.toml` nor the sheets. The main conversation merges one branch at a time and runs the tests after each.
+- **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user.
+- One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.
+
+## Git
+
+- `main` : production only, one tag `vX.Y` per release. `dev` : integration. No work directly on either.
+- `feature/<id>`, `fix/<id>_<detail>`, `experiment/<id>_<detail>` start from `dev`, return with
+  `git merge --no-ff`, then are deleted.
+- Commits : `feat(<id>): ...`, `fix(<id>): ...`, in English. One intent each, made as soon as it works and its tests pass, not at the end of the day. The body says why, and
+  which files if the subject does not make it obvious.
+- `docs(roadmap): ...` and `chore: ...` are the only commits allowed straight on `dev` (a new idea, a reordering).
+- Deployed projects : `release/x.y`, short-lived, from `dev`, checked in pre-production, fixes only. Others :
+  release straight from `dev`.
+- `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
+- Pushing, tagging, deploying, and merging into `main` always wait for the user's go. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
+
+**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready.
+
+**Deliver** : check every line of `Done when`, full test suite green, reviews passed, sheet shortened with a real picture (fake
+data only), `status = "done"` and `delivered`, `review` removed if settled, commit, merge `--no-ff` into `dev`, delete the branch.
+
+**Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
+if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
+then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
+yourself: did the method slow this release down or let something through? If so, propose one change to it.
