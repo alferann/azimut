@@ -28,7 +28,7 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | `/azimut all` | Ouvre la page de tous tes projets |
 | `/azimut idea <texte>` | Note une idée |
 | `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
-| `/azimut theme <neon\|eclipse>` | Choisit l'apparence des pages |
+| `/azimut theme <neon\|graphite>` | Choisit l'apparence des pages |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
 | `/azimut-discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut-new` | Crée un projet à partir de zéro |
@@ -97,10 +97,10 @@ le bouton en haut à droite d'une page en change le temps de la visite. Ce que t
 
 ## Thèmes
 
-**Neon**, celui par défaut, est celui des images ci-dessus. **Eclipse** a des fonds presque noirs, des cartes arrondies, des titres larges et un halo derrière l'en-tête. `/azimut theme eclipse` le
+**Neon**, celui par défaut, est celui des images ci-dessus. **Graphite** est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. `/azimut theme graphite` le
 fixe pour tous tes projets ; le bouton en haut à droite d'une page l'essaie le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
 
-![Le même projet avec le thème Eclipse](docs/eclipse.webp)
+![Le même projet avec le thème Graphite](docs/graphite.webp)
 
 ## Git
 
@@ -152,5 +152,3 @@ Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude
 ## Licence
 
 [CC BY-NC 4.0](LICENSE) : utilisable et modifiable en citant l'auteur, sans usage commercial.
-
-La police Archivo, dans `skills/azimut`, a [sa propre licence](skills/azimut/archivo_OFL.txt), la SIL Open Font License.

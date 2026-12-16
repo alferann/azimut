@@ -12,7 +12,7 @@ root.lang = say("en", "fr");
 if (french) document.querySelectorAll("[data-fr]").forEach((node) => { node.textContent = node.dataset.fr; });
 document.getElementById("lang").textContent = say("Français", "English");
 document.getElementById("lang").onclick = () => choose({ lang: say("fr", "en") });
-const other = root.dataset.theme === "eclipse" ? "neon" : "eclipse";
+const other = root.dataset.theme === "graphite" ? "neon" : "graphite";
 document.getElementById("theme").textContent = `${say("Theme", "Thème")} ${other[0].toUpperCase()}${other.slice(1)}`;
 document.getElementById("theme").onclick = () => choose({ theme: other });
 const STATE = { idea: say("Idea", "Idée"), planned: say("To do", "À faire"), active: say("In progress", "En cours"), done: say("Delivered", "Livrée"), retired: say("Retired", "Retirée") };
@@ -29,3 +29,5 @@ const show = (iso, options = { day: "numeric", month: "short", year: "numeric" }
   new Date(time(iso)).toLocaleDateString(locale, { ...options, timeZone: "UTC" });
 const plural = (n, one, many = one + "s") => `${n.toLocaleString(locale)} ${n > 1 ? many : one}`;
 const mark = (f) => el("span", MARK[f.status], { className: `mark ${f.status}` });
+const score = (done, total) => el("span", "", { className: "score" }, el("b", done), `/${total} ${say("delivered", "livrées")}`);
+const cap = (text) => el("h4", text, { className: "cap" });

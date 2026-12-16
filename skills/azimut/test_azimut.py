@@ -122,9 +122,9 @@ def check_page(repo: Repo) -> None:
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
     setting("lang").unlink()
     assert 'data-theme="neon"' in render(data)
-    setting("theme").write_text("eclipse\n")
+    setting("theme").write_text("graphite\n")
     page = render(data)
-    assert 'data-theme="eclipse"' in page and "__" not in page.split("<body>")[0]
+    assert 'data-theme="graphite"' in page and "__" not in page.split("<body>")[0]
     setting("theme").write_text("gone\n")
     assert 'data-theme="neon"' in render(data)
     setting("theme").unlink()

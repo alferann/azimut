@@ -79,7 +79,7 @@ title = "Themes"
 area = "see"
 status = "done"
 delivered = 2026-12-16
-goal = "Read the pages in the look you prefer, Neon or Eclipse."
+goal = "Read the pages in the look you prefer, Neon or Graphite."
 parent = "pages"
 
 [[feature]]

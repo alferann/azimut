@@ -6,7 +6,6 @@
 <title>Azimut</title>
 <style>
 __CSS__
-__ECLIPSE__
 /* One row per project, the whole row opens it */
 #rows > * { display: grid; grid-template-columns: minmax(200px, 1.3fr) 190px minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(150px, .9fr) 80px; gap: 24px; padding: 14px 18px; border-top: 1px solid var(--line); }
 #rows > :first-child { padding-block: 9px; border-top: 0; color: var(--ink-2); }
@@ -27,6 +26,7 @@ __ECLIPSE__
   #rows > :first-child { display: none; }
   #rows > * { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
+__GRAPHITE__
 </style>
 </head>
 <body>
@@ -60,9 +60,9 @@ const row = (p) => {
   return el("a", "", { href: p.page + choices },
     el("div", "", {}, el("h3", p.project), el("div", p.summary, { className: "sub" })),
     el("div", "", {}, el("div", "", { className: "cells" }, ...counted.map((f) => el("i", "", { className: f.status }))),
-      el("div", `${of("done").length}/${counted.length} ${say("delivered", "livrées")}${p.version ? ` · ${p.version}` : ""}`, { className: "mono muted" })),
-    el("div", "", {}, ...(of("active").length ? of("active").slice(0, 2).map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]} · ${f.next ?? ""}` : "")) : [el("span", "–", { className: "muted" })])),
-    el("div", "", {}, next ? task(next, next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
+      el("div", "", { className: "mono muted" }, score(of("done").length, counted.length), p.version ? ` · ${p.version}` : "")),
+    el("div", "", {}, cap(STATE.active), ...(of("active").length ? of("active").slice(0, 2).map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]} · ${f.next ?? ""}` : "")) : [el("span", "–", { className: "muted" })])),
+    el("div", "", {}, cap(say("Next", "Ensuite")), next ? task(next, next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
     el("div", "", { className: "mono flag" }, ...notes.map((text) => el("div", text))),
     el("div", p.last ? ago(p.last) : "–", { className: "mono muted" }));
 };

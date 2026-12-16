@@ -13,7 +13,7 @@ also has a switch for both.
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
-       azimut.py --theme neon|eclipse
+       azimut.py --theme neon|graphite
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-THEMES = ("neon", "eclipse")
+THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -646,12 +646,11 @@ def render(data: dict[str, Any], template: str = "project.html") -> str:
     page = (folder / template).read_text(encoding="utf-8")
     for mark, name in (
         ("__CSS__", "common.css"),
-        ("__ECLIPSE__", "eclipse.css"),
+        ("__GRAPHITE__", "graphite.css"),
         ("__JS__", "common.js"),
     ):
         page = page.replace(mark, (folder / name).read_text(encoding="utf-8"))
-    font = base64.b64encode((folder / "archivo.woff2").read_bytes()).decode()
-    page = page.replace("__FONT__", font).replace("__THEME__", read_theme())
+    page = page.replace("__THEME__", read_theme())
     return page.replace("__DATA__", payload)
 
 
