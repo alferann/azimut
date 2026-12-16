@@ -1,6 +1,6 @@
 {
   "name": "azimut",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Run a project from one roadmap file and git: overview, timeline, versions, all projects at a glance, and a pane beside the chat. English and French.",
   "author": { "name": "Alferann" },
   "repository": "https://github.com/alferann/azimut",
