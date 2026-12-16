@@ -24,6 +24,7 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | Command | What it does |
 | --- | --- |
 | `/azimut` | Opens the project's page and says what is active, next and to review |
+| `/azimut-progress` | Says where you are in a few lines and gives the next command, without opening a page |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
@@ -34,6 +35,9 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut-pane` | Shows the roadmap in a pane beside the chat |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
+
+Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
+next command. `/azimut-progress` then picks the work up where it stopped, from the files alone.
 
 ## What you see
 

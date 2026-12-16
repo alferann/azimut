@@ -22,4 +22,5 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 6. **Switch** : `azimut.py --hook`, and the method's section in `CLAUDE.md` in place of the old ones (keep a copy of the old file). Planning files stay untouched until the user
    validates, then are archived.
 7. **Check** : `azimut.py --check` clean, test suite green, commit. Open the page and report what the conversion turned up : unpushed work, stale branches, open
-   concerns. Merge into `dev` when the user agrees.
+   concerns. Merge into `dev` when the user agrees. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,
+   then `/azimut-progress`.

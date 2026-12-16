@@ -59,7 +59,8 @@ parent = "pages"
 id = "progress"
 title = "Progress, and a clean end of cycle"
 area = "work"
-status = "planned"
+status = "done"
+delivered = 2026-12-16
 goal = "Know where you are and what to type next, even after clearing the context."
 parent = "commands"
 

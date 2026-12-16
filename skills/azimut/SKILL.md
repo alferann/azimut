@@ -18,6 +18,7 @@ Nothing else is written: no phase folder, no state file, no report.
 `azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
+- `/azimut-progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
 - `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
@@ -92,7 +93,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
-**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready.
+**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready. On a feature already active, go on at the first unticked step.
 
 **Deliver** : check every line of `Done when`, full test suite green, reviews passed, sheet shortened with a real picture (fake
 data only), `status = "done"` and `delivered`, `review` removed if settled, commit, merge `--no-ff` into `dev`, delete the branch.
@@ -101,3 +102,15 @@ data only), `status = "done"` and `delivered`, `review` removed if settled, comm
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
 then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
 yourself: did the method slow this release down or let something through? If so, propose one change to it.
+
+## End of a cycle
+
+A cycle ends when a sheet is written, a step or a feature is delivered, a version is released, a project is created or converted. A long conversation costs more and
+remembers worse, and everything that matters is in the files, so the next cycle starts clean. Always end with this, in the user's language:
+
+1. **Check that nothing lives only in the conversation** : decisions in the sheet, steps ticked, ideas in `roadmap.toml`, work committed. Put right what is missing first.
+2. **Say it in four lines** : what was done; what is left for the user to decide, test or push; `/clear`, now safe; then the next command to type, with the feature's name
+   (`azimut.py --progress` gives it).
+
+Never advise `/clear` while something is uncommitted or undecided : say what is missing instead. If a conversation drags on in the middle of a feature, propose the same at
+the next ticked step : `/clear`, then `/azimut-progress` picks the work up.

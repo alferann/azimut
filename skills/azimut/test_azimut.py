@@ -9,10 +9,12 @@ from pathlib import Path
 from azimut import (
     build,
     install_hook,
+    progress,
     read_lang,
     render,
     setting,
     speak,
+    suggest,
     summarize,
     write_all,
 )
@@ -109,6 +111,16 @@ def check_page(repo: Repo) -> None:
     assert render(data).count("</script>") == 1
     summary = json.loads(json.dumps(summarize(data), default=str))
     assert summary["to_release"] == 1 and summary["version"] == "v1.0"
+    text = progress(summary, speak("en"))
+    assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
+    assert text.endswith("Next command: /azimut-discuss couleurs")
+    colour = summary["features"][1]
+    colour["ready"] = True
+    assert suggest(summary) == "/azimut start couleurs"
+    colour |= {"status": "active", "steps": [2, 2]}
+    assert suggest(summary) == "/azimut deliver couleurs"
+    colour["status"] = "done"
+    assert suggest(summary) == "/azimut release <x.y>"
     setting().parent.mkdir(parents=True)
     setting().write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
