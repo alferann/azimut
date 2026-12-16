@@ -8,6 +8,7 @@
   --names: 360px;
 }
 * { box-sizing: border-box; }
+html { scrollbar-gutter: stable; } /* the views have the same width, long or short */
 [hidden] { display: none !important; }
 body { margin: 0; padding: 28px 28px 60px; color: var(--ink); font: 14px/1.5 Inter, "Noto Sans", "Segoe UI", sans-serif;
   background: linear-gradient(#5078b00d 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, #5078b00d 1px, transparent 1px) 0 0 / 32px 32px, var(--bg); }

@@ -30,6 +30,7 @@
   .panel > header .mono { margin: 0; }
   .score { font: 13px var(--label); color: var(--ink-2); }
   .score b { font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+  #progress { margin-top: 32px; }
   #progress .score { font-size: 14px; }
   #progress .score b { font-size: 26px; }
 
@@ -89,6 +90,7 @@
   #tip { background: #23272f; }
 
   @media (max-width: 900px) {
+    #progress { margin-top: 0; }
     nav { justify-self: stretch; }
     nav button { flex: 1; padding-inline: 6px; text-align: center; }
   }

@@ -49,6 +49,7 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 .chart { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
 .names { padding-top: 28px; border-right: 1px solid var(--line); }
 .scroll { overflow-x: auto; }
+.scroll.moved { mask: linear-gradient(90deg, transparent, #000 40px); }
 #git .scroll { scrollbar-width: none; }
 .name { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px 0 18px; }
 .name .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -56,7 +57,10 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 .name.git { height: 52px; justify-content: space-between; }
 button.name:hover { background: var(--raise); }
 svg { display: block; }
+.scroll > svg { min-width: 100%; }
 svg text { fill: var(--ink-2); font: 11px var(--label); }
+/* readable over the lines it crosses */
+svg .version-name { fill: var(--ink); stroke: var(--panel); stroke-width: 5px; paint-order: stroke; }
 svg .hit { fill: transparent; cursor: pointer; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -249,15 +253,18 @@ data.areas.forEach((area) => {
 // Timeline scale: real dates up to today, then one slot per planned feature, then ideas
 const dates = [...features.flatMap((f) => f.commits.map((c) => c.date)), ...data.releases.map((r) => r.date), data.today];
 const first = Math.min(...dates.map(time)), days = (time(data.today) - first) / DAY;
-const perDay = Math.min(28, Math.max(3, 640 / Math.max(days, 1)));
-const x = (iso) => 34 + ((time(iso) - first) / DAY) * perDay;
-const now = x(data.today);
 const planned = inOrder("planned").filter((f) => !f.commits.length), ideas = features.filter((f) => f.status === "idea" && !f.commits.length);
 const ideaParents = [...new Set(ideas.map((f) => f.parent || ""))];
-const plannedEnd = now + 40 + planned.length * 34;
+const ahead = Math.max(40 + planned.length * 34, planned.length && ideas.length ? 130 : 0); // "to do, in order" fits before "ideas"
+const after = ahead + 90 + ideaParents.length * 16;
+// The past takes the room the future leaves beside the names, and scrolls when that is too little
+const room = q("main").clientWidth - parseInt(getComputedStyle(root).getPropertyValue("--names")) - 36 - after;
+const perDay = Math.min(28, Math.max(3, Math.max(400, room) / Math.max(days, 1)));
+const START = Math.max(34, 88 - days * perDay); // room for "today" when the project has just begun
+const x = (iso) => START + ((time(iso) - first) / DAY) * perDay;
+const now = x(data.today), plannedEnd = now + ahead, width = now + after;
 planned.forEach((f, i) => { f.x0 = now + 40 + i * 34; });
 ideas.forEach((f) => { f.x0 = plannedEnd + 30 + ideaParents.indexOf(f.parent || "") * 16; });
-const width = plannedEnd + 30 + ideaParents.length * 16 + 60;
 rows.forEach((f, i) => {
   f.y = HEAD + i * ROW + ROW / 2;
   if (f.heading) return;
@@ -283,10 +290,12 @@ const tip = (node, lines) => {
 const drawing = (panel, height, label) => {
   const chart = svg("svg", { width, height, role: "group", "aria-label": label });
   q(`${panel} .scroll`).append(chart);
-  for (let t = new Date(first); t <= time(data.today); t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) {
-    const at = x(t.toISOString().slice(0, 10));
+  const day = (t) => x(t.toISOString().slice(0, 10));
+  for (let t = new Date(first), next; t <= time(data.today); t = next) {
+    next = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1));
+    const at = day(t);
     svg("line", { x1: at, x2: at, y1: HEAD, y2: height, stroke: "var(--line)" }, chart);
-    if (now - at > 150) svg("text", { x: at + 4, y: 17 }, chart).textContent =
+    if (now - at > 150 && day(next) - at > 64) svg("text", { x: at + 4, y: 17 }, chart).textContent =
       t.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
   }
   svg("line", { x1: now, x2: now, y1: 22, y2: height, stroke: "var(--ink-2)", "stroke-dasharray": "2 3" }, chart);
@@ -365,8 +374,8 @@ q("#git .names").append(
   el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
   el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
 $("pending").textContent = data.to_release ? `${plural(data.to_release, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
-svg("line", { x1: 34, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
-svg("line", { x1: 34, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
+svg("line", { x1: START, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
+svg("line", { x1: START, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
 const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
 daily.forEach((list, date) => {
   const tall = Math.max(3, (list.length / most) * 34), w = Math.max(2, Math.min(10, perDay - 2)), late = list.filter((c) => !c.production).length;
@@ -375,10 +384,18 @@ daily.forEach((list, date) => {
   gitChart.hit(x(date), devY - 16, [`${show(date)} : ${plural(list.length, "commit")}`, late ? `${late} ${say("not in production yet", "pas encore en production")}` : say("all in production", "tous en production")],
     () => version && openVersion(version), Math.max(w, 12), 34);
 });
-versions.forEach((v) => {
-  svg("circle", { cx: x(v.date), cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
-  if (v.tag) svg("text", { x: x(v.date), y: mainY - 11, "text-anchor": "middle" }, gitChart).textContent = v.tag;
-  gitChart.hit(x(v.date), mainY, [`${v.tag ? v.tag + ", " : ""}${show(v.date)}`, ...[...v.brought.keys()].map((f) => f.title)], () => openVersion(v));
+// One mark per day, whatever the number of versions; from the latest back, a name is written if it has room
+let free = Infinity;
+[...Map.groupBy(versions, (v) => v.date)].reverse().forEach(([date, list]) => {
+  const at = x(date), tags = list.map((v) => v.tag).filter(Boolean), name = tags.length > 1 ? `${tags[0]} – ${tags.at(-1)}` : tags[0] ?? "", half = name.length * 3.5 + 4;
+  svg("circle", { cx: at, cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
+  if (name && at + half < free) {
+    svg("text", { x: at, y: mainY - 12, "text-anchor": "middle", class: "version-name" }, gitChart).textContent = name;
+    free = at - half;
+  }
+  const brought = (v) => [...v.brought.keys()].map((f) => f.title).join(", ");
+  gitChart.hit(at, mainY, list.length > 1 ? [show(date), ...list.map((v) => [v.tag, brought(v)].filter(Boolean).join(" : "))]
+    : [`${tags[0] ? tags[0] + ", " : ""}${show(date)}`, ...[...list[0].brought.keys()].map((f) => f.title)], () => openVersion(list.at(-1)));
 });
 
 // Timeline: features
@@ -389,7 +406,7 @@ const reach = (list, base) => Math.max(base, ...list.map((f) => f.x0 - 10));
 rows.forEach((f) => {
   if (f.heading) {
     q("#tree .names").append(el("div", f.heading, { className: "name head" }));
-    svg("rect", { x: 0, y: f.y - ROW / 2, width, height: ROW, fill: "var(--head)" }, tree);
+    svg("rect", { x: 0, y: f.y - ROW / 2, width: "100%", height: ROW, fill: "var(--head)" }, tree);
     return;
   }
   const button = el("button", "", { className: "name", type: "button", title: f.title, onclick: () => openFeature(f) },
@@ -398,7 +415,7 @@ rows.forEach((f) => {
   q("#tree .names").append(button);
 });
 features.forEach((f) => {
-  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(34, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
+  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(START, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
   // A feature without parent comes from dev, drawn in the panel above
   const from = f.parent ? all.get(f.parent).y : HEAD, up = f.y < from ? 1 : -1;
   svg("path", { d: `M ${bend} ${from} V ${f.y + 8 * up} Q ${bend} ${f.y} ${bend + 8} ${f.y} H ${f.x0}`, fill: "none", stroke: COLOR[f.status], "stroke-width": 1.5, ...dash }, tree);
@@ -433,7 +450,7 @@ features.forEach((f) => {
 });
 q("#tree .legend").append(el("span", say("● commits in production", "● commits en production")), el("span", say("○ commits not in production yet", "○ commits pas encore en production")), el("span", say("⚠ to review or to decide", "⚠ à revoir ou à décider")));
 const scrollers = [...document.querySelectorAll(".scroll")];
-scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; })));
+scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; box.classList.toggle("moved", box.scrollLeft > 0); })));
 
 // Markdown of the sheets: headings, lists, steps, tables, code, bold, inline code. Text only, never HTML.
 function inline(node, text) {
