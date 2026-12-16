@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# azimut: refuse commits that break the git rules. Installed by `azimut.py --hook`.
+set -euo pipefail
+
+roadmap="$(git rev-parse --show-toplevel)/roadmap.toml"
+
+refuse() {
+  if grep -qs '^lang = "fr"' "$roadmap"; then
+    printf 'Commit refusé : %s\n' "$2" >&2
+  else
+    printf 'Commit refused: %s\n' "$1" >&2
+  fi
+  exit 1
+}
+
+subject="$(head -n 1 "$1")"
+branch="$(git symbolic-ref --short -q HEAD || true)"
+
+[[ -e "$(git rev-parse --git-path MERGE_HEAD)" ]] && exit 0
+[[ "$subject" =~ ^(fixup|squash)! || "$subject" =~ ^Revert\  ]] && exit 0
+
+pattern='^(feat|fix|docs|refactor|test|chore|perf|style|build|ci)(\(([a-z0-9_]+)\))?!?: .+'
+[[ "$subject" =~ $pattern ]] || refuse \
+  "expected \"type(feature): description\", for example \"fix(agenda): ...\"." \
+  "message attendu « type(feature): description », par exemple « fix(agenda): ... »."
+type="${BASH_REMATCH[1]}"
+scope="${BASH_REMATCH[3]}"
+
+if [[ "$branch" == main || "$branch" == dev ]]; then
+  [[ "$type" == chore || "$type($scope)" == "docs(roadmap)" ]] || refuse \
+    "no direct work on $branch, create a feature/, fix/ or experiment/ branch." \
+    "pas de travail direct sur $branch, créer une branche feature/, fix/ ou experiment/."
+fi
+if [[ "$branch" == release/* && "$type" == feat ]]; then
+  refuse "a release/ branch only takes fixes." \
+    "une branche release/ ne reçoit que des corrections."
+fi
+if [[ "$type" == feat || "$type" == fix ]] && [[ -f "$roadmap" ]]; then
+  grep -q "^id = \"$scope\"" "$roadmap" || refuse \
+    "\"$scope\" is not a feature of roadmap.toml." \
+    "« $scope » n'est pas une feature de roadmap.toml."
+fi
