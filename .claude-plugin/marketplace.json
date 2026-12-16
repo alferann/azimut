@@ -1,0 +1,6 @@
+{
+  "name": "azimut",
+  "description": "Azimut, a light way to run projects with Claude Code.",
+  "owner": { "name": "Alferann" },
+  "plugins": [{ "name": "azimut", "source": "./" }]
+}
