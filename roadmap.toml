@@ -47,6 +47,30 @@ goal = "Keep the roadmap in view while working in Claude Code."
 parent = "pages"
 
 [[feature]]
+id = "language"
+title = "Interface language"
+area = "see"
+status = "planned"
+goal = "Read every page in the language you choose, whatever the project."
+parent = "pages"
+
+[[feature]]
+id = "progress"
+title = "Progress, and a clean end of cycle"
+area = "work"
+status = "planned"
+goal = "Know where you are and what to type next, even after clearing the context."
+parent = "commands"
+
+[[feature]]
+id = "agents"
+title = "Tester and reviewer"
+area = "work"
+status = "planned"
+goal = "Have each feature tried and reviewed by someone who did not write it."
+parent = "commands"
+
+[[feature]]
 id = "paseo"
 title = "Paseo plugin"
 area = "see"
