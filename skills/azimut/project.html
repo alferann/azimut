@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azimut</title>
+<style>
+__CSS__
+nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line-2); }
+nav button { padding: 8px 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font: 14px var(--mono); }
+nav button:hover { color: var(--ink); }
+nav button[aria-pressed=true] { border-color: var(--done); color: var(--ink); }
+#overview, #timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+
+/* Overview: now */
+#now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#now > div { padding: 14px 10px 14px 18px; }
+#now > div + div { border-left: 1px solid var(--line); }
+#now h3 { margin-bottom: 6px; font: 13px var(--mono); }
+.task { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 8px; width: 100%; padding: 7px 8px; margin-left: -8px; }
+.task:hover, .chip:hover { background: var(--raise); }
+.task .sub { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task .note { color: var(--ink-2); }
+.mark { width: 14px; flex: none; text-align: center; color: var(--ink-2); }
+.mark.done { color: var(--done); }
+.mark.active { color: var(--active); }
+.flag, .task .flag { color: var(--review); }
+
+/* Overview: one row per part, one column per state */
+#parts { display: grid; grid-template-columns: minmax(210px, 1.1fr) repeat(4, minmax(0, 1.25fr)); }
+#parts > * { padding: 12px 14px; border-top: 1px solid var(--line); min-width: 0; }
+#parts > .col { padding-block: 9px; border-top: 0; color: var(--ink-2); }
+#parts > :not(:nth-child(5n + 1)) { border-left: 1px solid var(--line); }
+#parts > :nth-child(5n + 1) { padding-left: 18px; }
+#parts .part { background: var(--head); }
+#parts .part h3 { font-size: 15px; }
+#parts .bar { display: flex; gap: 2px; margin-top: 10px; }
+#parts .bar i { flex: 1; max-width: 26px; height: 5px; background: var(--line-2); }
+#parts .bar i.done { background: var(--done); }
+#parts .bar i.active { background: var(--active); }
+.chip { display: flex; gap: 6px; width: calc(100% + 12px); padding: 4px 6px; margin: 0 -6px; line-height: 1.4; }
+.chip .label { flex: 1; min-width: 0; }
+.idea .label { color: var(--ink-2); }
+#parts details summary { padding: 4px 0; color: var(--ink-2); cursor: pointer; }
+
+/* Timeline */
+.chart { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
+.names { padding-top: 28px; border-right: 1px solid var(--line); }
+.scroll { overflow-x: auto; }
+#git .scroll { scrollbar-width: none; }
+.name { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px 0 18px; }
+.name .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name.head { font: 600 13px var(--mono); background: var(--head); }
+.name.git { height: 52px; justify-content: space-between; }
+button.name:hover { background: var(--raise); }
+svg { display: block; }
+svg text { fill: var(--ink-2); font: 11px var(--mono); }
+svg .hit { fill: transparent; cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+
+/* Versions: one line each, opened on demand */
+.version { border-top: 1px solid var(--line); }
+.panel > header + .version { border-top: 0; }
+.version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; cursor: pointer; list-style: none; }
+.version > summary:hover, .version[open] > summary { background: var(--raise); }
+.version > summary::after { content: "+"; font-family: var(--mono); color: var(--ink-2); }
+.version[open] > summary::after { content: "−"; }
+.version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.version .what span { display: inline-flex; gap: 6px; }
+.version .size { text-align: right; }
+.version .inside { display: grid; gap: 16px; padding: 14px 18px 20px 166px; }
+.version .inside h4 { display: flex; gap: 6px; font-size: 14px; }
+.version .inside h4 button { font-weight: 600; }
+.version .inside h4 button:hover { text-decoration: underline; }
+.next > summary time { color: var(--active); }
+.commits { padding: 0; list-style: none; font-size: 13px; }
+.commits li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; padding: 2px 0; }
+.commits .kind { color: var(--ink-2); line-height: 20px; }
+
+/* Sheet */
+dialog { width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); overflow: auto; box-shadow: 0 20px 80px #000c; }
+dialog::backdrop { background: #04060bcc; }
+dialog > header { position: sticky; top: 0; z-index: 1; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
+dialog > header h2 { font-size: 19px; }
+.button { flex: none; padding: 5px 12px; border: 1px solid var(--line-2); font-size: 13px; }
+.button:hover { border-color: var(--done); }
+#sheet { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+#body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
+#body .lead { font-size: 16px; }
+#body figure { margin: 4px 0; }
+#body img { display: block; max-width: 100%; border: 1px solid var(--line-2); }
+#body figcaption { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+#body h3 { margin-top: 12px; font: 600 14px var(--mono); color: var(--done); }
+#body :is(p, ul, ol) { max-width: 76ch; }
+#body :is(ul, ol) { padding-left: 20px; }
+#body ul.commits { padding: 0; max-width: none; }
+#body li + li { margin-top: 3px; }
+#body li.step { list-style: none; margin-left: -20px; }
+#body summary { cursor: pointer; }
+#body code { font: 12px var(--mono); }
+#body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--mono); }
+#body table { border-collapse: collapse; font-size: 13px; }
+#body :is(th, td) { padding: 4px 10px; border: 1px solid var(--line-2); text-align: left; vertical-align: top; }
+.warn { padding: 10px 14px; border: 1px solid #e0a02a66; background: #e0a02a12; }
+.warn strong { color: var(--review); }
+#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: #0c111b; }
+#side h3 { margin-bottom: 4px; font: 12px var(--mono); color: var(--ink-2); }
+#side .button { width: 100%; font: 12px var(--mono); overflow-wrap: anywhere; }
+#side .mark { display: inline-block; }
+#tip { position: fixed; z-index: 2; pointer-events: none; max-width: 380px; padding: 8px 11px; font-size: 12px; background: var(--raise); border: 1px solid var(--line-2); }
+
+@media (max-width: 900px) {
+  body { padding: 14px; }
+  :root { --names: 160px; }
+  #now, #sheet, #parts { grid-template-columns: minmax(0, 1fr); }
+  #now > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  #side { border-left: 0; border-top: 1px solid var(--line); }
+  #parts > .col, #parts > .empty { display: none; }
+  #parts > :not(:nth-child(5n + 1)) { border-left: 0; }
+  #parts > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
+  .name .mono { display: none; }
+  .version > summary { grid-template-columns: 90px minmax(0, 1fr) 14px; gap: 10px; }
+  .version > summary .size { display: none; }
+  .version .inside { padding-left: 18px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header id="top">
+    <div><a id="all" class="mono muted" href="index.html" data-fr="← tous les projets" hidden>← all projects</a><h1 id="title"></h1><p id="summary" class="muted"></p></div>
+    <div id="progress"><div class="cells" aria-hidden="true"></div><p id="counts" class="mono muted"></p></div>
+  </header>
+  <div id="problems" class="panel" hidden></div>
+  <nav>
+    <button type="button" data-view="overview" data-fr="Vue d'ensemble">Overview</button>
+    <button type="button" data-view="timeline" data-fr="Frise">Timeline</button>
+    <button type="button" data-view="versions">Versions</button>
+  </nav>
+  <div id="overview">
+    <section class="panel"><header><h2 data-fr="Où on en est">Where things stand</h2></header><div id="now"></div></section>
+    <section class="panel"><header><h2 data-fr="Les parties du projet">The parts of the project</h2></header><div id="parts"></div></section>
+  </div>
+  <div id="timeline" hidden>
+    <section class="panel" id="git"><header><h2 data-fr="Production et intégration">Production and integration</h2><span id="pending" class="mono muted"></span></header>
+      <div class="chart"><div class="names"></div><div class="scroll"></div></div></section>
+    <section class="panel" id="tree"><header><h2 data-fr="Les features, partie par partie">Features, part by part</h2></header>
+      <div class="chart"><div class="names"></div><div class="scroll"></div></div><div class="legend"></div></section>
+  </div>
+  <section id="versions" class="panel" hidden><header><h2 data-fr="Ce que chaque version a apporté">What each version brought</h2><span id="total" class="mono muted"></span></header></section>
+</main>
+<dialog id="detail" aria-labelledby="heading">
+  <header><h2 id="heading"></h2><button type="button" class="button" data-fr="Fermer">Close</button></header>
+  <div id="sheet"><div id="body"></div><aside id="side"></aside></div>
+</dialog>
+<div id="tip" hidden></div>
+<script>
+const data = __DATA__;
+__JS__
+const HEAD = 28, ROW = 34, GIT = 52, DAY = 86400000;
+const COLOR = { idea: "var(--line-2)", planned: "var(--ink-2)", active: "var(--active)", done: "var(--done)", retired: "var(--line-2)" };
+const KIND = french ? { feat: "ajout", fix: "correction", perf: "vitesse", refactor: "refonte", docs: "doc", chore: "entretien" }
+  : { feat: "added", fix: "fixed", perf: "faster", refactor: "reworked", chore: "upkeep" };
+const svg = (tag, attrs, parent) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return parent ? parent.appendChild(node) : node;
+};
+const byDay = (items) => Map.groupBy(items, (entry) => entry.date);
+
+// Features in tree order inside each part
+const all = new Map(data.features.map((f) => [f.id, f]));
+const rows = [], features = [];
+data.areas.forEach((area) => {
+  const own = data.features.filter((f) => (f.area ?? null) === area.id);
+  area.features = [];
+  if (data.areas.length > 1) rows.push({ heading: area.title });
+  const walk = (list, depth) => list.forEach((f) => {
+    Object.assign(f, {
+      depth,
+      waiting: f.commits.filter((c) => !c.production).length,
+      points: [f.review ?? []].flat(),
+    });
+    rows.push(f); features.push(f); area.features.push(f);
+    walk(own.filter((child) => child.parent === f.id), depth + 1);
+  });
+  walk(own.filter((f) => !own.includes(all.get(f.parent))), 0);
+});
+const bySha = new Map(features.flatMap((f) => f.commits.map((c) => [c.sha, { f, c }])));
+const inOrder = (status) => data.features.filter((f) => f.status === status);
+const counted = [...inOrder("done"), ...inOrder("active"), ...inOrder("planned")];
+const waiting = features.reduce((n, f) => n + f.waiting, 0);
+
+// Header
+document.title = `${data.project} · Azimut`;
+$("title").textContent = data.project;
+$("all").hidden = !data.index;
+$("summary").textContent = data.summary;
+q(".cells").append(...counted.map((f) => el("i", "", { className: f.status, title: f.title })));
+$("counts").append(el("b", `${inOrder("done").length}/${counted.length} ${say("delivered", "livrées")}`), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
+  ...(waiting ? [` · ${plural(waiting, "commit")} ${say("to release", "à mettre en production")}`] : []));
+const local = [data.unpushed && `${plural(data.unpushed, "commit")} ${say("only on this computer", "sans copie hors de ce PC")}`,
+  data.uncommitted && `${plural(data.uncommitted, say("file", "fichier"))} ${say("not committed", data.uncommitted > 1 ? "non commités" : "non commité")}`].filter(Boolean);
+if (local.length) $("counts").append(el("br"), el("span", local.join(" · "), { className: "flag" }));
+if (data.problems.length) {
+  $("problems").hidden = false;
+  $("problems").append(el("strong", say("To put right", "À remettre en ordre")), el("ul", "", {}, ...data.problems.map((p) => el("li", p))));
+}
+
+// Overview: now
+const task = (f, note, sub) => el("button", "", { type: "button", className: "task", onclick: () => openFeature(f) },
+  mark(f), el("span", f.title), el("span", note, { className: "note mono" }),
+  ...(sub ? [el("span", sub, { className: "sub" })] : []),
+  ...(f.open ? [el("span", `${plural(f.open, say("decision", "décision"))} ${say("to make", "à prendre")}`, { className: "sub flag" })] : []));
+const column = (title, list, empty) => $("now").append(
+  el("div", "", {}, el("h3", title, { className: "muted" }), ...(list.length ? list : [el("p", empty, { className: "muted" })])));
+column(STATE.active, inOrder("active").map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]}` : "", f.next ? `${say("Next step:", "Prochaine étape :")} ${f.next}` : f.goal)), say("Nothing in progress.", "Rien en cours."));
+column(say("Next", "Ensuite"), inOrder("planned").slice(0, 3).map((f) => task(f, f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
+column(say("To review", "À revoir"), features.filter((f) => f.points.length).map((f) => task(f, plural(f.points.length, "point"), f.points[0])), say("Nothing to review.", "Rien à revoir."));
+
+// Overview: parts. Every part has the same shape, whatever it holds.
+const COLUMNS = [["done", say("Delivered", "Livré")], ["active", STATE.active], ["planned", STATE.planned], ["idea", say("Ideas", "Idées")]];
+$("parts").append(el("div", say("Part", "Partie"), { className: "col mono" }), ...COLUMNS.map(([, label]) => el("div", label, { className: "col mono" })));
+const flag = () => el("span", "⚠", { className: "flag", title: say("To review or to decide", "À revoir ou à décider") });
+const chip = (f) => el("button", "", { type: "button", className: `chip ${f.status}`, onclick: () => openFeature(f), title: f.goal ?? "" },
+  mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
+data.areas.forEach((area) => {
+  const scope = counted.filter((f) => area.features.includes(f));
+  const bar = el("div", "", { className: "bar", title: `${scope.filter((f) => f.status === "done").length}/${scope.length} ${say("delivered", "livrées")}` },
+    ...scope.map((f) => el("i", "", { className: f.status })));
+  $("parts").append(el("div", "", { className: "part" }, el("h3", area.title ?? data.project), el("p", area.summary, { className: "muted" }), bar));
+  COLUMNS.forEach(([status]) => {
+    const list = inOrder(status).filter((f) => area.features.includes(f)).map(chip);
+    const cell = el("div", "", { className: list.length ? "list" : "list empty" }, ...list.slice(0, 6));
+    if (list.length > 6) cell.append(el("details", "", {}, el("summary", say(`and ${list.length - 6} more`, `et ${plural(list.length - 6, "autre")}`), { className: "mono" }), ...list.slice(6)));
+    $("parts").append(cell);
+  });
+});
+
+// Timeline scale: real dates up to today, then one slot per planned feature, then ideas
+const dates = [...features.flatMap((f) => f.commits.map((c) => c.date)), ...data.releases.map((r) => r.date), data.today];
+const first = Math.min(...dates.map(time)), days = (time(data.today) - first) / DAY;
+const perDay = Math.min(28, Math.max(3, 640 / Math.max(days, 1)));
+const x = (iso) => 34 + ((time(iso) - first) / DAY) * perDay;
+const now = x(data.today);
+const planned = inOrder("planned").filter((f) => !f.commits.length), ideas = features.filter((f) => f.status === "idea" && !f.commits.length);
+const ideaParents = [...new Set(ideas.map((f) => f.parent || ""))];
+const plannedEnd = now + 40 + planned.length * 34;
+planned.forEach((f, i) => { f.x0 = now + 40 + i * 34; });
+ideas.forEach((f) => { f.x0 = plannedEnd + 30 + ideaParents.indexOf(f.parent || "") * 16; });
+const width = plannedEnd + 30 + ideaParents.length * 16 + 60;
+rows.forEach((f, i) => {
+  f.y = HEAD + i * ROW + ROW / 2;
+  if (f.heading) return;
+  f.x0 ??= f.commits.length ? x(f.commits[0].date) : now;
+  f.x1 = f.status === "done" ? x(f.delivered || f.commits.at(-1)?.date || data.today)
+    : f.status === "active" ? now
+    : f.status === "retired" ? x(f.commits.at(-1)?.date || data.today) : f.x0 + 18;
+  f.x1 = Math.max(f.x0, f.x1);
+});
+
+const tip = (node, lines) => {
+  const open = (event) => {
+    const box = $("tip"), at = node.getBoundingClientRect();
+    box.replaceChildren(...lines.map((line, i) => el("div", line, i ? { className: "muted" } : {})));
+    box.hidden = false;
+    box.style.left = `${Math.max(8, Math.min(event.clientX || at.x, innerWidth - box.offsetWidth - 16))}px`;
+    box.style.top = `${at.bottom + box.offsetHeight + 8 > innerHeight ? at.top - box.offsetHeight - 6 : at.bottom + 6}px`;
+  };
+  node.addEventListener("pointerenter", open);
+  node.addEventListener("focus", open);
+  for (const type of ["pointerleave", "blur"]) node.addEventListener(type, () => { $("tip").hidden = true; });
+};
+const drawing = (panel, height, label) => {
+  const chart = svg("svg", { width, height, role: "group", "aria-label": label });
+  q(`${panel} .scroll`).append(chart);
+  for (let t = new Date(first); t <= time(data.today); t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) {
+    const at = x(t.toISOString().slice(0, 10));
+    svg("line", { x1: at, x2: at, y1: HEAD, y2: height, stroke: "var(--line)" }, chart);
+    if (now - at > 150) svg("text", { x: at + 4, y: 17 }, chart).textContent =
+      t.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
+  }
+  svg("line", { x1: now, x2: now, y1: 22, y2: height, stroke: "var(--ink-2)", "stroke-dasharray": "2 3" }, chart);
+  svg("text", { x: now - 6, y: 17, "text-anchor": "end" }, chart).textContent = say("today", "aujourd'hui");
+  chart.hit = (at, y, lines, onclick, w = 24, h = 24) => {
+    const zone = svg("rect", { x: at - w / 2, y: y - h / 2, width: w, height: h, class: "hit", tabindex: 0, role: "button", "aria-label": lines.join(", ") }, chart);
+    tip(zone, lines);
+    zone.addEventListener("click", onclick);
+    zone.addEventListener("keydown", (event) => { if (event.key === "Enter") onclick(); });
+  };
+  return chart;
+};
+
+// Versions: what reached production the same day reads as one line, unless it was tagged
+const versions = [];
+data.releases.forEach((r) => {
+  const last = versions.at(-1);
+  if (last && last.date === r.date && !last.tag) {
+    last.shas.push(...r.shas);
+    last.times += 1;
+    last.tag = r.tag;
+    last.note ||= r.note;
+    last.lines = last.lines.map((n, i) => n + r.lines[i]);
+  } else versions.push({ ...r, shas: [...r.shas], times: 1 });
+});
+versions.forEach((v, i) => {
+  const found = v.shas.map((sha) => bySha.get(sha)).filter(Boolean).sort((a, b) => a.c.date.localeCompare(b.c.date));
+  v.brought = Map.groupBy(found, ({ f }) => f);
+  const since = versions[i - 1]?.date ?? "";
+  v.delivers = (f) => f.status === "done" && f.delivered > since && f.delivered <= v.date;
+});
+const upcoming = { next: true, date: data.today, delivers: () => false,
+  brought: Map.groupBy(features.flatMap((f) => f.commits.filter((c) => !c.production).map((c) => ({ f, c }))), ({ f }) => f) };
+const tally = (entries) => {
+  const n = (type) => entries.filter(({ c }) => c.type === type).length;
+  const main = [[n("feat"), say("addition", "ajout")], [n("fix"), say("fix", "correction")]].filter(([k]) => k).map(([k, word]) => plural(k, word, word + (word === "fix" ? "es" : "s"))).join(", ");
+  return main || (entries.length ? plural(entries.length, "commit") : "");
+};
+const commitList = (commits) => {
+  const rank = (c) => ["feat", "fix"].indexOf(c.type) + 1 || 9;
+  return el("ul", "", { className: "commits" }, ...[...commits].sort((a, b) => rank(a) - rank(b)).map((c) =>
+    el("li", "", { title: `${c.sha}, ${show(c.date)}` },
+      el("span", KIND[c.type] ?? c.type, { className: "kind mono" }), el("span", c.subject.replace(/^[a-z]+(\([^)]*\))?!?: /, "")))));
+};
+const versionRow = (v) => {
+  const entries = [...v.brought.values()].flat();
+  const what = [...v.brought.keys()].map((f) => el("span", "", {}, mark(f),
+    v.next || v.delivers(f) ? f.title : f.status === "done" && f.delivered <= v.date ? `${f.title}, ${say("touch-ups", "retouches")}` : `${f.title}, ${say("in part", "en partie")}`));
+  v.row = el("details", "", { className: v.next ? "version next" : "version" }, el("summary", "", {},
+    el("time", v.next ? say("coming", "à venir") : v.tag ?? show(v.date, { day: "numeric", month: "short" }), { className: "mono" }),
+    el("div", "", { className: "what" }, ...(v.note ? [el("span", v.note.split("\n")[0])] : []), ...what,
+      ...(v.note || what.length ? [] : [el("span", say("Outside the features", "Hors des features"), { className: "muted" })])),
+    el("span", tally(entries), { className: "size muted" }),
+    el("span", v.next ? "" : `+${v.lines[0].toLocaleString(locale)} −${v.lines[1].toLocaleString(locale)}`, { className: "size mono muted", title: say("Lines added and removed", "Lignes ajoutées et retirées") })));
+  const inside = el("div", "", { className: "inside" },
+    el("p", v.next ? say("Built, not in production yet.", "Développé, pas encore en production.") : `${show(v.date)}${v.times > 1 ? say(`, in ${v.times} goes`, `, en ${v.times} fois`) : ""}`, { className: "muted" }),
+    ...markdown((v.note ?? "").split("\n").slice(1).join("\n")));
+  v.brought.forEach((list, f) => inside.append(el("div", "", {},
+    el("h4", "", {}, mark(f), el("button", f.title, { type: "button", onclick: () => openFeature(f) })),
+    ...(v.delivers(f) ? [el("p", f.goal, { className: "muted" })] : []), commitList(list.map(({ c }) => c)))));
+  v.row.append(inside);
+  return v.row;
+};
+const shown = [...(waiting ? [upcoming] : []), ...[...versions].reverse()];
+const openVersion = (v) => {
+  $("detail").close();
+  showView("versions");
+  shown.forEach((other) => { other.row.open = other === v; });
+  v.row.scrollIntoView({ block: "start" });
+};
+
+// Timeline: production and integration
+const mainY = HEAD + GIT / 2, devY = HEAD + GIT * 1.5 + 14;
+const gitChart = drawing("#git", HEAD + GIT * 2, say("Production and integration", "Production et intégration"));
+q("#git .names").append(
+  el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
+  el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
+$("pending").textContent = waiting ? `${plural(waiting, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
+svg("line", { x1: 34, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
+svg("line", { x1: 34, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
+const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
+daily.forEach((list, date) => {
+  const tall = Math.max(3, (list.length / most) * 34), w = Math.max(2, Math.min(10, perDay - 2)), late = list.filter((c) => !c.production).length;
+  svg("rect", { x: x(date) - w / 2, y: devY - tall, width: w, height: tall, fill: late ? "var(--active)" : "var(--ink-2)", opacity: late ? 1 : 0.65 }, gitChart);
+  const version = late ? upcoming : versions.find((v) => list.some((c) => v.shas.includes(c.sha)));
+  gitChart.hit(x(date), devY - 16, [`${show(date)} : ${plural(list.length, "commit")}`, late ? `${late} ${say("not in production yet", "pas encore en production")}` : say("all in production", "tous en production")],
+    () => version && openVersion(version), Math.max(w, 12), 34);
+});
+versions.forEach((v) => {
+  svg("circle", { cx: x(v.date), cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
+  if (v.tag) svg("text", { x: x(v.date), y: mainY - 11, "text-anchor": "middle" }, gitChart).textContent = v.tag;
+  gitChart.hit(x(v.date), mainY, [`${v.tag ? v.tag + ", " : ""}${show(v.date)}`, ...[...v.brought.keys()].map((f) => f.title)], () => openVersion(v));
+});
+
+// Timeline: features
+const tree = drawing("#tree", HEAD + rows.length * ROW, say("Features, part by part", "Les features, partie par partie"));
+if (planned.length) svg("text", { x: now + 10, y: 17 }, tree).textContent = say("to do, in order", "à faire, dans l'ordre");
+if (ideas.length) svg("text", { x: plannedEnd + 24, y: 17 }, tree).textContent = say("ideas", "idées");
+const reach = (list, base) => Math.max(base, ...list.map((f) => f.x0 - 10));
+rows.forEach((f) => {
+  if (f.heading) {
+    q("#tree .names").append(el("div", f.heading, { className: "name head" }));
+    svg("rect", { x: 0, y: f.y - ROW / 2, width, height: ROW, fill: "var(--head)" }, tree);
+    return;
+  }
+  const button = el("button", "", { className: "name", type: "button", title: f.title, onclick: () => openFeature(f) },
+    mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
+  button.style.paddingLeft = `${18 + f.depth * 16}px`;
+  q("#tree .names").append(button);
+});
+features.forEach((f) => {
+  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(34, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
+  // A feature without parent comes from dev, drawn in the panel above
+  const from = f.parent ? all.get(f.parent).y : HEAD, up = f.y < from ? 1 : -1;
+  svg("path", { d: `M ${bend} ${from} V ${f.y + 8 * up} Q ${bend} ${f.y} ${bend + 8} ${f.y} H ${f.x0}`, fill: "none", stroke: COLOR[f.status], "stroke-width": 1.5, ...dash }, tree);
+  svg("line", { x1: f.x0, x2: f.x1, y1: f.y, y2: f.y, stroke: COLOR[f.status], "stroke-width": soft ? 1.5 : 4, ...dash }, tree);
+  if (f.status === "done") svg("line", { x1: f.x1, x2: now, y1: f.y, y2: f.y, stroke: COLOR.done, opacity: 0.6 }, tree);
+  const end = soft || f.status === "retired" ? f.x1 : now, far = reach(features.filter((child) => child.parent === f.id), 0);
+  if (far > end) svg("line", { x1: end, x2: far, y1: f.y, y2: f.y, stroke: "var(--line-2)", "stroke-dasharray": "3 4" }, tree);
+});
+features.forEach((f) => {
+  byDay(f.commits).forEach((list, date) => {
+    const live = list.every((c) => c.production);
+    svg("circle", { cx: x(date), cy: f.y, r: 4, fill: live ? COLOR[f.status] : "var(--panel)", stroke: live ? "var(--panel)" : COLOR[f.status], "stroke-width": live ? 1.5 : 2 }, tree);
+    const lines = list.slice(0, 6).map((c) => c.subject);
+    if (list.length > 6) lines.push(say(`and ${list.length - 6} more`, `et ${list.length - 6} de plus`));
+    tree.hit(x(date), f.y, [`${f.title}, ${show(date)} : ${plural(list.length, "commit")}`, ...lines], () => openFeature(f));
+  });
+  if (f.status === "done") {
+    svg("circle", { cx: f.x1, cy: f.y, r: 8, fill: COLOR.done, stroke: "var(--panel)", "stroke-width": 2 }, tree);
+    svg("path", { d: `M ${f.x1 - 3.5} ${f.y} l 2.5 3 l 4.5 -5.5`, fill: "none", stroke: "#06121a", "stroke-width": 2 }, tree);
+    tree.hit(f.x1, f.y, [f.title, `${say("Delivered", "Livrée le")} ${show(f.delivered || data.today)}`], () => openFeature(f));
+  } else if (f.status === "retired") {
+    svg("path", { d: `M ${f.x1 - 5} ${f.y - 5} l 10 10 m 0 -10 l -10 10`, stroke: "var(--ink-2)", "stroke-width": 2 }, tree);
+  } else if (!f.commits.length) {
+    svg("circle", { cx: f.x1, cy: f.y, r: 5, fill: "var(--panel)", stroke: COLOR[f.status], "stroke-width": 2 }, tree);
+    tree.hit(f.x1, f.y, [f.title, f.goal ?? STATE[f.status]], () => openFeature(f));
+  }
+});
+[["done", say("delivered, then maintained", "livrée, puis maintenue")], ["active", say("in progress", "en cours")], ["planned", say("to do", "à faire")], ["idea", say("idea", "idée")]].forEach(([status, label]) => {
+  const key = svg("svg", { width: 22, height: 10 }), soft = status === "planned" || status === "idea";
+  svg("line", { x1: 1, x2: 21, y1: 5, y2: 5, stroke: COLOR[status], "stroke-width": soft ? 1.5 : 4, ...(soft && { "stroke-dasharray": "3 3" }) }, key);
+  q("#tree .legend").append(el("span", "", {}, key, label));
+});
+q("#tree .legend").append(el("span", say("● commits in production", "● commits en production")), el("span", say("○ commits not in production yet", "○ commits pas encore en production")), el("span", say("⚠ to review or to decide", "⚠ à revoir ou à décider")));
+const scrollers = [...document.querySelectorAll(".scroll")];
+scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; })));
+
+// Markdown of the sheets: headings, lists, steps, tables, code, bold, inline code. Text only, never HTML.
+function inline(node, text) {
+  text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach((part) => {
+    if (/^`.+`$/.test(part)) node.append(el("code", part.slice(1, -1)));
+    else if (/^\*\*.+\*\*$/.test(part)) node.append(el("strong", part.slice(2, -2)));
+    else node.append(part);
+  });
+  return node;
+}
+function markdown(text) {
+  const out = [], lines = text.replace(/<!--[\s\S]*?-->/g, "").split("\n");
+  let list = null, paragraph = null, table = null;
+  const close = () => { list = paragraph = table = null; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let match;
+    if (line.startsWith("```")) {
+      const code = [];
+      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
+      close(); out.push(el("pre", code.join("\n")));
+    } else if (!line.trim()) close();
+    else if ((match = line.match(/^(#+) (.+)/))) { close(); out.push(inline(el(match[1].length < 3 ? "h3" : "h4"), match[2])); }
+    else if ((match = line.match(/^\s*(?:[-*]|(\d+)\.) (?:\[([ x])\] )?(.+)/))) {
+      if (!list) { close(); out.push(list = el(match[1] ? "ol" : "ul")); }
+      const li = inline(el("li", match[2] ? (match[2] === "x" ? "☑ " : "☐ ") : "", { className: match[2] ? "step" : "" }), match[3]);
+      if (/^\s{2,}/.test(line)) li.style.marginLeft = "18px";
+      list.append(li);
+    } else if (line.startsWith("|")) {
+      if (/^[|\s:-]+$/.test(line)) continue;
+      const head = !table;
+      if (head) { close(); out.push(table = el("table")); }
+      const tr = el("tr");
+      line.split("|").slice(1, -1).forEach((cell) => tr.append(inline(el(head ? "th" : "td"), cell.trim())));
+      table.append(tr);
+    } else if (list) inline(list.lastChild, " " + line.trim());
+    else if (paragraph) inline(paragraph, " " + line.trim());
+    else { close(); out.push(paragraph = inline(el("p"), line.trim())); }
+  }
+  return out;
+}
+
+$("total").textContent = data.releases.length ? say(plural(data.releases.length, "release"), `${plural(data.releases.length, "mise")} en production`) : "";
+$("versions").append(...shown.map(versionRow));
+if (!shown.length) $("versions").append(el("p", say("Nothing in production yet.", "Rien en production pour l'instant."), { className: "muted", style: "padding: 14px 18px" }));
+
+// Sheet
+const commandFor = (f) => f.status === "idea" || (f.status === "planned" && !f.ready) ? `/azimut-discuss ${f.id}`
+  : f.status === "planned" ? `/azimut ${say("start", "commencer")} ${f.id}` : f.id;
+function openFeature(f) {
+  const body = [], side = [], last = f.commits.at(-1);
+  if (f.goal) body.push(el("p", f.goal, { className: "lead" }));
+  if (f.points.length) body.push(el("div", "", { className: "warn" }, el("strong", say("To review", "À revoir")), el("ul", "", {}, ...f.points.map((text) => el("li", text)))));
+  f.pictures.forEach(({ src, caption }) => body.push(el("figure", "", {}, el("img", "", { src, alt: caption || f.title }), el("figcaption", caption))));
+  if (f.sheet) body.push(...markdown(f.sheet));
+  if (f.commits.length) body.push(el("details", "", {}, el("summary", plural(f.commits.length, "commit"), { className: "mono muted" }), commitList([...f.commits].reverse())));
+
+  const block = (title, ...nodes) => side.push(el("div", "", {}, el("h3", title), ...nodes));
+  const state = { planned: f.ready ? say("To do, ready", "À faire, prête") : say("To do, to discuss first", "À faire, à discuter d'abord"), active: f.steps[1] ? `${STATE.active}, ${f.steps[0]}/${f.steps[1]} ${say("steps", "étapes")}` : STATE.active }[f.status] ?? STATE[f.status];
+  block(say("State", "État"), el("p", "", {}, mark(f), ` ${state}`));
+  const name = el("button", commandFor(f), { type: "button", className: "button", title: say("Copy", "Copier") });
+  name.onclick = async () => {
+    // Clipboard is refused in some embedded views: the text is then selected, ready to copy
+    try {
+      await navigator.clipboard.writeText(commandFor(f));
+      name.textContent = say("Copied", "Copié");
+      setTimeout(() => { name.textContent = commandFor(f); }, 1200);
+    } catch { getSelection().selectAllChildren(name); }
+  };
+  block(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say("Type in Claude Code", "À taper dans Claude Code"), name);
+  if (f.commits.length) block("Dates", el("p", `${say("Started", "Commencée le")} ${show(f.commits[0].date)}`),
+    ...(f.status === "done" && f.delivered ? [el("p", `${say("Delivered", "Livrée le")} ${show(f.delivered)}`)] : []), el("p", `${say("Last commit", "Dernier commit le")} ${show(last.date)}`));
+  if (f.commits.length) block("Production", el("p", f.waiting ? `${plural(f.waiting, "commit")} ${say("waiting", "en attente")}` : say("All live", "Tout est en ligne")));
+  if (f.branches.length) block("Branches", ...f.branches.map((b) => el("p", b, { className: "mono" })));
+  const since = shown.filter((v) => v.brought.has(f));
+  if (since.length) block("Versions", ...since.map((v) => el("button", v.next ? say("coming", "à venir") : v.tag ?? show(v.date), { type: "button", className: "chip", onclick: () => openVersion(v) })));
+  if (f.parent) block(say("Grows from", "Découle de"), chip(all.get(f.parent)));
+  const children = features.filter((child) => child.parent === f.id);
+  if (children.length) block(say("Leads to", "Ouvre la voie à"), ...children.map(chip));
+
+  $("heading").textContent = f.title;
+  $("body").replaceChildren(...body);
+  $("side").replaceChildren(...side);
+  if (!$("detail").open) $("detail").showModal();
+  $("detail").scrollTop = 0;
+}
+q("#detail > header button").onclick = () => $("detail").close();
+$("detail").onclick = (event) => { if (event.target === $("detail")) $("detail").close(); };
+
+// Views
+const views = [...document.querySelectorAll("nav button")];
+function showView(name) {
+  views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
+  for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
+  if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
+}
+views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
+showView("overview");
+</script>
+</body>
+</html>
