@@ -6,7 +6,7 @@ roadmap="$(git rev-parse --show-toplevel)/roadmap.toml"
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
 setting="${XDG_CONFIG_HOME:-$HOME/.config}/azimut/lang"
-[[ -f "$setting" ]] && lang="$(<"$setting")"
+[[ -s "$setting" ]] && lang="$(<"$setting")"
 
 refuse() {
   if [[ "$lang" == fr* ]]; then

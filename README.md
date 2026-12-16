@@ -90,7 +90,7 @@ Dates, versions and what is in production are never written by hand: they are re
 ## Language
 
 The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
-the switch at the top right of a page changes it on the spot. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
+the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Git
 
@@ -114,8 +114,8 @@ feature/photos    ●─●               one branch per feature, deleted once m
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and a reviewer who has not seen
-how the code was written. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
+all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and, before a medium or large feature is delivered, two agents who have not seen how it was
+built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 ## Under the hood
 

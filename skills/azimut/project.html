@@ -197,16 +197,17 @@ const waiting = features.reduce((n, f) => n + f.waiting, 0);
 document.title = `${data.project} · Azimut`;
 $("title").textContent = data.project;
 $("all").hidden = !data.index;
+$("all").href += `?lang=${lang}`;
 $("summary").textContent = data.summary;
 q(".cells").append(...counted.map((f) => el("i", "", { className: f.status, title: f.title })));
 $("counts").append(el("b", `${inOrder("done").length}/${counted.length} ${say("delivered", "livrées")}`), ` · ${plural(inOrder("idea").length, say("idea", "idée"))}`,
-  ...(waiting ? [` · ${plural(waiting, "commit")} ${say("to release", "à mettre en production")}`] : []));
+  ...(data.to_release ? [` · ${plural(data.to_release, "commit")} ${say("to release", "à mettre en production")}`] : []));
 const local = [data.unpushed && `${plural(data.unpushed, "commit")} ${say("only on this computer", "sans copie hors de ce PC")}`,
   data.uncommitted && `${plural(data.uncommitted, say("file", "fichier"))} ${say("not committed", data.uncommitted > 1 ? "non commités" : "non commité")}`].filter(Boolean);
 if (local.length) $("counts").append(el("br"), el("span", local.join(" · "), { className: "flag" }));
 if (data.problems.length) {
   $("problems").hidden = false;
-  $("problems").append(el("strong", say("To put right", "À remettre en ordre")), el("ul", "", {}, ...data.problems.map((p) => el("li", p))));
+  $("problems").append(el("strong", say("To put right", "À remettre en ordre")), el("ul", "", {}, ...data.problems.map((texts) => el("li", say(...texts)))));
 }
 
 // Overview: now
@@ -216,7 +217,8 @@ const task = (f, note, sub) => el("button", "", { type: "button", className: "ta
   ...(f.open ? [el("span", `${plural(f.open, say("decision", "décision"))} ${say("to make", "à prendre")}`, { className: "sub flag" })] : []));
 const column = (title, list, empty) => $("now").append(
   el("div", "", {}, el("h3", title, { className: "muted" }), ...(list.length ? list : [el("p", empty, { className: "muted" })])));
-column(STATE.active, inOrder("active").map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]}` : "", f.next ? `${say("Next step:", "Prochaine étape :")} ${f.next}` : f.goal)), say("Nothing in progress.", "Rien en cours."));
+const building = data.features.filter((f) => f.status === "active" || (f.status === "done" && f.unmerged.length));
+column(STATE.active, building.map((f) => task(f, f.status === "done" ? say("not merged", "pas fusionnée") : f.steps[1] ? `${f.steps[0]}/${f.steps[1]}` : "", f.next ? `${say("Next step:", "Prochaine étape :")} ${f.next}` : f.goal)), say("Nothing in progress.", "Rien en cours."));
 column(say("Next", "Ensuite"), inOrder("planned").slice(0, 3).map((f) => task(f, f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
 column(say("To review", "À revoir"), features.filter((f) => f.points.length).map((f) => task(f, plural(f.points.length, "point"), f.points[0])), say("Nothing to review.", "Rien à revoir."));
 
@@ -335,7 +337,7 @@ const versionRow = (v) => {
     el("span", tally(entries), { className: "size muted" }),
     el("span", v.next ? "" : `+${v.lines[0].toLocaleString(locale)} −${v.lines[1].toLocaleString(locale)}`, { className: "size mono muted", title: say("Lines added and removed", "Lignes ajoutées et retirées") })));
   const inside = el("div", "", { className: "inside" },
-    el("p", v.next ? say("Built, not in production yet.", "Développé, pas encore en production.") : `${show(v.date)}${v.times > 1 ? say(`, in ${v.times} goes`, `, en ${v.times} fois`) : ""}`, { className: "muted" }),
+    el("p", v.next ? data.to_release ? say("Built, not in production yet.", "Développé, pas encore en production.") : say("On its branch, not in dev yet.", "Sur sa branche, pas encore dans dev.") : `${show(v.date)}${v.times > 1 ? say(`, in ${v.times} goes`, `, en ${v.times} fois`) : ""}`, { className: "muted" }),
     ...markdown((v.note ?? "").split("\n").slice(1).join("\n")));
   v.brought.forEach((list, f) => inside.append(el("div", "", {},
     el("h4", "", {}, mark(f), el("button", f.title, { type: "button", onclick: () => openFeature(f) })),
@@ -343,7 +345,7 @@ const versionRow = (v) => {
   v.row.append(inside);
   return v.row;
 };
-const shown = [...(waiting ? [upcoming] : []), ...[...versions].reverse()];
+const shown = [...(waiting || data.to_release ? [upcoming] : []), ...[...versions].reverse()];
 const openVersion = (v) => {
   $("detail").close();
   showView("versions");
@@ -357,7 +359,7 @@ const gitChart = drawing("#git", HEAD + GIT * 2, say("Production and integration
 q("#git .names").append(
   el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
   el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
-$("pending").textContent = waiting ? `${plural(waiting, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
+$("pending").textContent = data.to_release ? `${plural(data.to_release, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
 svg("line", { x1: 34, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
 svg("line", { x1: 34, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
 const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
@@ -450,9 +452,9 @@ function markdown(text) {
       close(); out.push(el("pre", code.join("\n")));
     } else if (!line.trim()) close();
     else if ((match = line.match(/^(#+) (.+)/))) { close(); out.push(inline(el(match[1].length < 3 ? "h3" : "h4"), match[2])); }
-    else if ((match = line.match(/^\s*(?:[-*]|(\d+)\.) (?:\[([ x])\] )?(.+)/))) {
+    else if ((match = line.match(/^\s*(?:[-*]|(\d+)\.) (?:\[([ xX])\] )?(.+)/))) {
       if (!list) { close(); out.push(list = el(match[1] ? "ol" : "ul")); }
-      const li = inline(el("li", match[2] ? (match[2] === "x" ? "☑ " : "☐ ") : "", { className: match[2] ? "step" : "" }), match[3]);
+      const li = inline(el("li", match[2] ? (match[2] === " " ? "☐ " : "☑ ") : "", { className: match[2] ? "step" : "" }), match[3]);
       if (/^\s{2,}/.test(line)) li.style.marginLeft = "18px";
       list.append(li);
     } else if (line.startsWith("|")) {
@@ -474,8 +476,7 @@ $("versions").append(...shown.map(versionRow));
 if (!shown.length) $("versions").append(el("p", say("Nothing in production yet.", "Rien en production pour l'instant."), { className: "muted", style: "padding: 14px 18px" }));
 
 // Sheet
-const commandFor = (f) => f.status === "idea" || (f.status === "planned" && !f.ready) ? `/azimut-discuss ${f.id}`
-  : f.status === "planned" ? `/azimut start ${f.id}` : f.id;
+const commandFor = (f) => f.command ?? f.id;
 function openFeature(f) {
   const body = [], side = [], last = f.commits.at(-1);
   if (f.goal) body.push(el("p", f.goal, { className: "lead" }));
@@ -521,7 +522,7 @@ const views = [...document.querySelectorAll("nav button")];
 function showView(name) {
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
-  history.replaceState(null, "", `#${name}`);
+  try { history.replaceState(null, "", `#${name}`); } catch { /* refused in some embedded views */ }
   if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });

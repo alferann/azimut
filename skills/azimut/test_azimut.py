@@ -3,7 +3,9 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 from azimut import (
@@ -110,17 +112,11 @@ def check_page(repo: Repo) -> None:
     assert len(problems) == 6, problems
     assert render(data).count("</script>") == 1
     summary = json.loads(json.dumps(summarize(data), default=str))
-    assert summary["to_release"] == 1 and summary["version"] == "v1.0"
+    assert summary["to_release"] == 2 and summary["version"] == "v1.0"
     text = progress(summary, speak("en"))
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
     assert text.endswith("Next command: /azimut-discuss couleurs")
-    colour = summary["features"][1]
-    colour["ready"] = True
-    assert suggest(summary) == "/azimut start couleurs"
-    colour |= {"status": "active", "steps": [2, 2]}
-    assert suggest(summary) == "/azimut deliver couleurs"
-    colour["status"] = "done"
-    assert suggest(summary) == "/azimut release <x.y>"
+    assert data["problems"][0][1].startswith("hook des règles git")
     setting().parent.mkdir(parents=True)
     setting().write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
@@ -188,8 +184,187 @@ def check_all(repo: Repo) -> None:
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
 
 
+def run_progress(repo: Repo, **env: str) -> str:
+    """Run azimut.py --progress, check it opens and writes nothing, return its text."""
+    script = Path(__file__).with_name("azimut.py")
+    hidden = repo.root / ".git"
+    opened, cache, browser = (hidden / name for name in ("opened", "cache", "browser"))
+    browser.write_text(f"#!/bin/sh\ntouch '{opened}'\n")
+    browser.chmod(0o755)
+    env |= {"BROWSER": str(browser), "XDG_CACHE_HOME": str(cache)}
+    result = subprocess.run(
+        [sys.executable, "-B", str(script), str(repo.root), "--progress"],
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        env=os.environ | env,
+    )
+    assert result.returncode == 0, result.stderr
+    assert not opened.exists() and not cache.exists()
+    return result.stdout.rstrip("\n")
+
+
+def check_progress_start_and_end(repo: Repo) -> None:
+    """A project without a commit, then one with everything delivered and released."""
+    roadmap = repo.root / "roadmap.toml"
+    roadmap.write_text('project = "demo"\n')
+    text = run_progress(repo)
+    assert text.startswith("demo · 0/0 delivered · branch main"), text
+    assert text.endswith("Next command: /azimut idea <text>"), text
+
+    roadmap.write_text(ROADMAP.split('[[feature]]\nid = "couleurs')[0])
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/agenda")
+    repo.commit("feat(agenda): month view")
+    repo.git("checkout", "dev")
+    repo.git("merge", "--no-ff", "-m", "Merge feature/agenda", "feature/agenda")
+    repo.git("branch", "-d", "feature/agenda")
+    text = run_progress(repo)
+    assert "demo · 1/1 delivered" in text and "commits to release (1)" in text, text
+    assert text.endswith("Next command: /azimut release <x.y>"), text
+    repo.git("checkout", "main")
+    repo.git("merge", "--no-ff", "-m", "Release 1.0", "dev")
+    text = run_progress(repo)
+    assert "to release" not in text, text
+    assert text.endswith("Next command: /azimut idea <text>"), text
+
+
+def check_progress_midway(repo: Repo) -> None:
+    """It tells everything that waits, in the reader's language."""
+    roadmap = ROADMAP.replace("[[area]]", 'lang = "fr"\n[[area]]', 1)
+    roadmap = roadmap.replace("delivered =", 'review = "on a phone"\ndelivered =')
+    (repo.root / "roadmap.toml").write_text(
+        roadmap + '[[feature]]\nid = "export"\ntitle = "Export"\nstatus = "active"\n'
+    )
+    (repo.root / "roadmap").mkdir()
+    sheet = repo.root / "roadmap" / "export.md"
+    sheet.write_text("## Steps\n- [x] read\n- [ ] write the file\n")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("remote", "add", "origin", "nowhere")
+    repo.git("update-ref", "refs/remotes/origin/main", "main")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/export")
+    repo.commit("feat(export): read")
+    (repo.root / "draft.txt").write_text("half done")
+
+    text = run_progress(repo)
+    for expected in (
+        "In progress\n  export           Export  1/2\n    next step: write the file",
+        "Next\n  couleurs         Couleurs  (to discuss)",
+        "To review: agenda",
+        "Git: commits not pushed (1), files not committed (1)",  # not on dev yet
+    ):
+        assert expected in text, (expected, text)
+    assert text.endswith("Next command: /azimut start export"), text
+
+    text = run_progress(repo, LC_ALL="fr_FR.UTF-8")
+    assert "prochaine étape : write the file" in text, text
+    assert text.endswith("Commande suivante : /azimut start export"), text
+    setting().parent.mkdir(parents=True)
+    setting().write_text("en\n")
+    assert "Next command:" in run_progress(repo, LC_ALL="fr_FR.UTF-8")
+
+
+def check_progress_unmerged(repo: Repo) -> None:
+    """A delivery stopped before its merge is not ready for a release."""
+    (repo.root / "roadmap.toml").write_text(
+        ROADMAP.split('[[feature]]\nid = "couleurs')[0]
+    )
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/agenda")
+    repo.commit("feat(agenda): month view")
+    text = run_progress(repo)
+    assert text.endswith("Next command: /azimut deliver agenda"), text
+    assert "built, not merged" in text and "!" not in text.replace("! git", ""), text
+    repo.git("checkout", "dev")
+    assert "! agenda: done but feature/agenda is not merged" in run_progress(repo)
+
+
+def check_commands(repo: Repo) -> None:
+    """The next command fits the state of the features, the current branch first."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+
+    def expect(wanted: str, *features: tuple[str, str]) -> None:
+        (repo.root / "roadmap.toml").write_text(
+            "".join(
+                f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+                for name, status in features
+            )
+        )
+        found = suggest(summarize(build(repo.root)[0]))
+        assert found == wanted, (found, wanted, features)
+
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    expect("/azimut-discuss a", ("a", "idea"), ("b", "idea"))
+    expect("/azimut-discuss a", ("a", "planned"))
+    (sheets / "a.md").write_text("## Decisions\n- one\n")
+    expect("/azimut start a", ("a", "planned"))
+    expect("/azimut start a", ("a", "active"))
+    repo.git("checkout", "-b", "feature/a")
+    repo.commit("feat(a): built, its sheet has no steps")
+    expect("/azimut deliver a", ("a", "active"))
+    (sheets / "a.md").write_text("## Steps\n- [X] one\n- [ ] two\n")
+    expect("/azimut start a", ("a", "active"))
+    repo.git("checkout", "dev")
+    repo.git("checkout", "-b", "feature/b")
+    repo.commit("feat(b): all of it")
+    expect("/azimut deliver b", ("a", "active"), ("b", "active"))
+    repo.git("checkout", "dev")
+    repo.git("merge", "--no-ff", "-m", "Merge feature/b", "feature/b")
+    repo.git("checkout", "main")
+    repo.git("merge", "--no-ff", "-m", "Release 1.0", "dev")
+    repo.git("checkout", "dev")
+    repo.git("checkout", "-b", "feature/b_more")
+    repo.commit("feat(b_more): more of it")
+    expect("/azimut deliver b_more", ("b", "done"), ("b_more", "active"))
+    repo.git("checkout", "dev")
+    expect("/azimut idea <text>", ("b", "retired"))
+    repo.commit("docs: a word")
+    expect("/azimut idea <text>")
+    repo.commit("rework everything, before the method")
+    expect("/azimut release <x.y>", ("c", "idea"))
+
+
+def check_mistakes(repo: Repo) -> None:
+    """A mistake in the roadmap is reported, not a crash."""
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\ntitle = "No id"\nstatus = "planned"\n'
+        '[[feature]]\nid = "twice"\ntitle = "One"\nstatus = "odd"\n'
+        '[[feature]]\nid = "twice"\ntitle = "Two"\nstatus = "idea"\n'
+    )
+    text = run_progress(repo)
+    for expected in ("?: id and title are required", "twice: duplicate id",
+                     "twice: status must be one of"):  # fmt: skip
+        assert f"! {expected}" in text, (expected, text)
+    assert render(build(repo.root)[0])
+    (repo.root / "roadmap.toml").write_text('[feature]\nid = "a"\n')
+    try:
+        build(repo.root)
+    except tomllib.TOMLDecodeError as error:
+        assert "[[feature]]" in str(error)
+    else:
+        raise AssertionError("a single [feature] must be refused")
+
+
 if __name__ == "__main__":
-    for check in (check_page, check_rules, check_foreign_hook, check_all):
+    for check in (
+        check_page,
+        check_rules,
+        check_foreign_hook,
+        check_all,
+        check_progress_start_and_end,
+        check_progress_midway,
+        check_progress_unmerged,
+        check_commands,
+        check_mistakes,
+    ):
         with tempfile.TemporaryDirectory() as temporary:
             # neither the language nor the settings of whoever runs the tests
             os.environ |= {

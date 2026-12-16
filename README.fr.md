@@ -92,7 +92,7 @@ Les dates, les versions et ce qui est en production ne s'écrivent jamais à la 
 ## Langue
 
 Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
-le bouton en haut à droite d'une page en change sur place. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
+le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Git
 
@@ -117,7 +117,8 @@ feature/photos    ●─●               une branche par feature, supprimée ap
 
 La conversation principale garde les décisions, la roadmap et git. Claude appelle un agent quand il apporte un regard neuf, du travail en parallèle, ou une longue lecture
 dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, des constructeurs dans des worktrees séparés pour les étapes
-indépendantes, et un relecteur qui n'a pas vu comment le code a été écrit. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
+indépendantes, et, avant de livrer une feature moyenne ou grande, deux agents qui n'ont pas vu comment elle a été construite :
+un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, et un **relecteur**, qui lit le diff. Aucun des deux ne corrige. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
 Claude s'arrête et te demande.
 
 ## Sous le capot
