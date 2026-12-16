@@ -36,10 +36,10 @@ async function load($: EngineInterface): Promise<void> {
 }
 
 /** The command that moves a feature forward, if there is one. */
-function command(f: Feature, french: boolean): string | undefined {
+function command(f: Feature): string | undefined {
   if (f.status === 'idea' || (f.status === 'planned' && !f.ready)) return `/azimut-discuss ${f.id}`
-  if (f.status === 'planned') return `/azimut ${french ? 'commencer' : 'start'} ${f.id}`
-  if (f.status === 'active') return `/azimut ${french ? 'livrer' : 'deliver'} ${f.id}`
+  if (f.status === 'planned') return `/azimut start ${f.id}`
+  if (f.status === 'active') return `/azimut deliver ${f.id}`
   return undefined
 }
 
@@ -53,7 +53,7 @@ function draw($: EngineInterface, els: Pick<Elements['terminal'], 'Box' | 'Text'
 
   const line = (f: Feature, where: string, note = '') => {
     const key = `${where}:${f.id}`
-    const next = command(f, french)
+    const next = command(f)
     return (
       <Box flexDirection="column">
         <Button key={key} plain label={f.title} onPress={toggle(key)}>

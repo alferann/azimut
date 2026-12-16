@@ -127,6 +127,7 @@ dialog > header h2 { font-size: 19px; }
 </style>
 </head>
 <body>
+<button type="button" id="lang" class="mono"></button>
 <main>
   <header id="top">
     <div><a id="all" class="mono muted" href="index.html" data-fr="← tous les projets" hidden>← all projects</a><h1 id="title"></h1><p id="summary" class="muted"></p></div>
@@ -474,7 +475,7 @@ if (!shown.length) $("versions").append(el("p", say("Nothing in production yet."
 
 // Sheet
 const commandFor = (f) => f.status === "idea" || (f.status === "planned" && !f.ready) ? `/azimut-discuss ${f.id}`
-  : f.status === "planned" ? `/azimut ${say("start", "commencer")} ${f.id}` : f.id;
+  : f.status === "planned" ? `/azimut start ${f.id}` : f.id;
 function openFeature(f) {
   const body = [], side = [], last = f.commits.at(-1);
   if (f.goal) body.push(el("p", f.goal, { className: "lead" }));
@@ -520,10 +521,11 @@ const views = [...document.querySelectorAll("nav button")];
 function showView(name) {
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
+  history.replaceState(null, "", `#${name}`);
   if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
-showView("overview");
+showView(views.some((button) => button.dataset.view === location.hash.slice(1)) ? location.hash.slice(1) : "overview");
 </script>
 </body>
 </html>

@@ -6,7 +6,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from azimut import build, install_hook, render, speak, summarize, write_all
+from azimut import (
+    build,
+    install_hook,
+    read_lang,
+    render,
+    setting,
+    speak,
+    summarize,
+    write_all,
+)
 
 ROADMAP = """
 project = "demo"
@@ -100,8 +109,13 @@ def check_page(repo: Repo) -> None:
     assert render(data).count("</script>") == 1
     summary = json.loads(json.dumps(summarize(data), default=str))
     assert summary["to_release"] == 1 and summary["version"] == "v1.0"
-    (repo.root / "roadmap.toml").write_text('lang = "fr"\n' + ROADMAP)
+    setting().parent.mkdir(parents=True)
+    setting().write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
+    setting().unlink()
+    os.environ["LC_ALL"] = "fr_FR.UTF-8"
+    assert read_lang() == "fr"
+    os.environ["LC_ALL"] = "C"
 
 
 def check_rules(repo: Repo) -> None:
@@ -165,5 +179,10 @@ def check_all(repo: Repo) -> None:
 if __name__ == "__main__":
     for check in (check_page, check_rules, check_foreign_hook, check_all):
         with tempfile.TemporaryDirectory() as temporary:
+            # neither the language nor the settings of whoever runs the tests
+            os.environ |= {
+                "LC_ALL": "C",
+                "XDG_CONFIG_HOME": f"{temporary}/.git/config_home",
+            }
             check(Repo(temporary))
     print("ok")

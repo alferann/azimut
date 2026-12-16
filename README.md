@@ -26,6 +26,7 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut` | Opens the project's page and says what is active, next and to review |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
+| `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
 | `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut-new` | Starts a project from nothing |
@@ -65,7 +66,6 @@ roadmap/<id>.webp     its picture, if it has one
 ```toml
 project = "tidebook"
 summary = "A logbook for small sailing boats."
-lang = "en"                 # "fr" for a French page
 
 [[area]]
 id = "log"
@@ -82,6 +82,11 @@ parent = "offline"          # the feature it grows from
 ```
 
 Dates, versions and what is in production are never written by hand: they are read from git.
+
+## Language
+
+The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
+the switch at the top right of a page changes it on the spot. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Git
 

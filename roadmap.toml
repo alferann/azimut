@@ -50,7 +50,8 @@ parent = "pages"
 id = "language"
 title = "Interface language"
 area = "see"
-status = "planned"
+status = "done"
+delivered = 2026-12-16
 goal = "Read every page in the language you choose, whatever the project."
 parent = "pages"
 

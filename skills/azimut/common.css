@@ -17,6 +17,9 @@ button { border: 0; background: none; color: inherit; font: inherit; text-align:
 .muted { color: var(--ink-2); }
 .mono { font-family: var(--mono); font-size: 12px; }
 
+#lang { position: absolute; top: 12px; right: 28px; color: var(--ink-2); }
+#lang:hover { color: var(--ink); }
+
 /* Header */
 #top { display: flex; flex-wrap: wrap; gap: 16px 48px; align-items: end; justify-content: space-between; }
 h1 { font: 600 26px/1.2 var(--mono); }
