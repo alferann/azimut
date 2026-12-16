@@ -1,7 +1,7 @@
 ---
 name: azimut
 description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut-discuss, to start a project azimut-new, to move an existing one onto the method azimut-convert.
-argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y>]"
+argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y> | lang <en|fr>]"
 ---
 
 # Azimut
@@ -26,7 +26,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
 - `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
-  a switch at the top of each page changes that page alone.
+  the switch at the top of a page only lasts for that visit.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
   Run it before committing a change to the roadmap and at the start of a session on a project; fix what it reports.
 

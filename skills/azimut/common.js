@@ -1,19 +1,12 @@
 // Every text is written in both languages where it is used. The reader's setting (azimut.py --lang)
-// picks one, unless they switched on the page; the switch is forgotten when that setting changes.
-let lang = data.lang;
-try {
-  const [setting, picked] = (localStorage.getItem("azimut.lang") ?? "").split(">");
-  if (setting === data.lang && picked) lang = picked;
-} catch { /* no storage in some embedded views */ }
+// picks one; the switch changes it for this visit, and the links carry the choice to the next page.
+const lang = new URLSearchParams(location.search).get("lang") ?? data.lang;
 const french = lang === "fr", locale = french ? "fr-FR" : "en-GB";
 const say = (en, fr) => french ? fr : en;
 document.documentElement.lang = say("en", "fr");
 if (french) document.querySelectorAll("[data-fr]").forEach((node) => { node.textContent = node.dataset.fr; });
 document.getElementById("lang").textContent = say("Français", "English");
-document.getElementById("lang").onclick = () => {
-  localStorage.setItem("azimut.lang", `${data.lang}>${say("fr", "en")}`);
-  location.reload();
-};
+document.getElementById("lang").onclick = () => { location.search = `lang=${say("fr", "en")}`; };
 const STATE = { idea: say("Idea", "Idée"), planned: say("To do", "À faire"), active: say("In progress", "En cours"), done: say("Delivered", "Livrée"), retired: say("Retired", "Retirée") };
 const MARK = { idea: "◌", planned: "○", active: "●", done: "✓", retired: "×" };
 const $ = (id) => document.getElementById(id);

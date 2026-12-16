@@ -92,7 +92,7 @@ Les dates, les versions et ce qui est en production ne s'écrivent jamais à la 
 ## Langue
 
 Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
-le bouton en haut à droite d'une page en change sur place. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
+le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Git
 

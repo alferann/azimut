@@ -68,7 +68,8 @@ parent = "commands"
 id = "agents"
 title = "Tester and reviewer"
 area = "work"
-status = "planned"
+status = "done"
+delivered = 2026-12-16
 goal = "Have each feature tried and reviewed by someone who did not write it."
 parent = "commands"
 

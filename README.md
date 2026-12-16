@@ -90,7 +90,7 @@ Dates, versions and what is in production are never written by hand: they are re
 ## Language
 
 The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
-the switch at the top right of a page changes it on the spot. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
+the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Git
 
