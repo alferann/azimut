@@ -24,8 +24,10 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | Command | What it does |
 | --- | --- |
 | `/azimut` | Opens the project's page and says what is active, next and to review |
+| `/azimut-progress` | Says where you are in a few lines and gives the next command, without opening a page |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
+| `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
 | `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut-new` | Starts a project from nothing |
@@ -33,6 +35,9 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut-pane` | Shows the roadmap in a pane beside the chat |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
+
+Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
+next command. `/azimut-progress` then picks the work up where it stopped, from the files alone.
 
 ## What you see
 
@@ -65,7 +70,6 @@ roadmap/<id>.webp     its picture, if it has one
 ```toml
 project = "tidebook"
 summary = "A logbook for small sailing boats."
-lang = "en"                 # "fr" for a French page
 
 [[area]]
 id = "log"
@@ -82,6 +86,11 @@ parent = "offline"          # the feature it grows from
 ```
 
 Dates, versions and what is in production are never written by hand: they are read from git.
+
+## Language
+
+The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
+the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Git
 
@@ -105,8 +114,8 @@ feature/photos    ●─●               one branch per feature, deleted once m
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and a reviewer who has not seen
-how the code was written. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
+all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and, before a medium or large feature is delivered, two agents who have not seen how it was
+built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 ## Under the hood
 

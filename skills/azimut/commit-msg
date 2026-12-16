@@ -4,8 +4,12 @@ set -euo pipefail
 
 roadmap="$(git rev-parse --show-toplevel)/roadmap.toml"
 
+lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+setting="${XDG_CONFIG_HOME:-$HOME/.config}/azimut/lang"
+[[ -s "$setting" ]] && lang="$(<"$setting")"
+
 refuse() {
-  if grep -qs '^lang = "fr"' "$roadmap"; then
+  if [[ "$lang" == fr* ]]; then
     printf 'Commit refusé : %s\n' "$2" >&2
   else
     printf 'Commit refused: %s\n' "$1" >&2

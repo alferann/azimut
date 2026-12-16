@@ -1,11 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
-const feature = { area: 'a', goal: 'Why', review: null, steps: [0, 0], next: null, open: 0, ready: false }
+const feature = { area: 'a', goal: 'Why', review: null, steps: [0, 0], next: null, open: 0, ready: false, unmerged: [], command: null }
 const PROJECT = {
   lang: 'en', project: 'demo', areas: [{ id: 'a', title: 'Log' }], to_release: 2, unpushed: 0, uncommitted: 0, problems: [],
   features: [
     { ...feature, id: 'photos', title: 'Photos', status: 'active', steps: [1, 2], next: 'Upload' },
-    { ...feature, id: 'export', title: 'Export', status: 'planned' },
+    { ...feature, id: 'export', title: 'Export', status: 'planned', command: '/azimut-discuss export' },
   ],
 }
 const RUN = { command: 'azimut-pane', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as const

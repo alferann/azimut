@@ -1,7 +1,7 @@
 ---
 name: azimut
 description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut-discuss, to start a project azimut-new, to move an existing one onto the method azimut-convert.
-argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y>]"
+argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y> | lang <en|fr>]"
 ---
 
 # Azimut
@@ -15,22 +15,24 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Commands
 
-`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are accepted in the user's language
-(`idée`, `commencer`, `livrer`, `tous`).
+`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
+- `/azimut-progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
 - `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
+- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
+  the switch at the top of a page only lasts for that visit.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
   Run it before committing a change to the roadmap and at the start of a session on a project; fix what it reports.
 
 ## roadmap.toml
 
-At the top: `project`, `summary`, and `lang = "fr"` for a French page (English otherwise).
+At the top: `project` and `summary`.
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 
@@ -52,8 +54,8 @@ feature counts as ready when its sheet has a `Decisions` section.
 | Size | Process |
 | --- | --- |
 | Fix or small feature | branch, code, tests, merge |
-| Medium feature | discuss, build, fresh review |
-| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, fresh review |
+| Medium feature | discuss, build, tester and reviewer |
+| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, tester and reviewer |
 
 Tick the `Steps` as they are done, in the same commit. A decision made while building goes into the sheet at once.
 
@@ -67,13 +69,15 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | Discuss, convert | one reader per area of the code (`Explore`) | more than a handful of files |
 | Discuss, new | one researcher per question, in parallel | the design hangs on several outside facts |
 | Build | one builder per step, each in its own worktree | two steps or more share no file and have nothing left to decide |
-| Deliver | one reviewer who has not seen the conversation | every medium or large feature |
-| Deliver | a second reviewer, for security | login, money, personal data, public exposure |
+| Deliver | `azimut:tester`, who tries the feature and writes the missing tests | every medium or large feature |
+| Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature |
+| Deliver | a second `azimut:reviewer`, for security | login, money, personal data, public exposure |
 
 - **Brief** : the sheet, the files that matter, what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
   that needs more means the sheet is not ready.
-- **Reviewer** : gets the sheet and `git diff dev...`, not the story of how it was built. It checks each line of `Done when` and looks for what
-  breaks. It answers PASS or FAIL, each finding with file, line and how it goes wrong, and edits nothing. Check a finding before fixing it.
+- **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
+  how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
+  Small features do without them: you write the test yourself, with the code.
 - **Builder** : commits on its own branch, touches neither `roadmap.toml` nor the sheets. The main conversation merges one branch at a time and runs the tests after each.
 - **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user.
 - One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.
@@ -91,12 +95,24 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
-**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready.
+**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready. On a feature already active, go on at the first unticked step.
 
-**Deliver** : check every line of `Done when`, full test suite green, reviews passed, sheet shortened with a real picture (fake
+**Deliver** : check every line of `Done when`, full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
 data only), `status = "done"` and `delivered`, `review` removed if settled, commit, merge `--no-ff` into `dev`, delete the branch.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
 then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
 yourself: did the method slow this release down or let something through? If so, propose one change to it.
+
+## End of a cycle
+
+A cycle ends when a sheet is written, a step or a feature is delivered, a version is released, a project is created or converted. A long conversation costs more and
+remembers worse, and everything that matters is in the files, so the next cycle starts clean. Always end with this, in the user's language:
+
+1. **Check that nothing lives only in the conversation** : decisions in the sheet, steps ticked, ideas in `roadmap.toml`, work committed. Put right what is missing first.
+2. **Say it in four lines** : what was done; what is left for the user to decide, test or push; `/clear`, now safe; then the next command to type, with the feature's name
+   (`azimut.py --progress` gives it).
+
+Never advise `/clear` while something is uncommitted or undecided : say what is missing instead. If a conversation drags on in the middle of a feature, propose the same at
+the next ticked step : `/clear`, then `/azimut-progress` picks the work up.

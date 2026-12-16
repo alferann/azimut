@@ -6,10 +6,12 @@ roadmap.toml says what exists, roadmap/<id>.md holds the detail of a feature
 says when. A commit belongs to a feature when its conventional scope is the
 feature id: ``fix(agenda): ...``.
 
-roadmap.toml may hold ``lang = "fr"``: the page and the messages are then in French.
+The pages and messages speak the reader's language, English or French: the one set
+with --lang, else the one of the system. The page also has a switch.
 
-Usage: azimut.py [project] [--list | --check | --hook | --json | --stdout]
+Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py --all [folder of projects]
+       azimut.py --lang en|fr
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ IMAGES = {
     ".jpg": "image/jpeg",
     ".svg": "image/svg+xml",
 }
-STEP = re.compile(r"^\s*- \[( |x)\] (.+)", re.MULTILINE)
+STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
 DECIDED = re.compile(r"^## (Decisions|Décisions)", re.MULTILINE)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
 # git's well-known empty tree: what the first release is compared with
@@ -48,14 +50,36 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 HOOK = Path(__file__).with_name("commit-msg")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
+# commits that change nothing for the people who use the project
+IDLE = re.compile(r"(docs|test|ci|style)\b")
 
 
 Say = Callable[[str, str], str]
 
 
+def setting() -> Path:
+    """Return the file that holds the reader's language."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return config / "azimut" / "lang"
+
+
+def read_lang() -> str:
+    """Return the language of the interface, "en" or "fr"."""
+    names = ("LC_ALL", "LC_MESSAGES", "LANG")
+    lang = next((os.environ[name] for name in names if os.environ.get(name)), "")
+    if setting().exists():
+        lang = setting().read_text(encoding="utf-8").strip() or lang
+    return "fr" if lang.startswith("fr") else "en"
+
+
 def speak(lang: str) -> Say:
     """Return the function that picks the English or the French text."""
     return (lambda en, fr: fr) if lang == "fr" else (lambda en, fr: en)
+
+
+def both(en: str, fr: str) -> tuple[str, str]:
+    """Keep the two languages of a text that the page may have to switch."""
+    return en, fr
 
 
 def git(root: Path, *args: str) -> str:
@@ -151,7 +175,9 @@ def read_releases(root: Path, main: str) -> list[dict[str, Any]]:
 
 def read_history(root: Path) -> dict[str, Any]:
     """Read commits, releases and branches from git."""
-    main = find_ref(root, "main")
+    main, dev = find_ref(root, "main"), find_ref(root, "dev")
+    ahead = [dev, *(["--not", main] if main else [])] if dev else []
+    subjects = git(root, "log", "--no-merges", "--format=%s", *ahead) if ahead else ""
     in_production = set(git(root, "rev-list", main).split()) if main else set()
     log = git(
         root, "log", "--branches", "--remotes", "--no-merges", "--reverse",
@@ -183,8 +209,22 @@ def read_history(root: Path) -> dict[str, Any]:
         "commits": commits,
         "releases": read_releases(root, main) if main else [],
         "branches": branches,
+        "unmerged": (
+            git(
+                root,
+                "for-each-ref",
+                "--format=%(refname:lstrip=2)",
+                f"--no-merged={dev}",
+                "refs/heads/feature",
+                "refs/heads/fix",
+            ).split()
+            if dev
+            else []
+        ),
+        "to_release": sum(not IDLE.match(line) for line in subjects.splitlines()),
         "unpushed": unpushed,
         "uncommitted": len(git(root, "status", "--porcelain").splitlines()),
+        "branch": git(root, "branch", "--show-current").strip(),
     }
 
 
@@ -218,19 +258,19 @@ def install_hook(root: Path, say: Say) -> int:
     return 0
 
 
-def check_git(root: Path, branches: list[str], say: Say) -> list[str]:
+def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
     """Report breaches of the branch rules since roadmap.toml exists."""
     problems = []
     target = hook_target(root)
     if not target.exists() or target.read_bytes() != HOOK.read_bytes():
         problems.append(
-            say(
+            both(
                 "git rules hook missing or outdated: azimut.py --hook",
                 "hook des règles git absent ou périmé : azimut.py --hook",
             )
         )
     if "dev" not in branches:
-        return [*problems, say("no dev branch", "pas de branche dev")]
+        return [*problems, both("no dev branch", "pas de branche dev")]
     dev = "refs/heads/dev"
     trunk = set(git(root, "rev-list", "--first-parent", dev).split())
     merged = git(
@@ -242,7 +282,7 @@ def check_git(root: Path, branches: list[str], say: Say) -> list[str]:
         # a branch just created still points at the trunk: it is not merged work
         if WORK_BRANCH.match(branch) and sha not in trunk:
             problems.append(
-                say(
+                both(
                     f"branch {branch} merged into dev, to delete",
                     f"branche {branch} fusionnée dans dev, à supprimer",
                 )
@@ -256,7 +296,7 @@ def check_git(root: Path, branches: list[str], say: Say) -> list[str]:
             f"{adopted[-1]}..{dev}",
         )  # fmt: skip
         problems += [
-            say(
+            both(
                 f"commit made directly on dev: {line}",
                 f"commit posé directement sur dev : {line}",
             )
@@ -285,7 +325,7 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
     ]
     return {
         "sheet": text,
-        "steps": [sum(tick == "x" for tick, _ in steps), len(steps)],
+        "steps": [sum(tick != " " for tick, _ in steps), len(steps)],
         "next": next((step for tick, step in steps if tick == " "), None),
         "ready": bool(DECIDED.search(text)),
         "open": len(re.findall(r"^- ", undecided[1], re.MULTILINE)) if undecided else 0,
@@ -298,42 +338,46 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
+    if isinstance(features, dict) or isinstance(areas, dict):
+        raise tomllib.TOMLDecodeError("write [[feature]] and [[area]], in double [[ ]]")
     area_ids = {area.get("id") for area in areas}
-    say = speak(roadmap.get("lang", "en"))
     history = read_history(root)
-    problems = check_git(root, history["branches"], say)
+    problems = check_git(root, history["branches"])
     by_id: dict[str, dict[str, Any]] = {}
     for feature in features:
-        name = feature.get("id", "?")
+        unnamed = not feature.get("id") or not feature.get("title")
+        name = feature["id"] = feature.get("id") or "?"
+        feature["title"] = feature.get("title") or name
         if name in by_id:
             problems.append(
-                say(f"{name}: duplicate id", f"{name} : identifiant en double")
+                both(f"{name}: duplicate id", f"{name} : identifiant en double")
             )
         by_id[name] = feature
         if unknown := set(feature) - FIELDS:
             problems.append(
-                say(
+                both(
                     f"{name}: unknown field {', '.join(sorted(unknown))}",
                     f"{name} : champ inconnu {', '.join(sorted(unknown))}",
                 )
             )
-        if not feature.get("id") or not feature.get("title"):
+        if unnamed:
             problems.append(
-                say(
+                both(
                     f"{name}: id and title are required",
                     f"{name} : id et title sont obligatoires",
                 )
             )
         if feature.get("status") not in STATUSES:
             problems.append(
-                say(
+                both(
                     f"{name}: status must be one of {', '.join(STATUSES)}",
                     f"{name} : status doit valoir {', '.join(STATUSES)}",
                 )
             )
+            feature["status"] = "idea"
         if areas and feature.get("area") not in area_ids:
             problems.append(
-                say(
+                both(
                     f"{name}: area missing or unknown",
                     f"{name} : partie « area » absente ou inconnue",
                 )
@@ -344,11 +388,21 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         for sheet in sorted((root / "roadmap").glob("*.md")):
             if sheet.stem not in by_id:
                 problems.append(
-                    say(
+                    both(
                         f"sheet roadmap/{sheet.name} without a feature",
                         f"fiche roadmap/{sheet.name} sans feature",
                     )
                 )
+
+    features = list(by_id.values())  # of two with the same id, the last
+
+    # feature/agenda_widget belongs to agenda_widget if it exists, else to agenda
+    owner: dict[str, str] = {}
+    for branch in history["branches"]:
+        if WORK_BRANCH.match(branch):
+            work = branch.split("/", 1)[1]
+            owners = [n for n in by_id if work == n or work.startswith(f"{n}_")]
+            owner[branch] = max(owners, key=len, default="")
 
     claimed: set[str] = set()
     for name, feature in by_id.items():
@@ -356,15 +410,11 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         parent = feature.get("parent")
         while parent:
             if parent not in by_id or parent in seen:
-                reason = (
-                    say("loops", "en boucle")
-                    if parent in seen
-                    else say("unknown", "inconnu")
-                )
+                loops = parent in seen
                 problems.append(
-                    say(
-                        f"{name}: parent {parent} {reason}",
-                        f"{name} : parent {parent} {reason}",
+                    both(
+                        f"{name}: parent {parent} {'loops' if loops else 'unknown'}",
+                        f"{name} : parent {parent} {'en boucle' if loops else 'inconnu'}",
                     )
                 )
                 feature["parent"] = None
@@ -380,38 +430,47 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         ]
         claimed.update(commit["sha"] for commit in feature["commits"])
         feature["branches"] = [
-            branch
-            for branch in history["branches"]
-            if re.fullmatch(
-                rf"(feature|fix|experiment)/{re.escape(name)}(_.*)?", branch
-            )
+            branch for branch, feature_id in owner.items() if feature_id == name
         ]
-        status = feature.get("status")
+        feature["here"] = history["branch"] in feature["branches"]
+        feature["unmerged"] = [
+            branch for branch in feature["branches"] if branch in history["unmerged"]
+        ]
+        feature["command"] = command(feature)
+        status = feature["status"]
+        if status == "done" and feature["unmerged"] and not feature["here"]:
+            branch = feature["unmerged"][0]
+            problems.append(
+                both(
+                    f"{name}: done but {branch} is not merged into dev",
+                    f"{name} : livrée mais {branch} n'est pas fusionnée dans dev",
+                )
+            )
         started = bool(feature["commits"] or feature["branches"])
         if status == "done" and not feature.get("delivered"):
             problems.append(
-                say(
+                both(
                     f"{name}: done without a 'delivered' date",
                     f"{name} : livrée sans date « delivered »",
                 )
             )
         if status in ("idea", "planned") and started:
             problems.append(
-                say(
+                both(
                     f"{name}: work started but status = {status}",
                     f"{name} : travail commencé mais status = {status}",
                 )
             )
         if status == "active" and not started:
             problems.append(
-                say(
+                both(
                     f"{name}: active without a commit or a branch",
                     f"{name} : active sans commit ni branche",
                 )
             )
         if status == "active" and not feature["sheet"]:
             problems.append(
-                say(
+                both(
                     f"{name}: active without a sheet roadmap/{name}.md",
                     f"{name} : en cours sans fiche roadmap/{name}.md",
                 )
@@ -419,7 +478,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         done, total = feature["steps"]
         if status == "done" and done < total:
             problems.append(
-                say(
+                both(
                     f"{name}: done with {total - done} unticked step(s)",
                     f"{name} : livrée avec {total - done} étape(s) non cochée(s)",
                 )
@@ -435,48 +494,138 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     )
     if orphans:
         problems.append(
-            say(
+            both(
                 f"commits outside the roadmap, scopes: {', '.join(orphans)}",
                 f"commits hors roadmap, scopes : {', '.join(orphans)}",
             )
         )
     data = {
-        "lang": roadmap.get("lang", "en"),
+        "lang": read_lang(),
         "project": roadmap.get("project", root.name),
         "summary": roadmap.get("summary", ""),
         "today": dt.date.today(),
         "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
         "features": features,
         "releases": history["releases"],
+        "to_release": history["to_release"],
         "unpushed": history["unpushed"],
         "uncommitted": history["uncommitted"],
+        "branch": history["branch"],
         "last": max((commit["date"] for commit in history["commits"]), default=None),
         "problems": problems,
     }
-    return data, problems
+    say = speak(data["lang"])
+    return data, [say(*problem) for problem in problems]
+
+
+def command(feature: dict[str, Any]) -> str | None:
+    """Return what to type to move a feature forward, if it can move."""
+    name, status = feature["id"], feature["status"]
+    done, total = feature["steps"]
+    if status == "idea" or (status == "planned" and not feature["ready"]):
+        return f"/azimut-discuss {name}"
+    if status == "planned":
+        return f"/azimut start {name}"
+    if status == "active":
+        # without steps, a first commit is the only sign that there is something to deliver
+        built = done == total if total else feature["commits"]
+        return f"/azimut {'deliver' if built else 'start'} {name}"
+    if status == "done" and feature["unmerged"]:
+        return f"/azimut deliver {name}"
+    return None
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the pane and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
-            "ready")  # fmt: skip
-    copied = ("lang", "project", "summary", "areas", "unpushed", "uncommitted", "last",
-              "problems")  # fmt: skip
+            "ready", "here", "unmerged", "command")  # fmt: skip
+    copied = ("lang", "project", "summary", "areas", "to_release", "unpushed",
+              "uncommitted", "branch", "last")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],
-        "to_release": len(
-            {
-                commit["sha"]
-                for feature in data["features"]
-                for commit in feature["commits"]
-                if not commit["production"]
-            }
-        ),
+        "problems": [speak(data["lang"])(*problem) for problem in data["problems"]],
         "version": next(
             (r["tag"] for r in reversed(data["releases"]) if r["tag"]), None
         ),
     }
+
+
+def in_progress(summary: dict[str, Any]) -> list[dict[str, Any]]:
+    """List the features being built or not merged, the one of this branch first."""
+    features = [
+        feature
+        for feature in summary["features"]
+        if feature["status"] == "active"
+        or (feature["status"] == "done" and feature["unmerged"])
+    ]
+    return sorted(features, key=lambda feature: not feature["here"])
+
+
+def suggest(summary: dict[str, Any]) -> str:
+    """Return the command that moves the project forward."""
+    planned, ideas = (
+        [feature for feature in summary["features"] if feature["status"] == status]
+        for status in ("planned", "idea")
+    )
+    if first := in_progress(summary) or planned:
+        return first[0]["command"]
+    if summary["to_release"]:
+        return "/azimut release <x.y>"
+    return ideas[0]["command"] if ideas else "/azimut idea <text>"
+
+
+def progress(summary: dict[str, Any], say: Say) -> str:
+    """Tell in a few lines where the project stands and what to type next."""
+    by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
+    for feature in summary["features"]:
+        by_status.setdefault(feature["status"], []).append(feature)
+    done, active, planned = (by_status[s] for s in ("done", "active", "planned"))
+    total = len(done) + len(active) + len(planned)
+    delivered = f"{len(done)}/{total} {say('delivered', 'livrées')}"
+    branch = f"{say('branch', 'branche')} {summary['branch'] or '?'}"
+    lines = [f"{summary['project']} · {delivered} · {branch}"]
+
+    def block(title: str, features: list[dict[str, Any]]) -> None:
+        if features:
+            lines.append(f"\n{title}")
+        for feature in features:
+            ticked, steps = feature["steps"]
+            note = f"  {ticked}/{steps}" if steps else ""
+            if feature["status"] == "done":
+                note = f"  ({say('built, not merged', 'développée, pas fusionnée')})"
+            if feature["status"] == "planned":
+                ready = say("ready", "prête"), say("to discuss", "à discuter")
+                note = f"  ({ready[0] if feature['ready'] else ready[1]})"
+            lines.append(f"  {feature['id']:16} {feature['title']}{note}")
+            if feature["status"] == "active" and feature["next"]:
+                label = say("next step:", "prochaine étape :")
+                lines.append(f"    {label} {feature['next']}")
+            if feature["open"]:
+                lines.append(f"    {feature['open']} {say('to decide', 'à décider')}")
+
+    block(say("In progress", "En cours"), in_progress(summary))
+    block(say("Next", "Ensuite"), planned[:3])
+    review = [feature["id"] for feature in summary["features"] if feature["review"]]
+    if review:
+        lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")
+    ideas = [feature["id"] for feature in by_status["idea"]]
+    if ideas:
+        lines.append(f"\n{say('Ideas:', 'Idées :')} {', '.join(ideas)}")
+    counts = (
+        (
+            summary["to_release"],
+            say("commits to release", "commits à mettre en production"),
+        ),
+        (summary["unpushed"], say("commits not pushed", "commits non poussés")),
+        (summary["uncommitted"], say("files not committed", "fichiers non commités")),
+    )
+    waiting = ", ".join(f"{label} ({count})" for count, label in counts if count)
+    if waiting:
+        lines.append(f"\n{say('Git:', 'Git :')} {waiting}")
+    lines += [f"! {problem}" for problem in summary["problems"]]
+    lines.append(f"\n{say('Next command:', 'Commande suivante :')} {suggest(summary)}")
+    return "\n".join(lines)
 
 
 def render(data: dict[str, Any], template: str = "project.html") -> str:
@@ -525,7 +674,7 @@ def write_all(folder: Path) -> Path:
     for problem in broken:
         print(f"! {problem}", file=sys.stderr)
     everything = {
-        "lang": projects[0]["lang"] if projects else "en",
+        "lang": read_lang(),
         "today": dt.date.today(),
         "projects": projects,
         "others": others,
@@ -547,6 +696,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("project", nargs="?", default=".", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--progress", action="store_true", help="where things stand")
     mode.add_argument("--list", action="store_true", help="print the feature ids")
     mode.add_argument("--check", action="store_true", help="only report problems")
     mode.add_argument("--hook", action="store_true", help="install the git rules")
@@ -554,7 +704,14 @@ def main() -> int:
     mode.add_argument("--all", action="store_true", help="all projects of a folder")
     mode.add_argument("--stdout", action="store_true", help="print the page")
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
+    mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     args = parser.parse_args()
+
+    if args.lang:
+        setting().parent.mkdir(parents=True, exist_ok=True)
+        setting().write_text(args.lang + "\n", encoding="utf-8")
+        print(setting())
+        return 0
 
     if args.all:
         folder = args.project.resolve()
@@ -566,12 +723,14 @@ def main() -> int:
         print(f"No roadmap.toml in {root}", file=sys.stderr)
         return 2
     if args.hook:
-        text = (root / "roadmap.toml").read_text(encoding="utf-8")
-        return install_hook(root, speak(tomllib.loads(text).get("lang", "en")))
+        return install_hook(root, speak(read_lang()))
     data, problems = build(root)
     if args.list:
         for feature in data["features"]:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")
+        return 0
+    if args.progress:
+        print(progress(summarize(data), speak(data["lang"])))
         return 0
     if args.json:
         json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)
@@ -588,4 +747,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except tomllib.TOMLDecodeError as error:
+        sys.exit(f"roadmap.toml: {error}")
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stderr.strip())

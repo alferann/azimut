@@ -24,9 +24,11 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | Commande | Ce qu'elle fait |
 | --- | --- |
 | `/azimut` | Ouvre la page du projet et dit ce qui est en cours, ensuite et à revoir |
-| `/azimut tous` | Ouvre la page de tous tes projets |
-| `/azimut idée <texte>` | Note une idée |
-| `/azimut commencer`, `livrer <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
+| `/azimut-progress` | Dit où tu en es en quelques lignes et donne la commande suivante, sans ouvrir de page |
+| `/azimut all` | Ouvre la page de tous tes projets |
+| `/azimut idea <texte>` | Note une idée |
+| `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
+| `/azimut start`, `deliver <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
 | `/azimut-discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut-new` | Crée un projet à partir de zéro |
 | `/azimut-convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
@@ -34,9 +36,12 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 
 Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fiche affiche la commande à copier.
 
+Chaque cycle (une feature discutée ou livrée, une version publiée) se termine de la même façon : Claude vérifie que tout est écrit et commité, te dit de faire `/clear` et donne la
+commande suivante. `/azimut-progress` reprend ensuite le travail là où il s'est arrêté, à partir des seuls fichiers.
+
 ## Ce que tu vois
 
-Les images sont en anglais ; avec `lang = "fr"` dans `roadmap.toml`, la page, le panneau et les messages sont en français.
+Les images sont en anglais, mais l'interface existe aussi en français.
 
 **Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
 
@@ -67,7 +72,6 @@ roadmap/<id>.webp     son image, si elle en a une
 ```toml
 project = "tidebook"
 summary = "Un carnet de bord pour petits voiliers."
-lang = "fr"                 # page en français, anglais par défaut
 
 [[area]]
 id = "log"
@@ -84,6 +88,11 @@ parent = "offline"          # la feature dont elle découle
 ```
 
 Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.
+
+## Langue
+
+Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
+le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Git
 
@@ -108,7 +117,8 @@ feature/photos    ●─●               une branche par feature, supprimée ap
 
 La conversation principale garde les décisions, la roadmap et git. Claude appelle un agent quand il apporte un regard neuf, du travail en parallèle, ou une longue lecture
 dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, des constructeurs dans des worktrees séparés pour les étapes
-indépendantes, et un relecteur qui n'a pas vu comment le code a été écrit. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
+indépendantes, et, avant de livrer une feature moyenne ou grande, deux agents qui n'ont pas vu comment elle a été construite :
+un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, et un **relecteur**, qui lit le diff. Aucun des deux ne corrige. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
 Claude s'arrête et te demande.
 
 ## Sous le capot

@@ -35,14 +35,6 @@ async function load($: EngineInterface): Promise<void> {
   await update($, reading, () => result)
 }
 
-/** The command that moves a feature forward, if there is one. */
-function command(f: Feature, french: boolean): string | undefined {
-  if (f.status === 'idea' || (f.status === 'planned' && !f.ready)) return `/azimut-discuss ${f.id}`
-  if (f.status === 'planned') return `/azimut ${french ? 'commencer' : 'start'} ${f.id}`
-  if (f.status === 'active') return `/azimut ${french ? 'livrer' : 'deliver'} ${f.id}`
-  return undefined
-}
-
 function draw($: EngineInterface, els: Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'>, project: Project, open: string) {
   const { Box, Text, Button } = els
   const french = project.lang === 'fr'
@@ -53,7 +45,7 @@ function draw($: EngineInterface, els: Pick<Elements['terminal'], 'Box' | 'Text'
 
   const line = (f: Feature, where: string, note = '') => {
     const key = `${where}:${f.id}`
-    const next = command(f, french)
+    const next = f.command
     return (
       <Box flexDirection="column">
         <Button key={key} plain label={f.title} onPress={toggle(key)}>
@@ -88,6 +80,8 @@ function draw($: EngineInterface, els: Pick<Elements['terminal'], 'Box' | 'Text'
     project.uncommitted && `${project.uncommitted} ${say('files not committed', 'fichiers non commités')}`,
   ].filter(Boolean)
 
+  const building = project.features.filter(f => f.status === 'active' || (f.status === 'done' && f.unmerged.length > 0))
+
   return (
     <Box flexDirection="column">
       <Text>
@@ -98,7 +92,7 @@ function draw($: EngineInterface, els: Pick<Elements['terminal'], 'Box' | 'Text'
       {project.problems.map(problem => (
         <Text color="warning">{`! ${problem}`}</Text>
       ))}
-      {group(say('In progress', 'En cours'), of('active').map(f => line(f, 'now', f.steps[1] ? f.steps.join('/') : '')))}
+      {group(say('In progress', 'En cours'), building.map(f => line(f, 'now', f.status === 'done' ? say('not merged', 'pas fusionnée') : f.steps[1] ? f.steps.join('/') : '')))}
       {group(say('Next', 'Ensuite'), of('planned').slice(0, 3).map(f => line(f, 'next', f.ready ? say('ready', 'prête') : say('to discuss', 'à discuter'))))}
       {group(say('To review', 'À revoir'), project.features.filter(f => points(f).length > 0).map(f => line(f, 'review')))}
       {group(

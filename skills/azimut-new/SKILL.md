@@ -21,4 +21,5 @@ From an idea to a repository where the first feature can start, in one conversat
 5. **Lay the ground**, after the user's go : the folder, `git init` with `main` and `dev`, `.gitignore` (secrets, and Claude's files if the user keeps them out), a short
    `CLAUDE.md` (context, constraints, test command, "Method: Azimut, see /azimut"), the skeleton with one passing test and one command that runs everything.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
-6. **Finish** : `azimut.py --check`, open the page, and give the next command, `/azimut-discuss <first feature>`.
+6. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
+   `/azimut-discuss <first feature>`.

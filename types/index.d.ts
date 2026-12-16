@@ -9,6 +9,10 @@ export type Feature = {
   next: string | null
   open: number
   ready: boolean
+  /** Its branches that dev does not have yet. */
+  unmerged: string[]
+  /** What to type to move it forward. */
+  command: string | null
 }
 
 /** What `azimut.py --json` prints. */
