@@ -1,0 +1,136 @@
+# Azimut
+
+[English](README.md) · **Français**
+
+Une façon légère de mener un projet avec [Claude Code](https://claude.com/claude-code) : un fichier de roadmap, une courte fiche par feature, et git pour
+tout ce qui a une date. On en tire une page qui montre où en est le projet, ce qui vient ensuite et ce que chaque version a apporté.
+
+Pour ceux qui travaillent seuls sur plusieurs projets et veulent un cadre sans la paperasse. (L'azimut est la direction à suivre, mesurée depuis l'endroit où l'on est.)
+
+![Vue d'ensemble d'un projet](docs/overview.webp)
+
+## Installation
+
+Dans une session Claude Code :
+
+```text
+/plugin install azimut --marketplace alferann/azimut
+```
+
+Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous Linux pour l'instant.
+
+## Commandes
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `/azimut` | Ouvre la page du projet et dit ce qui est en cours, ensuite et à revoir |
+| `/azimut tous` | Ouvre la page de tous tes projets |
+| `/azimut idée <texte>` | Note une idée |
+| `/azimut commencer`, `livrer <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
+| `/azimut-discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
+| `/azimut-new` | Crée un projet à partir de zéro |
+| `/azimut-convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
+| `/azimut-pane` | Affiche la roadmap dans un panneau à côté du chat |
+
+Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fiche affiche la commande à copier.
+
+## Ce que tu vois
+
+Les images sont en anglais ; avec `lang = "fr"` dans `roadmap.toml`, la page, le panneau et les messages sont en français.
+
+**Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
+
+![Tous les projets](docs/projects.webp)
+
+**La frise** : la production et l'intégration en haut, puis chaque feature qui part de celle dont elle découle. Ce qui est prévu et les idées sont à droite.
+
+![Frise](docs/timeline.webp)
+
+**Les versions** : une ligne par mise en production, à ouvrir au besoin.
+
+![Versions](docs/versions.webp)
+
+**La fiche d'une feature**, à un clic de partout. Tu la lis, Claude construit à partir d'elle : le même texte sert aux deux.
+
+![Fiche d'une feature](docs/sheet.webp)
+
+**Le panneau** (`/azimut-pane`) garde l'essentiel à côté du chat. Un clic sur une feature l'ouvre, et son bouton écrit la bonne commande dans ton invite, sans l'envoyer.
+
+## Ce qui est écrit dans ton projet
+
+```text
+roadmap.toml          les parties du projet et ses features, dans l'ordre
+roadmap/<id>.md       la fiche d'une feature
+roadmap/<id>.webp     son image, si elle en a une
+```
+
+```toml
+project = "tidebook"
+summary = "Un carnet de bord pour petits voiliers."
+lang = "fr"                 # page en français, anglais par défaut
+
+[[area]]
+id = "log"
+title = "Carnet de bord"
+summary = "Chaque sortie, écrite à bord."
+
+[[feature]]
+id = "photos"               # aussi le scope des commits et le nom de la branche
+title = "Photos dans une sortie"
+area = "log"
+status = "active"           # idea, planned, active, done, retired
+goal = "Joindre des photos à une sortie sans remplir le téléphone."
+parent = "offline"          # la feature dont elle découle
+```
+
+Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.
+
+## Git
+
+```text
+main      ──●─────────────────●──   production seulement, un tag par version
+             \               /
+release/0.2   \         ●───●       courte, vérifiée en pré-production, corrections seulement
+               \       /
+dev       ──────●──●──●──────────   intégration
+                 \   /
+feature/photos    ●─●               une branche par feature, supprimée après la fusion
+```
+
+- Un commit dit à quelle feature il appartient : `feat(photos): queue that survives a restart`. C'est ainsi que la page sait quand chaque feature a été construite.
+- Une intention par commit, fait dès que ça marche et que ses tests passent.
+- Un hook, installé une fois par clone avec `azimut.py --hook`, refuse un message mal formé, le travail direct sur `main` ou `dev`, une feature inconnue,
+  et une nouveauté sur une branche `release/`. Il ne remplace jamais un hook que tu as déjà.
+- `azimut.py --check` signale le reste : branches fusionnées toujours là, travail commencé sur une feature encore notée comme idée, commits hors de la roadmap.
+- Pousser, taguer, déployer et fusionner dans `main` attendent ton accord.
+
+## Agents
+
+La conversation principale garde les décisions, la roadmap et git. Claude appelle un agent quand il apporte un regard neuf, du travail en parallèle, ou une longue lecture
+dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, des constructeurs dans des worktrees séparés pour les étapes
+indépendantes, et un relecteur qui n'a pas vu comment le code a été écrit. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
+Claude s'arrête et te demande.
+
+## Sous le capot
+
+Tout est dans [`skills/azimut`](skills/azimut) : `azimut.py` lit la roadmap et git, et écrit une page HTML autonome dans `~/.cache/azimut`. Pas de serveur, pas de compte,
+rien ne quitte ton ordinateur, aucune dépendance en dehors de la bibliothèque standard.
+
+```bash
+python3 skills/azimut/azimut.py <projet>           # la page
+python3 skills/azimut/azimut.py <dossier> --all    # tous les projets d'un dossier
+python3 skills/azimut/azimut.py <projet> --check   # ce qui ne concorde pas
+python3 -B skills/azimut/test_azimut.py            # les tests
+claude plugin test .                             # les tests du panneau
+```
+
+Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude te répond dans la tienne.
+
+## Merci
+
+À [GSD](https://github.com/open-gsd/gsd-core), pour la discussion avant le code et les décisions écrites, et à
+[claude-factory](https://github.com/kazax-inc/claude-factory), pour l'essai préalable de l'hypothèse risquée, le squelette qui tourne, le relecteur séparé de l'auteur et le panneau.
+
+## Licence
+
+[CC BY-NC 4.0](LICENSE) : utilisable et modifiable en citant l'auteur, sans usage commercial.
