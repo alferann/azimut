@@ -114,8 +114,8 @@ feature/photos    ●─●               one branch per feature, deleted once m
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and a reviewer who has not seen
-how the code was written. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
+all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and, before a medium or large feature is delivered, two agents who have not seen how it was
+built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 ## Under the hood
 

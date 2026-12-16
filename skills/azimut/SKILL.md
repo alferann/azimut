@@ -54,8 +54,8 @@ feature counts as ready when its sheet has a `Decisions` section.
 | Size | Process |
 | --- | --- |
 | Fix or small feature | branch, code, tests, merge |
-| Medium feature | discuss, build, fresh review |
-| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, fresh review |
+| Medium feature | discuss, build, tester and reviewer |
+| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, tester and reviewer |
 
 Tick the `Steps` as they are done, in the same commit. A decision made while building goes into the sheet at once.
 
@@ -69,13 +69,15 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | Discuss, convert | one reader per area of the code (`Explore`) | more than a handful of files |
 | Discuss, new | one researcher per question, in parallel | the design hangs on several outside facts |
 | Build | one builder per step, each in its own worktree | two steps or more share no file and have nothing left to decide |
-| Deliver | one reviewer who has not seen the conversation | every medium or large feature |
-| Deliver | a second reviewer, for security | login, money, personal data, public exposure |
+| Deliver | `azimut:tester`, who tries the feature and writes the missing tests | every medium or large feature |
+| Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature |
+| Deliver | a second `azimut:reviewer`, for security | login, money, personal data, public exposure |
 
 - **Brief** : the sheet, the files that matter, what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
   that needs more means the sheet is not ready.
-- **Reviewer** : gets the sheet and `git diff dev...`, not the story of how it was built. It checks each line of `Done when` and looks for what
-  breaks. It answers PASS or FAIL, each finding with file, line and how it goes wrong, and edits nothing. Check a finding before fixing it.
+- **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
+  how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
+  Small features do without them: you write the test yourself, with the code.
 - **Builder** : commits on its own branch, touches neither `roadmap.toml` nor the sheets. The main conversation merges one branch at a time and runs the tests after each.
 - **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user.
 - One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.
@@ -95,7 +97,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 
 **Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready. On a feature already active, go on at the first unticked step.
 
-**Deliver** : check every line of `Done when`, full test suite green, reviews passed, sheet shortened with a real picture (fake
+**Deliver** : check every line of `Done when`, full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
 data only), `status = "done"` and `delivered`, `review` removed if settled, commit, merge `--no-ff` into `dev`, delete the branch.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
