@@ -1,0 +1,55 @@
+project = "azimut"
+summary = "A light way to run projects with Claude Code: one roadmap, one sheet per feature, git for the dates."
+
+[[area]]
+id = "see"
+title = "See"
+summary = "Know where things stand at a glance."
+
+[[area]]
+id = "work"
+title = "Work"
+summary = "From the idea to the release."
+
+[[feature]]
+id = "git_rules"
+title = "Git rules"
+area = "work"
+status = "done"
+delivered = 2026-12-16
+goal = "Keep branches and commits clean without thinking about it."
+
+[[feature]]
+id = "pages"
+title = "Project page and page of all projects"
+area = "see"
+status = "done"
+delivered = 2026-12-16
+goal = "See the parts, the timeline, the versions and every sheet."
+parent = "git_rules"
+
+[[feature]]
+id = "commands"
+title = "Commands"
+area = "work"
+status = "done"
+delivered = 2026-12-16
+goal = "Discuss, start, deliver, release, create or convert a project."
+parent = "git_rules"
+
+[[feature]]
+id = "pane"
+title = "Pane beside the chat"
+area = "see"
+status = "done"
+delivered = 2026-12-16
+goal = "Keep the roadmap in view while working in Claude Code."
+parent = "pages"
+
+[[feature]]
+id = "paseo"
+title = "Paseo plugin"
+area = "see"
+status = "planned"
+goal = "Show the same page inside Paseo."
+parent = "pages"

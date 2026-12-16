@@ -1,0 +1,6 @@
+__pycache__/
+.ruff_cache/
+.claude-plugin/types/
+.playwright-mcp/
+CLAUDE.md
+.claude/
