@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azimut</title>
+<style>
+__CSS__
+/* One row per project, the whole row opens it */
+#rows > * { display: grid; grid-template-columns: minmax(200px, 1.3fr) 190px minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(150px, .9fr) 80px; gap: 24px; padding: 14px 18px; border-top: 1px solid var(--line); }
+#rows > :first-child { padding-block: 9px; border-top: 0; color: var(--ink-2); }
+#rows a { color: inherit; text-decoration: none; align-items: start; }
+#rows a:hover { background: var(--raise); }
+#rows a:focus-visible { outline: 2px solid var(--done); outline-offset: -2px; }
+#rows h3 { font-size: 16px; }
+#rows .sub { color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#rows .cells { margin: 6px 0 4px; }
+#rows .cells i { max-width: 22px; height: 8px; box-shadow: none; }
+.task { display: flex; gap: 6px; }
+.task + .task { margin-top: 8px; }
+.mark { width: 14px; flex: none; text-align: center; color: var(--ink-2); }
+.mark.active { color: var(--active); }
+.flag { color: var(--review); }
+@media (max-width: 1000px) {
+  body { padding: 14px; }
+  #rows > :first-child { display: none; }
+  #rows > * { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header id="top"><div><h1 data-fr="Tous les projets">All projects</h1><p id="summary" class="muted"></p></div></header>
+  <div id="problems" class="panel" hidden></div>
+  <section class="panel"><div id="rows"></div></section>
+  <p id="others" class="muted"></p>
+</main>
+<script>
+const data = __DATA__;
+__JS__
+const ago = (iso) => {
+  const days = Math.round((time(data.today) - time(iso)) / 86400000);
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(...(days < 14 ? [-days, "day"] : days < 60 ? [-Math.round(days / 7), "week"] : [-Math.round(days / 30), "month"]));
+};
+const task = (f, note) => el("div", "", { className: "task" }, mark(f),
+  el("div", "", {}, el("span", f.title), ...(note ? [el("div", note, { className: "sub" })] : [])));
+const row = (p) => {
+  const of = (status) => p.features.filter((f) => f.status === status);
+  const counted = [...of("done"), ...of("active"), ...of("planned")];
+  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length).length, open = p.features.reduce((n, f) => n + f.open, 0);
+  const notes = [
+    open && `${plural(open, say("decision", "décision"))} ${say("to make", "à prendre")}`,
+    review && `${review} ${say("to review", "à revoir")}`,
+    p.unpushed && `${plural(p.unpushed, "commit")} ${say("not pushed", p.unpushed > 1 ? "non poussés" : "non poussé")}`,
+    p.uncommitted && `${plural(p.uncommitted, say("file", "fichier"))} ${say("not committed", p.uncommitted > 1 ? "non commités" : "non commité")}`,
+    p.problems.length && `${p.problems.length} ${say("to put right", "à remettre en ordre")}`,
+  ].filter(Boolean);
+  return el("a", "", { href: p.page },
+    el("div", "", {}, el("h3", p.project), el("div", p.summary, { className: "sub" })),
+    el("div", "", {}, el("div", "", { className: "cells" }, ...counted.map((f) => el("i", "", { className: f.status }))),
+      el("div", `${of("done").length}/${counted.length} ${say("delivered", "livrées")}${p.version ? ` · ${p.version}` : ""}`, { className: "mono muted" })),
+    el("div", "", {}, ...(of("active").length ? of("active").slice(0, 2).map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]} · ${f.next ?? ""}` : "")) : [el("span", "–", { className: "muted" })])),
+    el("div", "", {}, next ? task(next, next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
+    el("div", "", { className: "mono flag" }, ...notes.map((text) => el("div", text))),
+    el("div", p.last ? ago(p.last) : "–", { className: "mono muted" }));
+};
+const active = data.projects.filter((p) => p.features.some((f) => f.status === "active")).length;
+$("summary").textContent = `${plural(data.projects.length, say("project", "projet"))} · ${active} ${say("with work in progress", active > 1 ? "avancent en ce moment" : "avance en ce moment")}`;
+$("rows").append(el("div", "", { className: "mono" }, ...[say("Project", "Projet"), say("Progress", "Avancement"), STATE.active, say("Next", "Ensuite"), say("To know", "À savoir"), say("Activity", "Activité")].map((text) => el("span", text))),
+  ...data.projects.map(row));
+if (data.broken.length) {
+  $("problems").hidden = false;
+  $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((text) => el("li", text))));
+}
+if (data.others.length) $("others").textContent = `${say("Without a roadmap:", "Sans roadmap :")} ${data.others.join(", ")}`;
+</script>
+</body>
+</html>
