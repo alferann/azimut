@@ -83,6 +83,15 @@ goal = "Read the pages in the look you prefer, Neon or Graphite."
 parent = "pages"
 
 [[feature]]
+id = "command_list"
+title = "Commands on the pages"
+area = "see"
+status = "done"
+delivered = 2026-12-17
+goal = "Find the command you need without leaving the page, and copy it."
+parent = "pages"
+
+[[feature]]
 id = "paseo"
 title = "Paseo plugin"
 area = "see"
