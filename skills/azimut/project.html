@@ -85,12 +85,6 @@ svg .hit { fill: transparent; cursor: pointer; }
 .commits .kind { color: var(--ink-2); line-height: 20px; }
 
 /* Sheet */
-dialog { width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); overflow: auto; box-shadow: 0 20px 80px #000c; }
-dialog::backdrop { background: #04060bcc; }
-dialog > header { position: sticky; top: 0; z-index: 1; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
-dialog > header h2 { font-size: 19px; }
-.button { flex: none; padding: 5px 12px; border: 1px solid var(--line-2); font-size: 13px; }
-.button:hover { border-color: var(--accent); }
 #sheet { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
 #body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
 #body .lead { font-size: 16px; }
@@ -134,7 +128,7 @@ __GRAPHITE__
 </style>
 </head>
 <body>
-<div id="choices" class="mono"><button type="button" id="theme"></button><button type="button" id="lang"></button></div>
+<div id="choices" class="mono"><button type="button" id="help"></button><button type="button" id="theme"></button><button type="button" id="lang"></button></div>
 <main>
   <header id="top">
     <div><a id="all" class="mono muted" href="index.html" data-fr="← tous les projets" hidden>← all projects</a><h1 id="title"></h1><p id="summary" class="muted"></p></div>
@@ -510,15 +504,7 @@ function openFeature(f) {
   const block = (title, ...nodes) => side.push(el("div", "", {}, el("h3", title), ...nodes));
   const state = { planned: f.ready ? say("To do, ready", "À faire, prête") : say("To do, to discuss first", "À faire, à discuter d'abord"), active: f.steps[1] ? `${STATE.active}, ${f.steps[0]}/${f.steps[1]} ${say("steps", "étapes")}` : STATE.active }[f.status] ?? STATE[f.status];
   block(say("State", "État"), el("p", "", {}, mark(f), ` ${state}`));
-  const name = el("button", commandFor(f), { type: "button", className: "button", title: say("Copy", "Copier") });
-  name.onclick = async () => {
-    // Clipboard is refused in some embedded views: the text is then selected, ready to copy
-    try {
-      await navigator.clipboard.writeText(commandFor(f));
-      name.textContent = say("Copied", "Copié");
-      setTimeout(() => { name.textContent = commandFor(f); }, 1200);
-    } catch { getSelection().selectAllChildren(name); }
-  };
+  const name = copier(commandFor(f));
   block(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say("Type in Claude Code", "À taper dans Claude Code"), name);
   if (f.commits.length) block("Dates", el("p", `${say("Started", "Commencée le")} ${show(f.commits[0].date)}`),
     ...(f.status === "done" && f.delivered ? [el("p", `${say("Delivered", "Livrée le")} ${show(f.delivered)}`)] : []), el("p", `${say("Last commit", "Dernier commit le")} ${show(last.date)}`));
@@ -536,8 +522,7 @@ function openFeature(f) {
   if (!$("detail").open) $("detail").showModal();
   $("detail").scrollTop = 0;
 }
-q("#detail > header button").onclick = () => $("detail").close();
-$("detail").onclick = (event) => { if (event.target === $("detail")) $("detail").close(); };
+closable($("detail"));
 
 // Views
 const views = [...document.querySelectorAll("nav button")];

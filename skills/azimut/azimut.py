@@ -524,6 +524,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "last": max((commit["date"] for commit in history["commits"]), default=None),
         "problems": problems,
     }
+    data["command"] = suggest(data)
     say = speak(data["lang"])
     return data, [say(*problem) for problem in problems]
 
