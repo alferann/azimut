@@ -1,10 +1,12 @@
 // The reader's settings (azimut.py --lang, --theme) pick the language and the look; the switches change
-// them for this visit, and the links carry the choice to the next page.
+// them for this visit, and the links carry the choice to the next page. In Paseo, a frame that cannot
+// navigate, the plugin is told instead: it keeps the choice and adds a theme of its own, with Paseo's colours.
 const picked = new URLSearchParams(location.search), root = document.documentElement;
 const lang = picked.get("lang") ?? data.lang;
 if (picked.has("theme")) root.dataset.theme = picked.get("theme");
 const choices = `?${new URLSearchParams({ lang, theme: root.dataset.theme })}`;
-const choose = (choice) => { location.search = new URLSearchParams({ lang, theme: root.dataset.theme, ...choice }); };
+const inPaseo = "paseoPlatform" in root.dataset;
+const choose = (choice) => { if (inPaseo) parent.postMessage(choice, "*"); else location.search = new URLSearchParams({ lang, theme: root.dataset.theme, ...choice }); };
 // Every text is written in both languages where it is used
 const french = lang === "fr", locale = french ? "fr-FR" : "en-GB";
 const say = (en, fr) => french ? fr : en;
@@ -12,7 +14,8 @@ root.lang = say("en", "fr");
 if (french) document.querySelectorAll("[data-fr]").forEach((node) => { node.textContent = node.dataset.fr; });
 document.getElementById("lang").textContent = say("Français", "English");
 document.getElementById("lang").onclick = () => choose({ lang: say("fr", "en") });
-const other = root.dataset.theme === "graphite" ? "neon" : "graphite";
+const themes = [...(inPaseo ? ["paseo"] : []), "neon", "graphite"];
+const other = themes[(themes.indexOf(root.dataset.theme) + 1) % themes.length];
 document.getElementById("theme").textContent = `${say("Theme", "Thème")} ${other[0].toUpperCase()}${other.slice(1)}`;
 document.getElementById("theme").onclick = () => choose({ theme: other });
 const STATE = { idea: say("Idea", "Idée"), planned: say("To do", "À faire"), active: say("In progress", "En cours"), done: say("Delivered", "Livrée"), retired: say("Retired", "Retirée") };

@@ -475,7 +475,7 @@ function drawTimeline() {
     });
     if (f.status === "done") {
       svg("circle", { cx: f.x1, cy: f.y, r: 8, fill: COLOR.done, stroke: "var(--panel)", "stroke-width": 2 }, tree);
-      svg("path", { d: `M ${f.x1 - 3.5} ${f.y} l 2.5 3 l 4.5 -5.5`, fill: "none", stroke: "#06121a", "stroke-width": 2 }, tree);
+      svg("path", { d: `M ${f.x1 - 3.5} ${f.y} l 2.5 3 l 4.5 -5.5`, fill: "none", stroke: "var(--bg)", "stroke-width": 2 }, tree);
       press(f, f.x1, [f.title, `${say("Delivered", "Livrée le")} ${show(f.delivered || data.today)}`]);
     } else if (f.status === "retired") {
       svg("path", { d: `M ${f.x1 - 5} ${f.y - 5} l 10 10 m 0 -10 l -10 10`, stroke: "var(--ink-2)", "stroke-width": 2 }, tree);
