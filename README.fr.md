@@ -142,6 +142,7 @@ python3 skills/azimut/azimut.py <dossier> --all    # tous les projets d'un dossi
 python3 skills/azimut/azimut.py <projet> --check   # ce qui ne concorde pas
 python3 -B skills/azimut/test_azimut.py            # les tests
 python3 -B skills/azimut/test_widths.py            # la page à toutes les largeurs, il faut Chrome
+npm --prefix paseo install && npm --prefix paseo test  # le plugin Paseo, il faut Node 24
 claude plugin test .                             # les tests du panneau
 ```
 

@@ -1,0 +1,6 @@
+{
+  "id": "azimut",
+  "name": "Azimut",
+  "description": "The roadmap of your project in a tab, next to your agents",
+  "requirements": { "paseo": ">=0.21.5", "app": ">=0.19.2" }
+}

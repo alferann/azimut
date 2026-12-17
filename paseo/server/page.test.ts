@@ -1,0 +1,59 @@
+// The page and each thing that can keep it from showing: npm test
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { findScript, readPage } from './page.ts'
+
+const PASEO = dirname(dirname(fileURLToPath(import.meta.url)))
+const ROADMAP = 'project = "demo"\n[[feature]]\nid = "agenda"\ntitle = "Agenda"\nstatus = "planned"\n'
+const { PATH, PASEO_HOME, LC_ALL } = process.env
+let root: string, project: string, script: string
+
+before(async () => {
+  root = await mkdtemp(join(tmpdir(), 'azimut_paseo_'))
+  project = join(root, 'demo')
+  await mkdir(project)
+  execFileSync('git', ['init', '-q', '-b', 'dev', project])
+  execFileSync('git', ['-C', project, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'chore: start'])
+  await writeFile(join(root, 'config.json'), JSON.stringify({ plugins: { azimut: { path: PASEO } } }))
+  process.env.PASEO_HOME = root
+  script = await findScript()
+})
+after(async () => {
+  Object.assign(process.env, { PATH, PASEO_HOME, LC_ALL })
+  await rm(root, { recursive: true })
+})
+
+test('shows the page of the project', async () => {
+  await writeFile(join(project, 'roadmap.toml'), ROADMAP)
+  const reading = await readPage(script, project)
+  assert.ok('html' in reading && reading.html.includes('"Agenda"'))
+})
+
+test('says that the roadmap is broken, and where', async () => {
+  await writeFile(join(project, 'roadmap.toml'), 'project = \n')
+  const reading = await readPage(script, project)
+  assert.ok('problem' in reading && reading.problem === 'broken')
+  assert.match(reading.detail, /line 1/)
+})
+
+test('says that there is no roadmap, with git in any language', async () => {
+  process.env.LC_ALL = 'fr_FR.UTF-8'
+  await rm(join(project, 'roadmap.toml'))
+  assert.deepEqual(await readPage(script, project), { problem: 'missing', detail: '' })
+  assert.deepEqual(await readPage(script, root), { problem: 'missing', detail: '' })
+})
+
+test('says that Python is missing or too old', async () => {
+  const bin = join(root, 'bin')
+  await mkdir(bin)
+  process.env.PATH = bin
+  assert.deepEqual(await readPage(script, project), { problem: 'python', detail: '' })
+  await writeFile(join(bin, 'python3'), `#!/bin/sh\necho "ModuleNotFoundError: No module named 'tomllib'" >&2\nexit 1\n`, { mode: 0o755 })
+  assert.deepEqual(await readPage(script, project), { problem: 'python', detail: '' })
+})

@@ -33,6 +33,7 @@
 - **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut` is accepted from the page.
 - **Same repository, in `paseo/`**, installed with `paseo plugin install github:alferann/azimut:paseo`. Paseo keeps the whole checkout (tried), so the plugin runs the
   `azimut.py` next to it: always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
+- **The messages of the tab follow Paseo's language**, not Azimut's: when Python is missing, `azimut.py` is not there to say which one was chosen.
 - **Refresh when an agent ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
 - **The terminal pane goes**: the tab replaces it, 240 lines less. Those who use Azimut without Paseo keep the page and `/azimut:progress`.
 
@@ -41,12 +42,12 @@
 - The plugin runs outside any sandbox, on the machine of the daemon: it only reads, and takes the id of a workspace, never a path.
 - The language is the one set on the machine that runs the daemon: on the VPS, `/azimut lang fr` once.
 - The agent on screen is not Claude Code: the command is still written, but only Claude Code knows `/azimut`.
-- The phone app is older than the daemon and has no `HtmlFrame`: the tab asks to update it.
+- The phone app is older than the daemon and has no `HtmlFrame` (before 0.20): the tab asks to update it.
 
 ## Steps
 
 - [x] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
-- [ ] The plugin: tab and side panel, reading of the page, error messages
+- [x] The plugin: tab and side panel, reading of the page, error messages
 - [ ] Paseo's colors, light and dark (can be built in parallel with the next one)
 - [ ] Commands to the prompt, next command in the search, refresh that keeps the place
 - [ ] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
@@ -61,4 +62,6 @@
 
 - `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`; `common.js` : `copier`, `choose`
 - `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger
+- `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab; `messages.ts` : its texts
+- `paseo/server/page.test.ts` : the page and each problem, `npm install && npm test` in `paseo/`
 - `hooks/`, `types/`, `tsconfig.json` : the pane to remove
