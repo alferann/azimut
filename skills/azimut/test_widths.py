@@ -1,0 +1,220 @@
+"""The page at every width, with a mouse and with a finger: python3 test_widths.py
+
+Needs a Chrome or Chromium (set CHROME if it has another name), nothing else.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from azimut import build, render, setting
+from test_azimut import Repo
+
+WIDTHS = (280, 320, 390, 480, 640, 800, 1120)
+CHROMES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
+TOUCH = (
+    "--blink-settings=primaryPointerType=2,availablePointerTypes=2,"
+    "primaryHoverType=1,availableHoverTypes=1"
+)
+LONG = "Un titre de feature vraiment long, comme on en écrit quand on note une idée"
+WORD = "un_identifiant_beaucoup_trop_long_pour_une_colonne_etroite"
+
+# The frames have the width under test, as a side panel would: the window does not change
+PROBE = """<!doctype html><meta charset="utf-8"><body><script>
+const pages = __PAGES__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
+const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
+function measure(doc, where) {
+  const view = doc.defaultView, scope = doc.querySelector("dialog[open]") ?? doc.body, wide = doc.documentElement.clientWidth;
+  const tell = (what) => bad.add(`${where}: ${what}`);
+  for (const box of [doc.documentElement, scope]) if (box.scrollWidth > box.clientWidth) tell(`overflows by ${box.scrollWidth - box.clientWidth} px`);
+  for (const node of scope.querySelectorAll("*")) {
+    if (!shown(node) || (scope === doc.body && node.closest("dialog"))) continue;
+    const box = node.getBoundingClientRect(), style = view.getComputedStyle(node);
+    if (!node.closest(".scroll, pre, table") && (box.right > wide + 1 || box.left < -1)) tell(`out of the frame: ${name(node)}`);
+    const cut = (style.overflowX !== "visible" && !/auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1)
+      || (style.overflowY !== "visible" && !/auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1);
+    // Cut text is fine when pressing it opens the whole of it
+    if (cut && !(node instanceof view.SVGElement) && !node.closest("button, a")) tell(`cut: ${name(node)}`);
+    if (touch && node.matches("button, summary, a, [role=button]") && box.height < 43.5) tell(`${Math.round(box.height)} px high: ${name(node)}`);
+  }
+}
+async function frame(html, width) {
+  const node = document.createElement("iframe");
+  node.style.cssText = `width: ${width}px; height: 800px; border: 0`;
+  node.srcdoc = html;
+  document.body.append(node);
+  await new Promise((done) => { node.onload = done; });
+  return node;
+}
+const frames = (doc) => new Promise((done) => doc.defaultView.requestAnimationFrame(() => doc.defaultView.requestAnimationFrame(done)));
+async function probe() {
+  for (const [look, html] of Object.entries(pages)) for (const width of widths) {
+    const node = await frame(html, width), doc = node.contentDocument;
+    const at = (view) => `${look} ${width}${touch ? " touch" : ""} ${view}`;
+    for (const button of doc.querySelectorAll("nav button")) {
+      button.click();
+      doc.querySelectorAll("details").forEach((box) => { box.open = true; });
+      measure(doc, at(button.dataset.view));
+    }
+    doc.querySelector("[data-view=timeline]").click();
+    for (const feature of doc.querySelectorAll("#tree button.name")) {
+      // Pressed where a finger would land, whatever lies on top
+      feature.scrollIntoView({ block: "center" });
+      const { x, y, height } = feature.getBoundingClientRect();
+      doc.elementFromPoint(x + 60, y + height / 2).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      if (doc.getElementById("heading").textContent !== feature.title) bad.add(`${at("timeline")}: pressing "${feature.title}" does not open it`);
+      doc.querySelectorAll("dialog details").forEach((box) => { box.open = true; });
+      measure(doc, at("sheet"));
+      const down = doc.querySelector("#key .button").getBoundingClientRect().bottom - doc.getElementById("detail").getBoundingClientRect().top;
+      if (down > 320) bad.add(`${at("sheet")}: command ${Math.round(down)} px down`);
+      doc.getElementById("detail").close();
+    }
+    doc.getElementById("help").click();
+    measure(doc, at("commands"));
+    node.remove();
+  }
+  // The divider moves: same page, redrawn, at the place where it was
+  const html = Object.values(pages)[0], node = await frame(html, 1120), doc = node.contentDocument;
+  doc.querySelector("[data-view=timeline]").click();
+  const drawn = (page) => page.querySelector("#tree .scroll").innerHTML;
+  const before = drawn(doc);
+  doc.querySelector("#tree button.name").click();
+  for (const width of [320, 1120]) {
+    node.style.width = `${width}px`;
+    await frames(doc);
+    const fresh = await frame(html, width);
+    fresh.contentDocument.querySelector("[data-view=timeline]").click();
+    if (drawn(doc) !== drawn(fresh.contentDocument)) bad.add(`resized to ${width}: not drawn as a page opened at that width`);
+    if (width === 320 && drawn(doc) === before) bad.add("resized to 320: not redrawn");
+    if (!doc.getElementById("detail").open || doc.getElementById("timeline").hidden) bad.add(`resized to ${width}: view or sheet lost`);
+    fresh.remove();
+  }
+}
+probe().catch((error) => bad.add(String(error.stack))).then(() => fetch("/", { method: "POST", body: JSON.stringify([...bad]) }));
+</script>"""
+
+
+def example(repo: Repo) -> dict[str, object]:
+    """Return the data of a project with long names, every state and old commits."""
+    features = [
+        ("agenda", LONG, "done", 'delivered = 2026-03-02\nreview = ["Sur mobile"]'),
+        ("agenda_mois", "Vue du mois", "done", 'delivered = 2026-04-02\nparent = "agenda"'),
+        (WORD, WORD, "active", 'parent = "agenda_mois"'),
+        ("export", "Export", "planned", f'parent = "{WORD}"'),
+        ("import", LONG, "planned", ""),
+        ("partage", "Partage", "idea", ""),
+        ("vieille", "Ancienne", "retired", ""),
+        *((f"idee_{n}", f"Idée {n}", "idea", "") for n in range(8)),
+    ]  # fmt: skip
+    areas = {"journal": "Journal", "reglages": "Réglages et préférences"}
+    text = f'project = "Un projet au nom assez long"\nsummary = "{LONG}."\n'
+    for area, title in areas.items():
+        text += f'[[area]]\nid = "{area}"\ntitle = "{title}"\nsummary = "{LONG}."\n'
+    for i, (name, title, status, more) in enumerate(features):
+        area = list(areas)[i > 3]
+        text += f'[[feature]]\nid = "{name}"\ntitle = "{title}"\narea = "{area}"\n'
+        text += f'status = "{status}"\ngoal = "{LONG}, {LONG}."\n{more}\n'
+    (repo.root / "roadmap.toml").write_text(text)
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+    (sheets / f"{WORD}.md").write_text(
+        f"## Parcours\n1. {LONG}\n2. `{WORD}/{WORD}.py`\n\n## Décisions\n- **{LONG}** : {WORD}\n\n"
+        f"| Quand | Quoi | Pourquoi |\n| --- | --- | --- |\n| {WORD} | {LONG} | {WORD} |\n\n"
+        f"```\n{WORD} {WORD} {WORD}\n```\n\n## À décider\n- {LONG} ?\n\n## Étapes\n- [x] une\n- [ ] {LONG}\n"
+    )  # fmt: skip
+
+    def commit(day: str, subject: str) -> None:
+        os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = f"{day}T12:00"
+        assert repo.commit(subject), subject
+
+    repo.git("add", ".")
+    commit("2026-01-05", "chore: start")
+    for day, name in (("01-10", "agenda"), ("02-03", "vieille"), ("03-02", "agenda")):
+        commit(f"2026-{day}", f"feat({name}): {LONG}")
+    repo.git("tag", "-a", "v1.0", "-m", LONG, "-m", f"{LONG}\n- {WORD}")
+    commit("2026-04-02", f"fix(agenda_mois): {WORD}")
+    repo.git("tag", "-a", "v1.1", "-m", "Vue du mois")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", f"feature/{WORD}")
+    commit("2026-05-06", f"feat({WORD}): {LONG}")
+    data = build(repo.root)[0]
+    data["index"] = True  # with the link to all projects
+    return data
+
+
+def looks(data: dict[str, object]) -> dict[str, str]:
+    """Return the page in each theme, in the language with the longest words."""
+    pages = {}
+    setting("theme").parent.mkdir(parents=True)
+    for theme in ("neon", "graphite"):
+        setting("theme").write_text(theme)
+        pages[theme] = render(data | {"lang": "fr"})
+    return pages
+
+
+def run(chrome: str, folder: Path, pages: dict[str, str], touch: bool) -> list[str]:
+    """Open the pages at every width and return what is wrong."""
+    html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
+    html = html.replace("__TOUCH__", json.dumps(touch))
+    html = html.replace("__PAGES__", json.dumps(pages).replace("<", "\\u003c"))
+    found: list[list[str]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        """Give the probe to Chrome, and take back what it found."""
+
+        def do_GET(self) -> None:  # noqa: N802
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(html.encode())
+
+        def do_POST(self) -> None:  # noqa: N802
+            size = int(self.headers["Content-Length"])
+            found.append(json.loads(self.rfile.read(size)))
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        server.timeout = 1
+        command = [chrome, "--headless", "--disable-gpu", "--window-size=1400,900",
+                   "--remote-debugging-port=0", f"--user-data-dir={folder / 'chrome'}",
+                   *([TOUCH] if touch else []),
+                   f"http://127.0.0.1:{server.server_port}/"]  # fmt: skip
+        with subprocess.Popen(
+            command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ) as browser:
+            deadline = time.monotonic() + 120
+            while not found and time.monotonic() < deadline and browser.poll() is None:
+                server.handle_request()
+            browser.terminate()
+    assert found, "Chrome gave no answer"
+    return found[0]
+
+
+def main() -> int:
+    """Return 1 when something overflows, is cut or is too small to press."""
+    chrome = os.environ.get("CHROME") or next(filter(None, map(shutil.which, CHROMES)), None)  # fmt: skip
+    if not chrome:
+        print("skipped: no Chrome or Chromium found, set CHROME")
+        return 0
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+        folder = Path(temporary)
+        os.environ |= {"LC_ALL": "C", "XDG_CONFIG_HOME": str(folder / "config")}
+        (folder / "repo").mkdir()
+        pages = looks(example(Repo(str(folder / "repo"))))
+        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, touch)]  # fmt: skip
+    print("\n".join(bad) or "ok")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

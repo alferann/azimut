@@ -137,6 +137,7 @@ python3 skills/azimut/azimut.py <project>          # the page
 python3 skills/azimut/azimut.py <folder> --all     # all projects of a folder
 python3 skills/azimut/azimut.py <project> --check  # what disagrees
 python3 -B skills/azimut/test_azimut.py            # the tests
+python3 -B skills/azimut/test_widths.py            # the page at every width, needs Chrome
 claude plugin test .                             # the tests of the pane
 ```
 

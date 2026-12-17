@@ -45,7 +45,7 @@
 
 ## Steps
 
-- [ ] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
+- [x] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
 - [ ] The plugin: tab and side panel, reading of the page, error messages
 - [ ] Paseo's colors, light and dark (can be built in parallel with the next one)
 - [ ] Commands to the prompt, next command in the search, refresh that keeps the place
@@ -59,5 +59,6 @@
 
 ## Where in the code
 
-- `skills/azimut/common.css`, `project.html` : widths; `common.js` : `copier`, `choose`
+- `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`; `common.js` : `copier`, `choose`
+- `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger
 - `hooks/`, `types/`, `tsconfig.json` : the pane to remove

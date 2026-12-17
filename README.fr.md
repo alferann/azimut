@@ -141,6 +141,7 @@ python3 skills/azimut/azimut.py <projet>           # la page
 python3 skills/azimut/azimut.py <dossier> --all    # tous les projets d'un dossier
 python3 skills/azimut/azimut.py <projet> --check   # ce qui ne concorde pas
 python3 -B skills/azimut/test_azimut.py            # les tests
+python3 -B skills/azimut/test_widths.py            # la page à toutes les largeurs, il faut Chrome
 claude plugin test .                             # les tests du panneau
 ```
 

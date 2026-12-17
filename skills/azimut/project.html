@@ -17,7 +17,7 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 #now > div { padding: 14px 10px 14px 18px; }
 #now > div + div { border-left: 1px solid var(--line); }
 #now h3 { margin-bottom: 6px; font: 600 13px var(--title); }
-.task { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 8px; width: 100%; padding: 7px 8px; margin-left: -8px; }
+.task { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 8px; width: 100%; padding: 7px 8px; margin-left: -8px; }
 .task:hover, .chip:hover { background: var(--raise); }
 .task .sub { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .task .note { color: var(--ink-2); }
@@ -46,21 +46,22 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 #parts details summary { padding: 4px 0; color: var(--ink-2); cursor: pointer; }
 
 /* Timeline */
-.chart { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
+.chart { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); } /* sizes set by drawTimeline */
 .names { padding-top: 28px; border-right: 1px solid var(--line); }
 .scroll { overflow-x: auto; }
 .scroll.moved { mask: linear-gradient(90deg, transparent, #000 40px); }
 #git .scroll { scrollbar-width: none; }
-.name { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px 0 18px; }
+.name { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--row); min-height: 0; padding: 0 12px 0 18px; }
 .name .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name.head { font: 600 13px var(--title); background: var(--head); }
-.name.git { height: 52px; justify-content: space-between; }
+.name.head { height: 34px; font: 600 13px var(--title); background: var(--head); }
+.name.git { height: var(--git); justify-content: space-between; }
 button.name:hover { background: var(--raise); }
 svg { display: block; }
 .scroll > svg { min-width: 100%; }
 svg text { fill: var(--ink-2); font: 11px var(--label); }
 /* readable over the lines it crosses */
 svg .version-name { fill: var(--ink); stroke: var(--panel); stroke-width: 5px; paint-order: stroke; }
+svg :not(.hit) { pointer-events: none; }
 svg .hit { fill: transparent; cursor: pointer; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -73,11 +74,11 @@ svg .hit { fill: transparent; cursor: pointer; }
 .version > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
 .version[open] > summary::after { content: "−"; }
 .version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
-.version .what span { display: inline-flex; gap: 6px; }
+.version .what span { display: inline-flex; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
 .version .size { text-align: right; }
-.version .inside { display: grid; gap: 16px; padding: 14px 18px 20px 166px; }
+.version .inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px 18px 20px 166px; }
 .version .inside h4 { display: flex; gap: 6px; font-size: 14px; }
-.version .inside h4 button { font-weight: 600; }
+.version .inside h4 button { min-width: 0; font-weight: 600; }
 .version .inside h4 button:hover { text-decoration: underline; }
 .next > summary time { color: var(--active); }
 .commits { padding: 0; list-style: none; font-size: 13px; }
@@ -85,8 +86,8 @@ svg .hit { fill: transparent; cursor: pointer; }
 .commits .kind { color: var(--ink-2); line-height: 20px; }
 
 /* Sheet */
-#sheet { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
-#body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
+#sheet { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 280px; }
+#body { grid-row: 1 / 3; grid-column: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 18px 22px 28px; }
 #body .lead { font-size: 16px; }
 #body figure { margin: 4px 0; }
 #body img { display: block; max-width: 100%; border: 1px solid var(--line-2); }
@@ -100,22 +101,27 @@ svg .hit { fill: transparent; cursor: pointer; }
 #body summary { cursor: pointer; }
 #body code { font: 12px var(--code); }
 #body pre { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--bg); font: 12px/1.5 var(--code); }
-#body table { border-collapse: collapse; font-size: 13px; }
-#body :is(th, td) { padding: 4px 10px; border: 1px solid var(--line-2); text-align: left; vertical-align: top; }
+#body table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13px; }
+#body :is(th, td) { min-width: 120px; padding: 4px 10px; border: 1px solid var(--line-2); text-align: left; vertical-align: top; }
 .warn { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--review) 40%, transparent); background: color-mix(in srgb, var(--review) 7%, transparent); }
 .warn strong { color: var(--review); }
-#side { display: grid; gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: var(--side); }
-#side h3 { margin-bottom: 4px; font: 12px var(--label); color: var(--ink-2); }
-#side .button { width: 100%; font: 12px var(--code); overflow-wrap: anywhere; }
-#side .mark { display: inline-block; }
-#tip { position: fixed; z-index: 2; pointer-events: none; max-width: 380px; padding: 8px 11px; font-size: 12px; background: var(--raise); border: 1px solid var(--line-2); }
+:is(#key, #side) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: var(--side); }
+#key { padding-bottom: 0; }
+:is(#key, #side) h3 { margin-bottom: 4px; font: 12px var(--label); color: var(--ink-2); }
+#key .button { width: 100%; font: 12px var(--code); overflow-wrap: anywhere; }
+#key .mark { display: inline-block; }
+#tip { position: fixed; z-index: 2; pointer-events: none; max-width: min(380px, 100% - 16px); padding: 8px 11px; font-size: 12px; background: var(--raise); border: 1px solid var(--line-2); }
 
 @media (max-width: 900px) {
   body { padding: 14px; }
-  :root { --names: 160px; }
   #now, #sheet, #parts { grid-template-columns: minmax(0, 1fr); }
   #now > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  #side { border-left: 0; border-top: 1px solid var(--line); }
+  /* the state and the command before the text */
+  #body { grid-area: auto; }
+  :is(#key, #side) { padding-inline: 22px; border-left: 0; }
+  #key { padding-block: 14px; border-bottom: 1px solid var(--line); }
+  #side { border-top: 1px solid var(--line); }
+  #side:empty { display: none; }
   #parts .col, #parts .empty { display: none; }
   #parts > section > :not(:first-child) { border-left: 0; }
   #parts > section > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
@@ -123,6 +129,33 @@ svg .hit { fill: transparent; cursor: pointer; }
   .version > summary { grid-template-columns: 90px minmax(0, 1fr) 14px; gap: 10px; }
   .version > summary .size { display: none; }
   .version .inside { padding-left: 18px; }
+}
+@media (max-width: 520px) {
+  nav { gap: 12px; justify-content: space-between; }
+  nav button { font-size: 13px; }
+  #now > div { padding-left: 14px; }
+  #parts > section > :is(:first-child, .list) { padding-inline: 14px; }
+  /* each name above its line, and the whole row to press */
+  .chart { grid-template-columns: minmax(0, 1fr); }
+  .chart > * { grid-area: 1 / 1; min-width: 0; }
+  .names { z-index: 1; border: 0; pointer-events: none; }
+  .name { align-items: start; padding: 5px 14px 0; }
+  .name.head { align-items: center; padding-top: 0; }
+  .name.git { justify-content: start; }
+  .name.git .mono { display: inline; line-height: 21px; }
+  .name .label { flex: 0 1 auto; background: color-mix(in srgb, var(--panel) 80%, transparent); } /* readable over the lines */
+  .legend { padding-inline: 14px; }
+  .version > summary { grid-template-columns: 72px minmax(0, 1fr) 10px; padding-inline: 14px; }
+  .version .inside { padding-inline: 14px; }
+  #body { padding: 14px 14px 24px; }
+  :is(#key, #side) { padding-inline: 14px; }
+}
+@media (max-width: 350px) {
+  nav button { font-size: 12px; }
+  .task .note { grid-column: 2; }
+  .commits li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .version > summary { grid-template-columns: minmax(0, 1fr) 10px; gap: 4px 10px; }
+  .version > summary .what { grid-row: 2; }
 }
 __GRAPHITE__
 </style>
@@ -154,13 +187,13 @@ __GRAPHITE__
 </main>
 <dialog id="detail" aria-labelledby="heading">
   <header><h2 id="heading"></h2><button type="button" class="button" data-fr="Fermer">Close</button></header>
-  <div id="sheet"><div id="body"></div><aside id="side"></aside></div>
+  <div id="sheet"><div id="key"></div><div id="body"></div><aside id="side"></aside></div>
 </dialog>
 <div id="tip" hidden></div>
 <script>
 const data = __DATA__;
 __JS__
-const HEAD = 28, ROW = 34, GIT = 52, DAY = 86400000;
+const HEAD = 28, DAY = 86400000;
 const COLOR = { idea: "var(--line-2)", planned: "var(--ink-2)", active: "var(--active)", done: "var(--done)", retired: "var(--line-2)" };
 const KIND = french ? { feat: "ajout", fix: "correction", perf: "vitesse", refactor: "refonte", docs: "doc", chore: "entretien" }
   : { feat: "added", fix: "fixed", perf: "faster", refactor: "reworked", chore: "upkeep" };
@@ -244,31 +277,6 @@ data.areas.forEach((area) => {
   });
 });
 
-// Timeline scale: real dates up to today, then one slot per planned feature, then ideas
-const dates = [...features.flatMap((f) => f.commits.map((c) => c.date)), ...data.releases.map((r) => r.date), data.today];
-const first = Math.min(...dates.map(time)), days = (time(data.today) - first) / DAY;
-const planned = inOrder("planned").filter((f) => !f.commits.length), ideas = features.filter((f) => f.status === "idea" && !f.commits.length);
-const ideaParents = [...new Set(ideas.map((f) => f.parent || ""))];
-const ahead = Math.max(40 + planned.length * 34, planned.length && ideas.length ? 130 : 0); // "to do, in order" fits before "ideas"
-const after = ahead + 90 + ideaParents.length * 16;
-// The past takes the room the future leaves beside the names, and scrolls when that is too little
-const room = q("main").clientWidth - parseInt(getComputedStyle(root).getPropertyValue("--names")) - 36 - after;
-const perDay = Math.min(28, Math.max(3, Math.max(400, room) / Math.max(days, 1)));
-const START = Math.max(34, 88 - days * perDay); // room for "today" when the project has just begun
-const x = (iso) => START + ((time(iso) - first) / DAY) * perDay;
-const now = x(data.today), plannedEnd = now + ahead, width = now + after;
-planned.forEach((f, i) => { f.x0 = now + 40 + i * 34; });
-ideas.forEach((f) => { f.x0 = plannedEnd + 30 + ideaParents.indexOf(f.parent || "") * 16; });
-rows.forEach((f, i) => {
-  f.y = HEAD + i * ROW + ROW / 2;
-  if (f.heading) return;
-  f.x0 ??= f.commits.length ? x(f.commits[0].date) : now;
-  f.x1 = f.status === "done" ? x(f.delivered || f.commits.at(-1)?.date || data.today)
-    : f.status === "active" ? now
-    : f.status === "retired" ? x(f.commits.at(-1)?.date || data.today) : f.x0 + 18;
-  f.x1 = Math.max(f.x0, f.x1);
-});
-
 const tip = (node, lines) => {
   const open = (event) => {
     const box = $("tip"), at = node.getBoundingClientRect();
@@ -281,28 +289,6 @@ const tip = (node, lines) => {
   node.addEventListener("focus", open);
   for (const type of ["pointerleave", "blur"]) node.addEventListener(type, () => { $("tip").hidden = true; });
 };
-const drawing = (panel, height, label) => {
-  const chart = svg("svg", { width, height, role: "group", "aria-label": label });
-  q(`${panel} .scroll`).append(chart);
-  const day = (t) => x(t.toISOString().slice(0, 10));
-  for (let t = new Date(first), next; t <= time(data.today); t = next) {
-    next = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1));
-    const at = day(t);
-    svg("line", { x1: at, x2: at, y1: HEAD, y2: height, stroke: "var(--line)" }, chart);
-    if (now - at > 150 && day(next) - at > 64) svg("text", { x: at + 4, y: 17 }, chart).textContent =
-      t.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
-  }
-  svg("line", { x1: now, x2: now, y1: 22, y2: height, stroke: "var(--ink-2)", "stroke-dasharray": "2 3" }, chart);
-  svg("text", { x: now - 6, y: 17, "text-anchor": "end" }, chart).textContent = say("today", "aujourd'hui");
-  chart.hit = (at, y, lines, onclick, w = 24, h = 24) => {
-    const zone = svg("rect", { x: at - w / 2, y: y - h / 2, width: w, height: h, class: "hit", tabindex: 0, role: "button", "aria-label": lines.join(", ") }, chart);
-    tip(zone, lines);
-    zone.addEventListener("click", onclick);
-    zone.addEventListener("keydown", (event) => { if (event.key === "Enter") onclick(); });
-  };
-  return chart;
-};
-
 // Versions: what reached production the same day reads as one line, unless it was tagged
 const versions = [];
 data.releases.forEach((r) => {
@@ -361,82 +347,145 @@ const openVersion = (v) => {
   v.row.scrollIntoView({ block: "start" });
 };
 
-// Timeline: production and integration
-const mainY = HEAD + GIT / 2, devY = HEAD + GIT * 1.5 + 14;
-const gitChart = drawing("#git", HEAD + GIT * 2, say("Production and integration", "Production et intégration"));
-q("#git .names").append(
-  el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
-  el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
-$("pending").textContent = data.to_release ? `${plural(data.to_release, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
-svg("line", { x1: START, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
-svg("line", { x1: START, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
-const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
-daily.forEach((list, date) => {
-  const tall = Math.max(3, (list.length / most) * 34), w = Math.max(2, Math.min(10, perDay - 2)), late = list.filter((c) => !c.production).length;
-  svg("rect", { x: x(date) - w / 2, y: devY - tall, width: w, height: tall, fill: late ? "var(--active)" : "var(--ink-2)", opacity: late ? 1 : 0.65 }, gitChart);
-  const version = late ? upcoming : versions.find((v) => list.some((c) => v.shas.includes(c.sha)));
-  gitChart.hit(x(date), devY - 16, [`${show(date)} : ${plural(list.length, "commit")}`, late ? `${late} ${say("not in production yet", "pas encore en production")}` : say("all in production", "tous en production")],
-    () => version && openVersion(version), Math.max(w, 12), 34);
-});
-// One mark per day, whatever the number of versions; from the latest back, a name is written if it has room
-let free = Infinity;
-[...Map.groupBy(versions, (v) => v.date)].reverse().forEach(([date, list]) => {
-  const at = x(date), tags = list.map((v) => v.tag).filter(Boolean), name = tags.length > 1 ? `${tags[0]} – ${tags.at(-1)}` : tags[0] ?? "", half = name.length * 3.5 + 4;
-  svg("circle", { cx: at, cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
-  if (name && at + half < free) {
-    svg("text", { x: at, y: mainY - 12, "text-anchor": "middle", class: "version-name" }, gitChart).textContent = name;
-    free = at - half;
-  }
-  const brought = (v) => [...v.brought.keys()].map((f) => f.title).join(", ");
-  gitChart.hit(at, mainY, list.length > 1 ? [show(date), ...list.map((v) => [v.tag, brought(v)].filter(Boolean).join(" : "))]
-    : [`${tags[0] ? tags[0] + ", " : ""}${show(date)}`, ...[...list[0].brought.keys()].map((f) => f.title)], () => openVersion(list.at(-1)));
-});
+// Timeline scale: real dates up to today, then one slot per planned feature, then ideas
+const dates = [...features.flatMap((f) => f.commits.map((c) => c.date)), ...data.releases.map((r) => r.date), data.today];
+const first = Math.min(...dates.map(time)), days = (time(data.today) - first) / DAY;
+const planned = inOrder("planned").filter((f) => !f.commits.length), ideas = features.filter((f) => f.status === "idea" && !f.commits.length);
+const ideaParents = [...new Set(ideas.map((f) => f.parent || ""))];
+const ahead = Math.max(40 + planned.length * 34, planned.length && ideas.length ? 130 : 0); // "to do, in order" fits before "ideas"
+const after = ahead + 90 + ideaParents.length * 16;
 
-// Timeline: features
-const tree = drawing("#tree", HEAD + rows.length * ROW, say("Features, part by part", "Les features, partie par partie"));
-if (planned.length) svg("text", { x: now + 10, y: 17 }, tree).textContent = say("to do, in order", "à faire, dans l'ordre");
-if (ideas.length) svg("text", { x: plannedEnd + 24, y: 17 }, tree).textContent = say("ideas", "idées");
-const reach = (list, base) => Math.max(base, ...list.map((f) => f.x0 - 10));
-rows.forEach((f) => {
-  if (f.heading) {
-    q("#tree .names").append(el("div", f.heading, { className: "name head" }));
-    svg("rect", { x: 0, y: f.y - ROW / 2, width: "100%", height: ROW, fill: "var(--head)" }, tree);
-    return;
-  }
-  const button = el("button", "", { className: "name", type: "button", title: f.title, onclick: () => openFeature(f) },
-    mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
-  button.style.paddingLeft = `${18 + f.depth * 16}px`;
-  q("#tree .names").append(button);
-});
-features.forEach((f) => {
-  const soft = f.status === "idea" || f.status === "planned", bend = Math.max(START, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
-  // A feature without parent comes from dev, drawn in the panel above
-  const from = f.parent ? all.get(f.parent).y : HEAD, up = f.y < from ? 1 : -1;
-  svg("path", { d: `M ${bend} ${from} V ${f.y + 8 * up} Q ${bend} ${f.y} ${bend + 8} ${f.y} H ${f.x0}`, fill: "none", stroke: COLOR[f.status], "stroke-width": 1.5, ...dash }, tree);
-  svg("line", { x1: f.x0, x2: f.x1, y1: f.y, y2: f.y, stroke: COLOR[f.status], "stroke-width": soft ? 1.5 : 4, ...dash }, tree);
-  if (f.status === "done") svg("line", { x1: f.x1, x2: now, y1: f.y, y2: f.y, stroke: COLOR.done, opacity: 0.6 }, tree);
-  const end = soft || f.status === "retired" ? f.x1 : now, far = reach(features.filter((child) => child.parent === f.id), 0);
-  if (far > end) svg("line", { x1: end, x2: far, y1: f.y, y2: f.y, stroke: "var(--line-2)", "stroke-dasharray": "3 4" }, tree);
-});
-features.forEach((f) => {
-  byDay(f.commits).forEach((list, date) => {
-    const live = list.every((c) => c.production);
-    svg("circle", { cx: x(date), cy: f.y, r: 4, fill: live ? COLOR[f.status] : "var(--panel)", stroke: live ? "var(--panel)" : COLOR[f.status], "stroke-width": live ? 1.5 : 2 }, tree);
-    const lines = list.slice(0, 6).map((c) => c.subject);
-    if (list.length > 6) lines.push(say(`and ${list.length - 6} more`, `et ${list.length - 6} de plus`));
-    tree.hit(x(date), f.y, [`${f.title}, ${show(date)} : ${plural(list.length, "commit")}`, ...lines], () => openFeature(f));
+// Drawn for the width of the frame, and again when it changes
+let now, perDay;
+function drawTimeline() {
+  const narrow = matchMedia("(max-width: 520px)").matches, touch = matchMedia("(pointer: coarse)").matches;
+  const ROW = narrow ? 52 : touch ? 44 : 34, GIT = narrow ? 76 : 52, names = narrow ? 0 : Math.min(360, Math.round(innerWidth * 0.34));
+  for (const [key, size] of Object.entries({ row: ROW, git: GIT, names })) root.style.setProperty(`--${key}`, `${size}px`);
+
+  // The past takes the room the future leaves beside the names, and scrolls when that is too little
+  const room = q("main").clientWidth - names - 36 - after;
+  perDay = Math.min(28, Math.max(3, Math.max(400, room) / Math.max(days, 1)));
+  const START = Math.max(34, 88 - days * perDay); // room for "today" when the project has just begun
+  const x = (iso) => START + ((time(iso) - first) / DAY) * perDay;
+  now = x(data.today);
+  const plannedEnd = now + ahead, width = now + after;
+  planned.forEach((f, i) => { f.x0 = now + 40 + i * 34; });
+  ideas.forEach((f) => { f.x0 = plannedEnd + 30 + ideaParents.indexOf(f.parent || "") * 16; });
+  let height = HEAD;
+  rows.forEach((f) => {
+    const tall = f.heading ? 34 : ROW;
+    Object.assign(f, { top: height, y: height + (narrow ? tall - 14 : tall / 2) });
+    height += tall;
+    if (f.heading) return;
+    if (!planned.includes(f) && !ideas.includes(f)) f.x0 = f.commits.length ? x(f.commits[0].date) : now;
+    f.x1 = f.status === "done" ? x(f.delivered || f.commits.at(-1)?.date || data.today)
+      : f.status === "active" ? now
+      : f.status === "retired" ? x(f.commits.at(-1)?.date || data.today) : f.x0 + 18;
+    f.x1 = Math.max(f.x0, f.x1);
   });
-  if (f.status === "done") {
-    svg("circle", { cx: f.x1, cy: f.y, r: 8, fill: COLOR.done, stroke: "var(--panel)", "stroke-width": 2 }, tree);
-    svg("path", { d: `M ${f.x1 - 3.5} ${f.y} l 2.5 3 l 4.5 -5.5`, fill: "none", stroke: "#06121a", "stroke-width": 2 }, tree);
-    tree.hit(f.x1, f.y, [f.title, `${say("Delivered", "Livrée le")} ${show(f.delivered || data.today)}`], () => openFeature(f));
-  } else if (f.status === "retired") {
-    svg("path", { d: `M ${f.x1 - 5} ${f.y - 5} l 10 10 m 0 -10 l -10 10`, stroke: "var(--ink-2)", "stroke-width": 2 }, tree);
-  } else if (!f.commits.length) {
-    svg("circle", { cx: f.x1, cy: f.y, r: 5, fill: "var(--panel)", stroke: COLOR[f.status], "stroke-width": 2 }, tree);
-    tree.hit(f.x1, f.y, [f.title, f.goal ?? STATE[f.status]], () => openFeature(f));
-  }
-});
+
+  const drawing = (panel, height, label) => {
+    const chart = svg("svg", { width, height, role: "group", "aria-label": label });
+    q(`${panel} .names`).replaceChildren();
+    q(`${panel} .scroll`).replaceChildren(chart);
+    const day = (t) => x(t.toISOString().slice(0, 10));
+    for (let t = new Date(first), next; t <= time(data.today); t = next) {
+      next = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1));
+      const at = day(t);
+      svg("line", { x1: at, x2: at, y1: HEAD, y2: height, stroke: "var(--line)" }, chart);
+      if (now - at > 150 && day(next) - at > 64) svg("text", { x: at + 4, y: 17 }, chart).textContent =
+        t.toLocaleDateString(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
+    }
+    svg("line", { x1: now, x2: now, y1: 22, y2: height, stroke: "var(--ink-2)", "stroke-dasharray": "2 3" }, chart);
+    svg("text", { x: now - 6, y: 17, "text-anchor": "end" }, chart).textContent = say("today", "aujourd'hui");
+    chart.hit = (at, y, lines, onclick, w = 24, h = touch ? 44 : 24) => {
+      const zone = svg("rect", { x: at - w / 2, y: y - h / 2, width: w, height: h, class: "hit", tabindex: 0, role: "button", "aria-label": lines.join(", ") }, chart);
+      tip(zone, lines);
+      zone.addEventListener("click", onclick);
+      zone.addEventListener("keydown", (event) => { if (event.key === "Enter") onclick(); });
+    };
+    return chart;
+  };
+
+  // Timeline: production and integration
+  const mainY = HEAD + GIT - 26, devY = HEAD + GIT * 2 - 12;
+  const gitChart = drawing("#git", HEAD + GIT * 2, say("Production and integration", "Production et intégration"));
+  q("#git .names").append(
+    el("div", "", { className: "name git" }, el("span", "main"), el("span", say("in production", "en production"), { className: "mono muted" })),
+    el("div", "", { className: "name git" }, el("span", "dev"), el("span", say("commits per day", "commits par jour"), { className: "mono muted" })));
+  svg("line", { x1: START, x2: now, y1: mainY, y2: mainY, stroke: "var(--done)", "stroke-width": 2 }, gitChart);
+  svg("line", { x1: START, x2: now, y1: devY, y2: devY, stroke: "var(--line-2)" }, gitChart);
+  const daily = byDay(features.flatMap((f) => f.commits)), most = Math.max(1, ...[...daily.values()].map((list) => list.length));
+  daily.forEach((list, date) => {
+    const tall = Math.max(3, (list.length / most) * 34), w = Math.max(2, Math.min(10, perDay - 2)), late = list.filter((c) => !c.production).length;
+    svg("rect", { x: x(date) - w / 2, y: devY - tall, width: w, height: tall, fill: late ? "var(--active)" : "var(--ink-2)", opacity: late ? 1 : 0.65 }, gitChart);
+    const version = late ? upcoming : versions.find((v) => list.some((c) => v.shas.includes(c.sha)));
+    gitChart.hit(x(date), devY - 16, [`${show(date)} : ${plural(list.length, "commit")}`, late ? `${late} ${say("not in production yet", "pas encore en production")}` : say("all in production", "tous en production")],
+      () => version && openVersion(version), Math.max(w, 12), touch ? 44 : 34);
+  });
+  // One mark per day, whatever the number of versions; from the latest back, a name is written if it has room
+  let free = Infinity;
+  [...Map.groupBy(versions, (v) => v.date)].reverse().forEach(([date, list]) => {
+    const at = x(date), tags = list.map((v) => v.tag).filter(Boolean), name = tags.length > 1 ? `${tags[0]} – ${tags.at(-1)}` : tags[0] ?? "", half = name.length * 3.5 + 4;
+    svg("circle", { cx: at, cy: mainY, r: 5, fill: "var(--panel)", stroke: "var(--done)", "stroke-width": 2.5 }, gitChart);
+    if (name && at + half < free) {
+      svg("text", { x: at, y: mainY - 12, "text-anchor": "middle", class: "version-name" }, gitChart).textContent = name;
+      free = at - half;
+    }
+    const brought = (v) => [...v.brought.keys()].map((f) => f.title).join(", ");
+    gitChart.hit(at, mainY, list.length > 1 ? [show(date), ...list.map((v) => [v.tag, brought(v)].filter(Boolean).join(" : "))]
+      : [`${tags[0] ? tags[0] + ", " : ""}${show(date)}`, ...[...list[0].brought.keys()].map((f) => f.title)], () => openVersion(list.at(-1)));
+  });
+
+  // Timeline: features
+  const tree = drawing("#tree", height, say("Features, part by part", "Les features, partie par partie"));
+  if (planned.length) svg("text", { x: now + 10, y: 17 }, tree).textContent = say("to do, in order", "à faire, dans l'ordre");
+  if (ideas.length) svg("text", { x: plannedEnd + 24, y: 17 }, tree).textContent = say("ideas", "idées");
+  const press = (f, at, lines) => tree.hit(at, f.top + ROW / 2, lines, () => openFeature(f), 24, ROW);
+  const reach = (list, base) => Math.max(base, ...list.map((f) => f.x0 - 10));
+  rows.forEach((f) => {
+    if (f.heading) {
+      q("#tree .names").append(el("div", f.heading, { className: "name head" }));
+      if (!narrow) svg("rect", { x: 0, y: f.top, width: "100%", height: 34, fill: "var(--head)" }, tree);
+      return;
+    }
+    const button = el("button", "", { className: "name", type: "button", title: f.title, onclick: () => openFeature(f) },
+      mark(f), el("span", f.title, { className: "label" }), ...(f.points.length || f.open ? [flag()] : []));
+    button.style.paddingLeft = `${narrow ? 14 + f.depth * 8 : 18 + f.depth * 16}px`;
+    if (narrow) svg("rect", { x: 0, y: f.top, width: "100%", height: ROW, class: "hit" }, tree).addEventListener("click", () => openFeature(f));
+    q("#tree .names").append(button);
+  });
+  features.forEach((f) => {
+    const soft = f.status === "idea" || f.status === "planned", bend = Math.max(START, f.x0 - 10), dash = soft && { "stroke-dasharray": "3 3" };
+    // A feature without parent comes from dev, drawn in the panel above
+    const from = f.parent ? all.get(f.parent).y : HEAD, up = f.y < from ? 1 : -1;
+    svg("path", { d: `M ${bend} ${from} V ${f.y + 8 * up} Q ${bend} ${f.y} ${bend + 8} ${f.y} H ${f.x0}`, fill: "none", stroke: COLOR[f.status], "stroke-width": 1.5, ...dash }, tree);
+    svg("line", { x1: f.x0, x2: f.x1, y1: f.y, y2: f.y, stroke: COLOR[f.status], "stroke-width": soft ? 1.5 : 4, ...dash }, tree);
+    if (f.status === "done") svg("line", { x1: f.x1, x2: now, y1: f.y, y2: f.y, stroke: COLOR.done, opacity: 0.6 }, tree);
+    const end = soft || f.status === "retired" ? f.x1 : now, far = reach(features.filter((child) => child.parent === f.id), 0);
+    if (far > end) svg("line", { x1: end, x2: far, y1: f.y, y2: f.y, stroke: "var(--line-2)", "stroke-dasharray": "3 4" }, tree);
+  });
+  features.forEach((f) => {
+    byDay(f.commits).forEach((list, date) => {
+      const live = list.every((c) => c.production);
+      svg("circle", { cx: x(date), cy: f.y, r: 4, fill: live ? COLOR[f.status] : "var(--panel)", stroke: live ? "var(--panel)" : COLOR[f.status], "stroke-width": live ? 1.5 : 2 }, tree);
+      const lines = list.slice(0, 6).map((c) => c.subject);
+      if (list.length > 6) lines.push(say(`and ${list.length - 6} more`, `et ${list.length - 6} de plus`));
+      press(f, x(date), [`${f.title}, ${show(date)} : ${plural(list.length, "commit")}`, ...lines]);
+    });
+    if (f.status === "done") {
+      svg("circle", { cx: f.x1, cy: f.y, r: 8, fill: COLOR.done, stroke: "var(--panel)", "stroke-width": 2 }, tree);
+      svg("path", { d: `M ${f.x1 - 3.5} ${f.y} l 2.5 3 l 4.5 -5.5`, fill: "none", stroke: "#06121a", "stroke-width": 2 }, tree);
+      press(f, f.x1, [f.title, `${say("Delivered", "Livrée le")} ${show(f.delivered || data.today)}`]);
+    } else if (f.status === "retired") {
+      svg("path", { d: `M ${f.x1 - 5} ${f.y - 5} l 10 10 m 0 -10 l -10 10`, stroke: "var(--ink-2)", "stroke-width": 2 }, tree);
+    } else if (!f.commits.length) {
+      svg("circle", { cx: f.x1, cy: f.y, r: 5, fill: "var(--panel)", stroke: COLOR[f.status], "stroke-width": 2 }, tree);
+      press(f, f.x1, [f.title, f.goal ?? STATE[f.status]]);
+    }
+  });
+}
+$("pending").textContent = data.to_release ? `${plural(data.to_release, "commit")} ${say("ahead of production", "d'avance sur la production")}` : say("dev and production are level", "dev et production au même point");
 [["done", say("delivered, then maintained", "livrée, puis maintenue")], ["active", say("in progress", "en cours")], ["planned", say("to do", "à faire")], ["idea", say("idea", "idée")]].forEach(([status, label]) => {
   const key = svg("svg", { width: 22, height: 10 }), soft = status === "planned" || status === "idea";
   svg("line", { x1: 1, x2: 21, y1: 5, y2: 5, stroke: COLOR[status], "stroke-width": soft ? 1.5 : 4, ...(soft && { "stroke-dasharray": "3 3" }) }, key);
@@ -444,7 +493,22 @@ features.forEach((f) => {
 });
 q("#tree .legend").append(el("span", say("● commits in production", "● commits en production")), el("span", say("○ commits not in production yet", "○ commits pas encore en production")), el("span", say("⚠ to review or to decide", "⚠ à revoir ou à décider")));
 const scrollers = [...document.querySelectorAll(".scroll")];
-scrollers.forEach((box) => box.addEventListener("scroll", () => scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; box.classList.toggle("moved", box.scrollLeft > 0); })));
+// What sits at 60 % of the chart: days before today, or pixels after it. It stays there when the width changes.
+let place = 0;
+const keepPlace = () => { scrollers[1].scrollLeft = now + place * (place < 0 ? perDay : 1) - scrollers[1].clientWidth * 0.6; };
+scrollers.forEach((box) => box.addEventListener("scroll", () => {
+  const at = box.scrollLeft + box.clientWidth * 0.6 - now;
+  place = at < 0 ? at / perDay : at;
+  scrollers.forEach((other) => { if (other !== box) other.scrollLeft = box.scrollLeft; box.classList.toggle("moved", box.scrollLeft > 0); });
+}));
+drawTimeline();
+let drawnAt = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === drawnAt) return; // a phone hides its address bar: only the height changes
+  drawnAt = innerWidth;
+  drawTimeline();
+  keepPlace();
+});
 
 // Markdown of the sheets: headings, lists, steps, tables, code, bold, inline code. Text only, never HTML.
 function inline(node, text) {
@@ -494,18 +558,19 @@ if (!shown.length) $("versions").append(el("p", say("Nothing in production yet."
 // Sheet
 const commandFor = (f) => f.command ?? f.id;
 function openFeature(f) {
-  const body = [], side = [], last = f.commits.at(-1);
+  const body = [], key = [], side = [], last = f.commits.at(-1);
   if (f.goal) body.push(el("p", f.goal, { className: "lead" }));
   if (f.points.length) body.push(el("div", "", { className: "warn" }, el("strong", say("To review", "À revoir")), el("ul", "", {}, ...f.points.map((text) => el("li", text)))));
   f.pictures.forEach(({ src, caption }) => body.push(el("figure", "", {}, el("img", "", { src, alt: caption || f.title }), el("figcaption", caption))));
   if (f.sheet) body.push(...markdown(f.sheet));
   if (f.commits.length) body.push(el("details", "", {}, el("summary", plural(f.commits.length, "commit"), { className: "mono muted" }), commitList([...f.commits].reverse())));
 
-  const block = (title, ...nodes) => side.push(el("div", "", {}, el("h3", title), ...nodes));
+  const part = (title, ...nodes) => el("div", "", {}, el("h3", title), ...nodes);
+  const block = (...content) => side.push(part(...content));
   const state = { planned: f.ready ? say("To do, ready", "À faire, prête") : say("To do, to discuss first", "À faire, à discuter d'abord"), active: f.steps[1] ? `${STATE.active}, ${f.steps[0]}/${f.steps[1]} ${say("steps", "étapes")}` : STATE.active }[f.status] ?? STATE[f.status];
-  block(say("State", "État"), el("p", "", {}, mark(f), ` ${state}`));
+  key.push(part(say("State", "État"), el("p", "", {}, mark(f), ` ${state}`)));
   const name = copier(commandFor(f));
-  block(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say("Type in Claude Code", "À taper dans Claude Code"), name);
+  key.push(part(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say("Type in Claude Code", "À taper dans Claude Code"), name));
   if (f.commits.length) block("Dates", el("p", `${say("Started", "Commencée le")} ${show(f.commits[0].date)}`),
     ...(f.status === "done" && f.delivered ? [el("p", `${say("Delivered", "Livrée le")} ${show(f.delivered)}`)] : []), el("p", `${say("Last commit", "Dernier commit le")} ${show(last.date)}`));
   if (f.commits.length) block("Production", el("p", f.waiting ? `${plural(f.waiting, "commit")} ${say("waiting", "en attente")}` : say("All live", "Tout est en ligne")));
@@ -518,6 +583,7 @@ function openFeature(f) {
 
   $("heading").textContent = f.title;
   $("body").replaceChildren(...body);
+  $("key").replaceChildren(...key);
   $("side").replaceChildren(...side);
   if (!$("detail").open) $("detail").showModal();
   $("detail").scrollTop = 0;
@@ -530,7 +596,7 @@ function showView(name) {
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
   try { history.replaceState(null, "", `#/${name}`); } catch { /* refused in some embedded views */ }
-  if (name === "timeline") scrollers[1].scrollLeft = Math.max(0, now - scrollers[1].clientWidth * 0.6);
+  if (name === "timeline") { place = 0; keepPlace(); }
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
 // "#/name", not "#name": the browser would scroll to the element of that id
