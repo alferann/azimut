@@ -5,7 +5,7 @@ const PROJECT = {
   lang: 'en', project: 'demo', areas: [{ id: 'a', title: 'Log' }], to_release: 2, unpushed: 0, uncommitted: 0, problems: [],
   features: [
     { ...feature, id: 'photos', title: 'Photos', status: 'active', steps: [1, 2], next: 'Upload' },
-    { ...feature, id: 'export', title: 'Export', status: 'planned', command: '/azimut-discuss export' },
+    { ...feature, id: 'export', title: 'Export', status: 'planned', command: '/azimut:discuss export' },
   ],
 }
 const RUN = { command: 'azimut-pane', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as const
@@ -27,7 +27,7 @@ test('the pane shows the roadmap, opens a feature and prepares its command', asy
     expect(await ui.find({ type: 'Text', text: /2 commits to release/ })).toBeDefined()
     await ui.press({ key: 'next:export' })
     await ui.press({ key: 'next:export:go' })
-    expect(filled.at(-1)).toBe('/azimut-discuss export')
+    expect(filled.at(-1)).toBe('/azimut:discuss export')
     await ui.press({ key: 'next:export' })
     await ui.unmount()
   }

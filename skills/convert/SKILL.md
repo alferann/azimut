@@ -1,5 +1,5 @@
 ---
-name: azimut-convert
+name: convert
 description: Move an existing project onto the Azimut method, with or without GSD or other planning files, by rebuilding its roadmap from the code, git history and planning files. Use when the user wants to convert, migrate or adopt a project, or take a project off GSD.
 argument-hint: "[project folder]"
 ---
@@ -23,4 +23,4 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
    validates, then are archived.
 7. **Check** : `azimut.py --check` clean, test suite green, commit. Open the page and report what the conversion turned up : unpushed work, stale branches, open
    concerns. Merge into `dev` when the user agrees. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,
-   then `/azimut-progress`.
+   then `/azimut:progress`.

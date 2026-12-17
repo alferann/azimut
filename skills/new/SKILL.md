@@ -1,6 +1,6 @@
 ---
-name: azimut-new
-description: Start a project from nothing with the Azimut method, from the idea to a repository with its roadmap, git rules and a first running skeleton. Use when the user wants to create, start or initialize a new project or repository. For a project that already has code or planning files, use azimut-convert.
+name: new
+description: Start a project from nothing with the Azimut method, from the idea to a repository with its roadmap, git rules and a first running skeleton. Use when the user wants to create, start or initialize a new project or repository. For a project that already has code or planning files, use azimut:convert.
 argument-hint: "[the idea, in a few words]"
 ---
 
@@ -22,4 +22,4 @@ From an idea to a repository where the first feature can start, in one conversat
    `CLAUDE.md` (context, constraints, test command, "Method: Azimut, see /azimut"), the skeleton with one passing test and one command that runs everything.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
 6. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
-   `/azimut-discuss <first feature>`.
+   `/azimut:discuss <first feature>`.

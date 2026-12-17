@@ -13,4 +13,4 @@
 ## Where in the code
 
 - `skills/azimut/azimut.py` : `progress`, `suggest`, `read_lang`
-- `skills/azimut-progress/SKILL.md`
+- `skills/progress/SKILL.md`

@@ -1,5 +1,5 @@
 ---
-name: azimut-progress
+name: progress
 description: Tell in a few lines where the project stands, pick the work up where it stopped and give the next command (Azimut method). Use after clearing the context, at the start of a session, or when the user asks where we are, what is left, what comes next, in a project that has a roadmap.toml.
 argument-hint: "[project folder]"
 ---

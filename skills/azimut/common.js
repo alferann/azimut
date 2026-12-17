@@ -52,19 +52,19 @@ const closable = (dialog) => {
 // The commands, the same as in the README
 const COMMANDS = [
   [say("Know where things stand", "Savoir où on en est"), [
-    ["/azimut-progress", say("Where you are, in the chat, and the next command. The way back in after /clear.", "Où tu en es, dans le chat, et la commande suivante. Pour reprendre après un /clear.")],
+    ["/azimut:progress", say("Where you are, in the chat, and the next command. The way back in after /clear.", "Où tu en es, dans le chat, et la commande suivante. Pour reprendre après un /clear.")],
     ["/azimut", say("Opens the page of the project.", "Ouvre la page du projet.")],
     ["/azimut all", say("Opens the page of all your projects.", "Ouvre la page de tous tes projets.")],
     ["/azimut-pane", say("Keeps the roadmap beside the chat.", "Garde la roadmap à côté du chat.")]]],
   [say("Move a feature forward", "Faire avancer une feature"), [
     ["/azimut idea <text>", say("Notes an idea.", "Note une idée.")],
-    ["/azimut-discuss <feature>", say("Digs into a feature before building it, and writes its sheet.", "Approfondit une feature avant de la construire, et écrit sa fiche.")],
+    ["/azimut:discuss <feature>", say("Digs into a feature before building it, and writes its sheet.", "Approfondit une feature avant de la construire, et écrit sa fiche.")],
     ["/azimut start <feature>", say("Starts building it, or goes on at the next step.", "Commence à la construire, ou reprend à l'étape suivante.")],
     ["/azimut deliver <feature>", say("Checks, tests and merges it.", "La vérifie, la teste et la fusionne.")],
     ["/azimut release <x.y>", say("Puts what is delivered into production, with your go.", "Met en production ce qui est livré, avec ton accord.")]]],
   [say("Start with a project", "Démarrer un projet"), [
-    ["/azimut-new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
-    ["/azimut-convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
+    ["/azimut:new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
+    ["/azimut:convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
   [say("Settings, for all your projects", "Réglages, pour tous tes projets"), [
     ["/azimut theme <neon|graphite>", say("The look of the pages.", "L'apparence des pages.")],
     ["/azimut lang <en|fr>", say("The language of the interface.", "La langue de l'interface.")]]],
