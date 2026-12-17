@@ -93,8 +93,24 @@ parent = "pages"
 
 [[feature]]
 id = "paseo"
-title = "Paseo plugin"
+title = "Project page in Paseo"
 area = "see"
 status = "planned"
-goal = "Show the same page inside Paseo."
+goal = "Follow and steer a project without leaving Paseo, on a wide screen, a side panel or a phone."
 parent = "pages"
+
+[[feature]]
+id = "paseo_projects"
+title = "All projects in Paseo"
+area = "see"
+status = "planned"
+goal = "See from Paseo's sidebar which project needs you, and go there in one click."
+parent = "paseo"
+
+[[feature]]
+id = "paseo_worktree"
+title = "One feature, one workspace"
+area = "work"
+status = "planned"
+goal = "Build two features side by side, each in its own Paseo workspace."
+parent = "paseo"

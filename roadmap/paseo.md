@@ -1,0 +1,63 @@
+## Flow
+
+1. In a Paseo workspace, I open the **Azimut** tab, or put it in the side panel next to my agent.
+2. It is the page I know, in Paseo's colors, light or dark.
+3. I open a sheet and press its command: it is written in the prompt of my agent, not sent. I read it, I press Enter.
+4. The agent works; the page follows, without losing the view or the sheet I had open.
+5. After a `/clear`, Paseo's search has **Azimut: next command**, which writes the right one.
+
+## Done when
+
+- The Azimut tab opens in a workspace and in the side panel, on the PC and on the VPS, each reading its own copy of the project.
+- **At 280, 320, 390, 480, 640, 800 and 1120 px**, nothing overflows, no text is cut without a way to read it, and every view works: overview, timeline, versions, sheet, commands.
+- Dragging the divider or turning the phone redraws the page at once, without reloading it.
+- On a touch screen, everything that can be pressed is at least 44 px high.
+- It follows Paseo's theme, with a contrast of at least 4.5 for text and states, in light and in dark.
+- A command goes to the agent on screen without being sent. With no agent on screen, it is copied and a message says so.
+- A refresh keeps the view, the open sheet and the scroll position. Nothing moves when nothing changed.
+- No roadmap, no Python 3.11, or a broken `roadmap.toml`: the tab says what is wrong and what to do.
+- In the browser, the page is the same as before, apart from the narrow widths, which improve there too.
+- `/azimut-pane` is gone, with its code, its tests, its types and its mentions.
+
+## Decisions
+
+- **The real page in Paseo's `HtmlFrame`**, not a second one written for Paseo: one page to maintain. Tried on 17 December 2026 with Paseo 0.21.5:
+  it runs as it is, in 90 ms, at 1120 and 390 px. `DocumentFrame` was set aside, it blocks scripts.
+- **The frame refuses navigation and the clipboard** (tried: the theme switch leaves a blank page). In Paseo, the page hides the theme and language
+  switches and the link to all projects, and sends its commands to the plugin as messages. It knows where it is from `data-paseo-platform`, set by Paseo.
+- **Paseo's colors, only in Paseo**: the plugin adds one style block to the page. `azimut.py` and `/azimut theme` know nothing about it. The state colors keep
+  their hue, as in every theme, darker on a light background.
+- **The page adapts to the width of its frame, not of the window**: a side panel on a large screen is as narrow as a phone. One set of rules serves both, and the browser.
+- **Under 520 px, the timeline puts each name above its line**: at 320 px, the column of names takes more than half the width and leaves a sliver of chart.
+- **On a narrow sheet, the state and the command come first**, under the title: today they end up below the whole text, several screens down.
+- **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut` is accepted from the page.
+- **Same repository, in `paseo/`**, installed with `paseo plugin install github:alferann/azimut:paseo`. Paseo keeps the whole checkout (tried), so the plugin runs the
+  `azimut.py` next to it: always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
+- **Refresh when an agent ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
+- **The terminal pane goes**: the tab replaces it, 240 lines less. Those who use Azimut without Paseo keep the page and `/azimut:progress`.
+
+## Edge cases
+
+- The plugin runs outside any sandbox, on the machine of the daemon: it only reads, and takes the id of a workspace, never a path.
+- The language is the one set on the machine that runs the daemon: on the VPS, `/azimut lang fr` once.
+- The agent on screen is not Claude Code: the command is still written, but only Claude Code knows `/azimut`.
+- The phone app is older than the daemon and has no `HtmlFrame`: the tab asks to update it.
+
+## Steps
+
+- [ ] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
+- [ ] The plugin: tab and side panel, reading of the page, error messages
+- [ ] Paseo's colors, light and dark (can be built in parallel with the next one)
+- [ ] Commands to the prompt, next command in the search, refresh that keeps the place
+- [ ] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
+- [ ] Installed on the PC and the VPS, tried on a real phone
+
+## Out of scope
+
+- All projects and the badge in the sidebar: `paseo_projects`.
+- The public registry of Paseo plugins: once it has been used for a while.
+
+## Where in the code
+
+- `skills/azimut/common.css`, `project.html` : widths; `common.js` : `copier`, `choose`
+- `hooks/`, `types/`, `tsconfig.json` : the pane to remove
