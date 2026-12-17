@@ -1,5 +1,5 @@
 ---
-name: azimut-discuss
+name: discuss
 description: Dig into a feature with the user before building it, miss nothing, bring ideas they had not thought of, and write its sheet (Azimut method). Use when the user wants to discuss, dig into, think through or prepare a feature or an idea of a project that has a roadmap.toml.
 argument-hint: "[feature, or a few words about it]"
 ---

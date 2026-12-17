@@ -115,8 +115,8 @@ def check_page(repo: Repo) -> None:
     assert summary["to_release"] == 2 and summary["version"] == "v1.0"
     text = progress(summary, speak("en"))
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
-    assert text.endswith("Next command: /azimut-discuss couleurs")
-    assert data["command"] == "/azimut-discuss couleurs"
+    assert text.endswith("Next command: /azimut:discuss couleurs")
+    assert data["command"] == "/azimut:discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
@@ -310,8 +310,8 @@ def check_commands(repo: Repo) -> None:
 
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
-    expect("/azimut-discuss a", ("a", "idea"), ("b", "idea"))
-    expect("/azimut-discuss a", ("a", "planned"))
+    expect("/azimut:discuss a", ("a", "idea"), ("b", "idea"))
+    expect("/azimut:discuss a", ("a", "planned"))
     (sheets / "a.md").write_text("## Decisions\n- one\n")
     expect("/azimut start a", ("a", "planned"))
     expect("/azimut start a", ("a", "active"))

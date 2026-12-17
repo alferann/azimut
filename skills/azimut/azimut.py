@@ -534,7 +534,7 @@ def command(feature: dict[str, Any]) -> str | None:
     name, status = feature["id"], feature["status"]
     done, total = feature["steps"]
     if status == "idea" or (status == "planned" and not feature["ready"]):
-        return f"/azimut-discuss {name}"
+        return f"/azimut:discuss {name}"
     if status == "planned":
         return f"/azimut start {name}"
     if status == "active":

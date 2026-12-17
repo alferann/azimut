@@ -24,21 +24,21 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | Command | What it does |
 | --- | --- |
 | `/azimut` | Opens the project's page and says what is active, next and to review |
-| `/azimut-progress` | Says where you are in a few lines and gives the next command, without opening a page |
+| `/azimut:progress` | Says where you are in a few lines and gives the next command, without opening a page |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut theme <neon\|graphite>` | Sets the look of the pages |
 | `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
-| `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
-| `/azimut-new` | Starts a project from nothing |
-| `/azimut-convert` | Moves an existing project onto the method, with or without GSD planning files |
+| `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
+| `/azimut:new` | Starts a project from nothing |
+| `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
 | `/azimut-pane` | Shows the roadmap in a pane beside the chat |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
 
 Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
-next command. `/azimut-progress` then picks the work up where it stopped, from the files alone.
+next command. `/azimut:progress` then picks the work up where it stopped, from the files alone.
 
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 

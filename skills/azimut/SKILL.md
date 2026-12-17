@@ -1,6 +1,6 @@
 ---
 name: azimut
-description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut-discuss, to start a project azimut-new, to move an existing one onto the method azimut-convert.
+description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
 argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
 ---
 
@@ -18,7 +18,7 @@ Nothing else is written: no phase folder, no state file, no report.
 `azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
-- `/azimut-progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
+- `/azimut:progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
 - `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
@@ -116,4 +116,4 @@ remembers worse, and everything that matters is in the files, so the next cycle 
    (`azimut.py --progress` gives it).
 
 Never advise `/clear` while something is uncommitted or undecided : say what is missing instead. If a conversation drags on in the middle of a feature, propose the same at
-the next ticked step : `/clear`, then `/azimut-progress` picks the work up.
+the next ticked step : `/clear`, then `/azimut:progress` picks the work up.
