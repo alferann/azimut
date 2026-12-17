@@ -31,3 +31,52 @@ const plural = (n, one, many = one + "s") => `${n.toLocaleString(locale)} ${n > 
 const mark = (f) => el("span", MARK[f.status], { className: `mark ${f.status}` });
 const score = (done, total) => el("span", "", { className: "score" }, el("b", done), `/${total} ${say("delivered", "livrées")}`);
 const cap = (text) => el("h4", text, { className: "cap" });
+// A button that shows a command and copies it, up to the part the user has to fill in
+const copier = (command) => {
+  const button = el("button", command, { type: "button", className: "button", title: say("Copy", "Copier") });
+  button.onclick = async () => {
+    // Clipboard is refused in some embedded views: the text is then selected, ready to copy
+    try {
+      await navigator.clipboard.writeText(command.replace(/<.*/, ""));
+      button.textContent = say("Copied", "Copié");
+      setTimeout(() => { button.textContent = command; }, 1200);
+    } catch { getSelection().selectAllChildren(button); }
+  };
+  return button;
+};
+const closable = (dialog) => {
+  dialog.querySelector("header button").onclick = () => dialog.close();
+  dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+};
+
+// The commands, the same as in the README
+const COMMANDS = [
+  [say("Know where things stand", "Savoir où on en est"), [
+    ["/azimut-progress", say("Where you are, in the chat, and the next command. The way back in after /clear.", "Où tu en es, dans le chat, et la commande suivante. Pour reprendre après un /clear.")],
+    ["/azimut", say("Opens the page of the project.", "Ouvre la page du projet.")],
+    ["/azimut all", say("Opens the page of all your projects.", "Ouvre la page de tous tes projets.")],
+    ["/azimut-pane", say("Keeps the roadmap beside the chat.", "Garde la roadmap à côté du chat.")]]],
+  [say("Move a feature forward", "Faire avancer une feature"), [
+    ["/azimut idea <text>", say("Notes an idea.", "Note une idée.")],
+    ["/azimut-discuss <feature>", say("Digs into a feature before building it, and writes its sheet.", "Approfondit une feature avant de la construire, et écrit sa fiche.")],
+    ["/azimut start <feature>", say("Starts building it, or goes on at the next step.", "Commence à la construire, ou reprend à l'étape suivante.")],
+    ["/azimut deliver <feature>", say("Checks, tests and merges it.", "La vérifie, la teste et la fusionne.")],
+    ["/azimut release <x.y>", say("Puts what is delivered into production, with your go.", "Met en production ce qui est livré, avec ton accord.")]]],
+  [say("Start with a project", "Démarrer un projet"), [
+    ["/azimut-new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
+    ["/azimut-convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
+  [say("Settings, for all your projects", "Réglages, pour tous tes projets"), [
+    ["/azimut theme <neon|graphite>", say("The look of the pages.", "L'apparence des pages.")],
+    ["/azimut lang <en|fr>", say("The language of the interface.", "La langue de l'interface.")]]],
+];
+const lines = (title, list, className = "") => el("section", "", { className }, el("h3", title),
+  ...list.map(([command, text]) => el("div", "", { className: "line" }, copier(command), el("span", text, { className: "muted" }))));
+const commands = el("dialog", "", { id: "commands", ariaLabel: say("Commands", "Commandes") },
+  el("header", "", {}, el("h2", say("Commands", "Commandes")), el("button", say("Close", "Fermer"), { type: "button", className: "button" })),
+  ...(data.command ? [lines(say("Now, for this project", "Maintenant, pour ce projet"), [[data.command, say("The next step, from the roadmap and git.", "La suite, d'après la roadmap et git.")]], "now")] : []),
+  el("section", say("A click copies the command, to paste in Claude Code. For a bug, no command: describe it.", "Un clic copie la commande, à coller dans Claude Code. Pour un bug, pas de commande : décris-le."), { className: "muted" }),
+  ...COMMANDS.map(([title, list]) => lines(title, list)));
+document.body.append(commands);
+closable(commands);
+$("help").textContent = say("Commands", "Commandes");
+$("help").onclick = () => commands.showModal();

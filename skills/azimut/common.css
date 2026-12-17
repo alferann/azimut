@@ -47,3 +47,20 @@ h1 { font: 600 26px/1.2 var(--title); }
 #problems { padding: 12px 18px; border-color: var(--review); }
 #problems::before, #problems::after { border-color: var(--review); }
 #problems ul { padding-left: 20px; }
+
+/* Dialogs: the sheet of a feature, the commands */
+dialog { width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); overflow: auto; box-shadow: 0 20px 80px #000c; }
+dialog::backdrop { background: #04060bcc; }
+dialog > header { position: sticky; top: 0; z-index: 1; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
+dialog > header h2 { font-size: 19px; }
+.button { flex: none; padding: 5px 12px; border: 1px solid var(--line-2); font-size: 13px; }
+.button:hover { border-color: var(--accent); }
+#commands { width: min(820px, calc(100vw - 24px)); }
+#commands section { padding: 14px 22px 6px; }
+#commands section:last-child { padding-bottom: 20px; }
+#commands h3 { margin-bottom: 6px; font: 600 13px var(--title); color: var(--ink-2); }
+#commands .line { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 4px 18px; align-items: center; padding: 5px 0; }
+#commands .line .button { justify-self: start; font: 12px var(--code); overflow-wrap: anywhere; }
+#commands .now { background: var(--head); border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+#commands .now .line .button { border-color: var(--active); }
+@media (max-width: 900px) { #commands .line { grid-template-columns: minmax(0, 1fr); padding: 7px 0; } }

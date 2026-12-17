@@ -40,6 +40,8 @@ No need to remember the name of a feature: a few words are enough, and its sheet
 Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
 next command. `/azimut-progress` then picks the work up where it stopped, from the files alone.
 
+The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
+
 ## What you see
 
 **All projects**, one line each: progress, what is being built, what comes next, what needs you.

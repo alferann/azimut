@@ -40,6 +40,8 @@ Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fich
 Chaque cycle (une feature discutée ou livrée, une version publiée) se termine de la même façon : Claude vérifie que tout est écrit et commité, te dit de faire `/clear` et donne la
 commande suivante. `/azimut-progress` reprend ensuite le travail là où il s'est arrêté, à partir des seuls fichiers.
 
+Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
+
 ## Ce que tu vois
 
 Les images sont en anglais, mais l'interface existe aussi en français.

@@ -116,6 +116,7 @@ def check_page(repo: Repo) -> None:
     text = progress(summary, speak("en"))
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
     assert text.endswith("Next command: /azimut-discuss couleurs")
+    assert data["command"] == "/azimut-discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
