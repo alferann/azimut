@@ -95,7 +95,7 @@ parent = "pages"
 id = "paseo"
 title = "Project page in Paseo"
 area = "see"
-status = "planned"
+status = "active"
 goal = "Follow and steer a project without leaving Paseo, on a wide screen, a side panel or a phone."
 parent = "pages"
 
