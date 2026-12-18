@@ -114,3 +114,11 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
+
+[[feature]]
+id = "model_roles"
+title = "A model for each role"
+area = "work"
+status = "planned"
+goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+parent = "paseo_worktree"
