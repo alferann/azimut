@@ -7,4 +7,4 @@
 
 - Where the choice is written, and how to change it once the project is running.
 - What happens when the chosen harness is out of reach: Codex only answers through Paseo.
-- The default for review: a model from another family than the one that built, or a dedicated code review tool (one is in mind, name to confirm).
+- The default for review: a model from another family than the one that built, or a dedicated code review tool (Astra is in mind, to be tried).
