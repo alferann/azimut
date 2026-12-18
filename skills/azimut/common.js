@@ -1,8 +1,8 @@
 // The reader's settings (azimut.py --lang, --theme) pick the language and the look; the switches change
 // them for this visit, and the links carry the choice to the next page. In Paseo, a frame that cannot
-// navigate, the plugin is told instead: it keeps the choice and adds a theme of its own, with Paseo's colours.
+// navigate, the plugin is told instead: it keeps the choice (data-lang, data-theme) and adds a theme of its own, with Paseo's colours.
 const picked = new URLSearchParams(location.search), root = document.documentElement;
-const lang = picked.get("lang") ?? data.lang;
+const lang = picked.get("lang") ?? root.dataset.lang ?? data.lang;
 if (picked.has("theme")) root.dataset.theme = picked.get("theme");
 const choices = `?${new URLSearchParams({ lang, theme: root.dataset.theme })}`;
 const inPaseo = "paseoPlatform" in root.dataset;

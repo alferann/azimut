@@ -1,4 +1,4 @@
-// Puts the chosen theme on the page. "paseo" only exists here: azimut.py knows nothing about it.
+// Puts the chosen theme and language on the page. "paseo" only exists here: azimut.py knows nothing about it.
 import type { PluginTheme } from '@getpaseo/plugin'
 
 import type { Look } from '../shared/look'
@@ -54,7 +54,7 @@ function paseoStyle(colors: Colors): string {
 }</style>`
 }
 
-export function dress(html: string, look: Look, colors: Colors): string {
-  const page = html.replace(/data-theme="[^"]*"/, `data-theme="${look}"`)
-  return look === 'paseo' ? page.replace('</head>', () => `${paseoStyle(colors)}</head>`) : page
+export function dress(html: string, { theme, lang }: Look, colors: Colors): string {
+  const page = html.replace(/data-theme="[^"]*"/, `data-theme="${theme}"${lang ? ` data-lang="${lang}"` : ''}`)
+  return theme === 'paseo' ? page.replace('</head>', () => `${paseoStyle(colors)}</head>`) : page
 }

@@ -12,7 +12,7 @@
 - **At 280, 320, 390, 480, 640, 800 and 1120 px**, nothing overflows, no text is cut without a way to read it, and every view works: overview, timeline, versions, sheet, commands.
 - Dragging the divider or turning the phone redraws the page at once, without reloading it.
 - On a touch screen, everything that can be pressed is at least 44 px high.
-- By default it follows Paseo's theme; Neon and Graphite are one press away, and the choice is kept. In Paseo's theme, a contrast of at least 4.5 for text and states, in light and in dark.
+- By default it follows Paseo's theme; Neon, Graphite and the other language are one press away, and the choice is kept. In Paseo's theme, a contrast of at least 4.5 for text and states, in light and in dark.
 - A command goes to the agent on screen without being sent. With no agent on screen, it is copied and a message says so.
 - A refresh keeps the view, the open sheet and the scroll position. Nothing moves when nothing changed.
 - No roadmap, no Python 3.11, or a broken `roadmap.toml`: the tab says what is wrong and what to do.
@@ -23,10 +23,11 @@
 
 - **The real page in Paseo's `HtmlFrame`**, not a second one written for Paseo: one page to maintain. Tried on 17 December 2026 with Paseo 0.21.5:
   it runs as it is, in 90 ms, at 1120 and 390 px. `DocumentFrame` was set aside, it blocks scripts.
-- **The frame refuses navigation and the clipboard** (tried: the theme switch leaves a blank page). In Paseo, the page hides the language
-  switch and the link to all projects, and sends its theme and its commands to the plugin as messages. It knows where it is from `data-paseo-platform`, set by Paseo.
+- **The frame refuses navigation and the clipboard** (tried: the theme switch leaves a blank page). In Paseo, the page has no link
+  to all projects, and sends its theme, its language and its commands to the plugin as messages. It knows where it is from `data-paseo-platform`, set by Paseo.
 - **Three themes in Paseo: Paseo by default, Neon, Graphite.** The button at the top of the page goes from one to the next, as in the browser. Without it, the
   tab was stuck in the theme of the browser. The choice is kept on each device, for all projects: a phone can have another one than the computer.
+- **The language button is there too**, and its choice is kept the same way. Until it is pressed, the page follows `/azimut lang`.
 - **The Paseo theme only exists in Paseo**: the plugin adds one style block to the page. `azimut.py` and `/azimut theme` know nothing about it. The state colors keep
   their hue, as in every theme, darker on a light background.
 - **The page adapts to the width of its frame, not of the window**: a side panel on a large screen is as narrow as a phone. One set of rules serves both, and the browser.
@@ -42,7 +43,7 @@
 ## Edge cases
 
 - The plugin runs outside any sandbox, on the machine of the daemon: it only reads, and takes the id of a workspace, never a path.
-- The language is the one set on the machine that runs the daemon: on the VPS, `/azimut lang fr` once.
+- Until a language is chosen with the button, it is the one set on the machine that runs the daemon, so it may differ between the PC and the VPS.
 - The agent on screen is not Claude Code: the command is still written, but only Claude Code knows `/azimut`.
 - The phone app is older than the daemon and has no `HtmlFrame` (before 0.20): the tab asks to update it.
 
@@ -65,6 +66,6 @@
 - `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`; `common.js` : `copier`, `choose`
 - `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger
 - `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab; `messages.ts` : its texts
-- `paseo/client/look.ts` : the Paseo theme; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
+- `paseo/client/look.ts` : the Paseo theme, the chosen language; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
 - `paseo/server/page.test.ts` : the page and each problem, `npm install && npm test` in `paseo/`
 - `hooks/`, `types/`, `tsconfig.json` : the pane to remove

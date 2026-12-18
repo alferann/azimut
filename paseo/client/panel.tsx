@@ -4,24 +4,26 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 
-import { lookMessage, lookSettings } from '../shared/look'
+import { type Look, lookMessage, lookSettings } from '../shared/look'
 import { pageRpc, type Problem } from '../shared/page'
 import { dress } from './look'
 import { messages } from './messages'
+
+const DEFAULT: Look = { theme: 'paseo' }
 
 export function Panel({ theme, host, layout, workspaceId }: PluginWorkspacePanelProps) {
   const read = useRpc(pageRpc)
   const { t } = useTranslation(messages)
   const { data, error } = useQuery({ queryKey: ['page', workspaceId], queryFn: () => read({ workspaceId }) })
   const settings = useSettings(lookSettings)
-  const look = settings.status === 'ready' ? settings.values.theme : 'paseo'
+  const look = settings.status === 'ready' ? settings.values : DEFAULT
   const html = data && 'html' in data ? data.html : null
   const page = useMemo(() => html && dress(html, look, theme.colors), [html, look, theme.colors])
 
   // The page cannot keep anything: it says what was chosen, and comes back with it
   const onMessage = (message: unknown) => {
     const choice = lookMessage.safeParse(message)
-    if (choice.success && 'revision' in settings) void settings.save(choice.data, settings.revision)
+    if (choice.success && 'revision' in settings) void settings.save({ ...look, ...choice.data }, settings.revision)
   }
 
   const explain = (problem: Problem | 'update', detail = '') => (

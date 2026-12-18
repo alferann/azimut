@@ -41,9 +41,9 @@ for (const [name, values] of Object.entries(THEMES)) {
   })
 }
 
-test('puts the chosen theme on the page, and the colors of Paseo only with its own', () => {
+test('puts the chosen theme and language on the page, and the colors of Paseo only with its own', () => {
   const html = '<html data-theme="neon"><head></head><p>data-theme="neon"</p>'
   const colors = colorsOf(THEMES.light)
-  assert.equal(dress(html, 'graphite', colors), '<html data-theme="graphite"><head></head><p>data-theme="neon"</p>')
-  assert.match(dress(html, 'paseo', colors), /^<html data-theme="paseo"><head><style>.*--bg: #ffffff;.*<\/style><\/head>/s)
+  assert.equal(dress(html, { theme: 'graphite', lang: 'fr' }, colors), '<html data-theme="graphite" data-lang="fr"><head></head><p>data-theme="neon"</p>')
+  assert.match(dress(html, { theme: 'paseo' }, colors), /^<html data-theme="paseo"><head><style>.*--bg: #ffffff;.*<\/style><\/head>/s)
 })

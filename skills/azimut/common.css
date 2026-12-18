@@ -22,8 +22,6 @@ button { border: 0; background: none; color: inherit; font: inherit; text-align:
 #choices button:hover { color: var(--ink); }
 #choices button { white-space: nowrap; }
 @media (max-width: 900px) { #choices { position: static; flex-wrap: wrap; gap: 4px 14px; justify-content: flex-end; margin-bottom: 14px; } }
-/* Paseo shows the page in a frame that cannot navigate, see choose in common.js */
-[data-paseo-platform] :is(#lang, #all) { display: none; }
 
 /* Header */
 #top > * { min-width: 0; }
