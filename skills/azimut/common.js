@@ -34,10 +34,13 @@ const plural = (n, one, many = one + "s") => `${n.toLocaleString(locale)} ${n > 
 const mark = (f) => el("span", MARK[f.status], { className: `mark ${f.status}` });
 const score = (done, total) => el("span", "", { className: "score" }, el("b", done), `/${total} ${say("delivered", "livrées")}`);
 const cap = (text) => el("h4", text, { className: "cap" });
-// A button that shows a command and copies it, up to the part the user has to fill in
+// A button that shows a command and copies it, up to the part the user has to fill in.
+// In Paseo, the plugin writes a command in the prompt of the agent on screen, and never sends it.
 const copier = (command) => {
-  const button = el("button", command, { type: "button", className: "button", title: say("Copy", "Copier") });
+  const written = inPaseo && command.startsWith("/azimut");
+  const button = el("button", command, { type: "button", className: "button", title: written ? say("Write in the prompt", "Écrire dans le prompt") : say("Copy", "Copier") });
   button.onclick = async () => {
+    if (written) return parent.postMessage({ command: command.replace(/<.*/, "") }, "*");
     // Clipboard is refused in some embedded views: the text is then selected, ready to copy
     try {
       await navigator.clipboard.writeText(command.replace(/<.*/, ""));
@@ -77,7 +80,9 @@ const lines = (title, list, className = "") => el("section", "", { className }, 
 const commands = el("dialog", "", { id: "commands", ariaLabel: say("Commands", "Commandes") },
   el("header", "", {}, el("h2", say("Commands", "Commandes")), el("button", say("Close", "Fermer"), { type: "button", className: "button" })),
   ...(data.command ? [lines(say("Now, for this project", "Maintenant, pour ce projet"), [[data.command, say("The next step, from the roadmap and git.", "La suite, d'après la roadmap et git.")]], "now")] : []),
-  el("section", say("A click copies the command, to paste in Claude Code. For a bug, no command: describe it.", "Un clic copie la commande, à coller dans Claude Code. Pour un bug, pas de commande : décris-le."), { className: "muted" }),
+  el("section", inPaseo
+    ? say("A click writes the command in the prompt of your agent: read it, then press Enter. For a bug, no command: describe it.", "Un clic écrit la commande dans le prompt de ton agent : relis-la, puis appuie sur Entrée. Pour un bug, pas de commande : décris-le.")
+    : say("A click copies the command, to paste in Claude Code. For a bug, no command: describe it.", "Un clic copie la commande, à coller dans Claude Code. Pour un bug, pas de commande : décris-le."), { className: "muted" }),
   ...COMMANDS.map(([title, list]) => lines(title, list)));
 document.body.append(commands);
 closable(commands);

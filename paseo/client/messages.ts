@@ -8,6 +8,9 @@ export const messages = defineTranslations({
       broken: { title: 'roadmap.toml cannot be read', hint: 'Fix this, or ask your agent to:' },
       other: { title: 'The page could not be made', hint: 'This is what went wrong on {{host}}:' },
       update: { title: 'Paseo is too old here', hint: 'Update this app to version 0.20 or later to see the page.' },
+      next: { title: 'Azimut: next command', nobody: 'No agent on screen: open the tab of your agent, then ask again.' },
+      copied: 'No agent on screen: {{command}} is copied, paste it in your agent.',
+      uncopied: 'No agent on screen. Type {{command}} in your agent.',
     },
     fr: {
       python: { title: 'Il manque Python 3.11 ou plus récent', hint: 'Azimut en a besoin sur {{host}}, où se trouve ce projet. Installe-le, puis rouvre cet onglet.' },
@@ -15,6 +18,9 @@ export const messages = defineTranslations({
       broken: { title: 'roadmap.toml est illisible', hint: 'Corrige ceci, ou demande-le à ton agent :' },
       other: { title: "La page n'a pas pu être créée", hint: 'Voici ce qui a échoué sur {{host}} :' },
       update: { title: 'Paseo est trop ancien ici', hint: "Mets cette application à jour, en version 0.20 ou plus, pour voir la page." },
+      next: { title: 'Azimut : commande suivante', nobody: "Pas d'agent à l'écran : ouvre l'onglet de ton agent, puis redemande." },
+      copied: "Pas d'agent à l'écran : {{command}} est copiée, colle-la dans ton agent.",
+      uncopied: "Pas d'agent à l'écran. Tape {{command}} dans ton agent.",
     },
   },
 })

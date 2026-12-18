@@ -2,6 +2,7 @@
 import type { PluginTheme } from '@getpaseo/plugin'
 
 import type { Look } from '../shared/look'
+import type { Place } from './prompt'
 
 type Colors = Pick<PluginTheme['colors'], 'surface0' | 'surface1' | 'surface2' | 'border' | 'foreground' | 'foregroundMuted' | 'accent'>
 
@@ -53,6 +54,12 @@ function paseoStyle(colors: Colors): string {
   @media (max-width: 520px) { dialog { border-radius: 0; } }
 }</style>`
 }
+
+const attribute = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+/** The page, starting where the reader was: it is loaded again each time the project changes. */
+export const comeBack = (page: string, place?: Place): string =>
+  place ? page.replace(/data-theme="/, () => `data-place="${attribute(JSON.stringify(place))}" data-theme="`) : page
 
 export function dress(html: string, { theme, lang }: Look, colors: Colors): string {
   const page = html.replace(/data-theme="[^"]*"/, `data-theme="${theme}"${lang ? ` data-lang="${lang}"` : ''}`)

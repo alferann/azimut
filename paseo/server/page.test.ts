@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { findScript, readPage } from './page.ts'
+import { findScript, nextCommand, readPage } from './page.ts'
 
 const PASEO = dirname(dirname(fileURLToPath(import.meta.url)))
 const ROADMAP = 'project = "demo"\n[[feature]]\nid = "agenda"\ntitle = "Agenda"\nstatus = "planned"\n'
@@ -33,6 +33,12 @@ test('shows the page of the project', async () => {
   await writeFile(join(project, 'roadmap.toml'), ROADMAP)
   const reading = await readPage(script, project)
   assert.ok('html' in reading && reading.html.includes('"Agenda"'))
+})
+
+test('gives the next command, or what keeps it from being known', async () => {
+  assert.deepEqual(await nextCommand(script, project), { command: '/azimut:discuss agenda' })
+  const lost = await nextCommand(script, join(root, 'nowhere'))
+  assert.ok('problem' in lost)
 })
 
 test('says that the roadmap is broken, and where', async () => {

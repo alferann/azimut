@@ -96,6 +96,33 @@ async function probe() {
     if (!doc.getElementById("detail").open || doc.getElementById("timeline").hidden) bad.add(`resized to ${width}: view or sheet lost`);
     fresh.remove();
   }
+  node.remove();
+  // In Paseo: a command is handed over, not copied, and the page says where the reader is, to come back there when it is loaded again
+  const said = [], wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  addEventListener("message", (event) => said.push(event.data));
+  const paseo = (place) => html.replace("<html ", `<html data-paseo-platform="web" ${place ? `data-place="${JSON.stringify(place).replaceAll('"', "&quot;")}" ` : ""}`);
+  const where = (page) => ({ timeline: !page.getElementById("timeline").hidden, sheet: page.getElementById("detail").open && page.getElementById("heading").textContent,
+    y: page.defaultView.scrollY, sheetY: page.getElementById("detail").scrollTop, chart: page.querySelector("#tree .scroll").scrollLeft });
+  const first = await frame(paseo(), 390), page = first.contentDocument;
+  page.querySelector("[data-view=timeline]").click();
+  for (const name of page.querySelectorAll("#tree button.name")) { name.click(); if (page.querySelector("#key .button").textContent.startsWith("/azimut")) break; }
+  page.querySelector("#key .button").click();
+  page.querySelector("#tree .scroll").scrollLeft = 30;
+  page.defaultView.scrollTo(0, 40);
+  page.getElementById("detail").scrollTop = 60;
+  await wait(400);
+  const command = said.find((message) => message.command)?.command, place = said.findLast((message) => message.place)?.place, left = where(page);
+  if (!command?.startsWith("/azimut ")) bad.add(`in Paseo: the command is not handed over, ${JSON.stringify(said)}`);
+  if (!(left.timeline && left.sheet && left.y === 40 && left.sheetY === 60)) bad.add(`in Paseo: the probe could not move, ${JSON.stringify(left)}`);
+  first.remove();
+  const again = await frame(paseo(place), 390);
+  await wait(100);
+  if (JSON.stringify(where(again.contentDocument)) !== JSON.stringify(left)) bad.add(`in Paseo: loaded again at ${JSON.stringify(where(again.contentDocument))}, the reader was at ${JSON.stringify(left)}`);
+  again.remove();
+  // A sheet that is gone, a place from nowhere: the page still opens
+  const lost = await frame(paseo({ view: "versions", sheet: "gone", y: 1e6, sheetY: 1e6, at: 1e6 }), 390);
+  if (lost.contentDocument.getElementById("versions").hidden || lost.contentDocument.getElementById("detail").open) bad.add("in Paseo: a sheet that is gone keeps the page from opening");
+  lost.remove();
 }
 probe().catch((error) => bad.add(String(error.stack))).then(() => fetch("/", { method: "POST", body: JSON.stringify([...bad]) }));
 </script>"""

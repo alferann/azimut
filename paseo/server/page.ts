@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import type { Reading } from '../shared/page'
+import type { Next, Reading, Trouble } from '../shared/page'
 
 const run = promisify(execFile)
 
@@ -18,14 +18,14 @@ export async function findScript(): Promise<string> {
   return join(folder, '..', 'skills', 'azimut', 'azimut.py')
 }
 
-export async function readPage(script: string, project: string): Promise<Reading> {
+async function azimut(script: string, project: string, option: string): Promise<{ out: string } | Trouble> {
   try {
-    const { stdout } = await run('python3', [script, project, '--stdout'], {
+    const { stdout } = await run('python3', [script, project, option], {
       env: { ...process.env, LANGUAGE: 'en' }, // git's messages, recognized below; not the language of the page
       maxBuffer: 64 * 1024 * 1024, // the pictures of the sheets are in the page
       timeout: 30_000,
     })
-    return { html: stdout }
+    return { out: stdout }
   } catch (error) {
     const { code, stderr = '', message } = error as { code?: unknown; stderr?: string; message: string }
     const detail = stderr.trim().split('\n').at(-1) || message
@@ -33,4 +33,14 @@ export async function readPage(script: string, project: string): Promise<Reading
     if (/^No roadmap\.toml in |not a git repository/m.test(stderr)) return { problem: 'missing', detail: '' }
     return { problem: /^roadmap\.toml: /.test(detail) ? 'broken' : 'other', detail }
   }
+}
+
+export async function readPage(script: string, project: string): Promise<Reading> {
+  const result = await azimut(script, project, '--stdout')
+  return 'out' in result ? { html: result.out } : result
+}
+
+export async function nextCommand(script: string, project: string): Promise<Next> {
+  const result = await azimut(script, project, '--json')
+  return 'out' in result ? { command: JSON.parse(result.out).command } : result
 }

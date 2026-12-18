@@ -33,11 +33,19 @@
 - **The page adapts to the width of its frame, not of the window**: a side panel on a large screen is as narrow as a phone. One set of rules serves both, and the browser.
 - **Under 520 px, the timeline puts each name above its line**: at 320 px, the column of names takes more than half the width and leaves a sliver of chart.
 - **On a narrow sheet, the state and the command come first**, under the title: today they end up below the whole text, several screens down.
-- **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut` is accepted from the page.
+- **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut`, on one line, is accepted from the page.
+- **The command replaces what is in the prompt**, as the pane did: a command only works at the start of a prompt. The cursor goes to its end, ready for the
+  part left to type (`/azimut idea `).
+- **The agent on screen is the one whose tab is shown**: the focused one first, then the first pane that shows one. An agent in a tab behind does not count:
+  a command written where nobody looks would be sent later by mistake.
+- **"Azimut: next command" needs an agent on screen too**, and says so when there is none: from Paseo's search, a plugin can only show an error, not "copied".
 - **Same repository, in `paseo/`**, installed with `paseo plugin install github:alferann/azimut:paseo`. Paseo keeps the whole checkout (tried), so the plugin runs the
   `azimut.py` next to it: always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
 - **The messages of the tab follow Paseo's language**, not Azimut's: when Python is missing, `azimut.py` is not there to say which one was chosen.
-- **Refresh when an agent ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
+- **Refresh when an agent starts or ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
+- **A page that changed is loaded again, then put back in its place**: the page tells the plugin its view, its sheet and its scroll, the plugin gives them back
+  in `data-place`. Redrawing in place would be a second way to draw everything. The same text is not loaded again, so nothing moves. The place is kept in
+  the tab: it is still there after the app restarts.
 - **The terminal pane goes**: the tab replaces it, 240 lines less. Those who use Azimut without Paseo keep the page and `/azimut:progress`.
 
 ## Edge cases
@@ -52,7 +60,7 @@
 - [x] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
 - [x] The plugin: tab and side panel, reading of the page, error messages
 - [x] Paseo's colors, light and dark, and the choice of the theme
-- [ ] Commands to the prompt, next command in the search, refresh that keeps the place
+- [x] Commands to the prompt, next command in the search, refresh that keeps the place
 - [ ] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
 - [ ] Installed on the PC and the VPS, tried on a real phone
 
@@ -63,9 +71,10 @@
 
 ## Where in the code
 
-- `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`; `common.js` : `copier`, `choose`
-- `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger
-- `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab; `messages.ts` : its texts
+- `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`, `tell` and `start` for the place; `common.js` : `copier`, `choose`
+- `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger, then as Paseo would
+- `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab and its refresh; `messages.ts` : its texts
+- `paseo/client/prompt.ts` : the agent on screen, the command written, what the page may say; `paseo/index.client.tsx` : the search entry
 - `paseo/client/look.ts` : the Paseo theme, the chosen language; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
 - `paseo/server/page.test.ts` : the page and each problem, `npm install && npm test` in `paseo/`
 - `hooks/`, `types/`, `tsconfig.json` : the pane to remove

@@ -555,6 +555,15 @@ $("total").textContent = data.releases.length ? say(plural(data.releases.length,
 $("versions").append(...shown.map(versionRow));
 if (!shown.length) $("versions").append(el("p", say("Nothing in production yet.", "Rien en production pour l'instant."), { className: "muted", style: "padding: 14px 18px" }));
 
+// In Paseo the page is loaded again when the project changes: it tells the plugin where the reader is, and starts from there
+let view, sheet = null, telling;
+const tell = () => {
+  if (!inPaseo) return;
+  clearTimeout(telling);
+  telling = setTimeout(() => parent.postMessage({ place: { view, sheet, y: scrollY, sheetY: $("detail").scrollTop, at: place } }, "*"), 150);
+};
+addEventListener("scroll", tell, true); // on the way down: a scroll does not bubble up from the sheet or the timeline
+
 // Sheet
 const commandFor = (f) => f.command ?? f.id;
 function openFeature(f) {
@@ -581,26 +590,36 @@ function openFeature(f) {
   const children = features.filter((child) => child.parent === f.id);
   if (children.length) block(say("Leads to", "Ouvre la voie à"), ...children.map(chip));
 
+  sheet = f.id;
   $("heading").textContent = f.title;
   $("body").replaceChildren(...body);
   $("key").replaceChildren(...key);
   $("side").replaceChildren(...side);
   if (!$("detail").open) $("detail").showModal();
   $("detail").scrollTop = 0;
+  tell();
 }
 closable($("detail"));
+$("detail").addEventListener("close", () => { sheet = null; tell(); });
 
 // Views
 const views = [...document.querySelectorAll("nav button")];
 function showView(name) {
+  view = name;
   views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === name));
   for (const id of ["overview", "timeline", "versions"]) $(id).hidden = id !== name;
   try { history.replaceState(null, "", `#/${name}`); } catch { /* refused in some embedded views */ }
   if (name === "timeline") { place = 0; keepPlace(); }
+  tell();
 }
 views.forEach((button) => { button.onclick = () => showView(button.dataset.view); });
 // "#/name", not "#name": the browser would scroll to the element of that id
-showView(views.find((button) => `#/${button.dataset.view}` === location.hash)?.dataset.view ?? "overview");
+const start = JSON.parse(root.dataset.place ?? "{}");
+showView(views.find((button) => `#/${button.dataset.view}` === location.hash)?.dataset.view ?? start.view ?? "overview");
+if (all.has(start.sheet)) openFeature(all.get(start.sheet));
+if (start.at) { place = start.at; keepPlace(); }
+scrollTo(0, start.y ?? 0);
+$("detail").scrollTop = start.sheetY ?? 0;
 </script>
 </body>
 </html>

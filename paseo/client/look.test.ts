@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { dress, palette } from './look.ts'
+import { comeBack, dress, palette } from './look.ts'
 
 // surface0, surface1, surface2, foregroundMuted, accent, foreground: packages/app/src/styles/theme.ts of Paseo 0.21.5
 const THEMES = {
@@ -46,4 +46,14 @@ test('puts the chosen theme and language on the page, and the colors of Paseo on
   const colors = colorsOf(THEMES.light)
   assert.equal(dress(html, { theme: 'graphite', lang: 'fr' }, colors), '<html data-theme="graphite" data-lang="fr"><head></head><p>data-theme="neon"</p>')
   assert.match(dress(html, { theme: 'paseo' }, colors), /^<html data-theme="paseo"><head><style>.*--bg: #ffffff;.*<\/style><\/head>/s)
+})
+
+test('puts the reader back where they were, whatever the name of the sheet', () => {
+  const page = '<html lang="en" data-theme="paseo"><p>data-theme="neon"</p>'
+  assert.equal(comeBack(page), page)
+  const place = { view: 'timeline' as const, sheet: '"><script>&', y: 120, sheetY: 0, at: -12.5 }
+  const back = comeBack(page, place)
+  assert.equal(back, '<html lang="en" data-place="{&quot;view&quot;:&quot;timeline&quot;,&quot;sheet&quot;:&quot;\\&quot;>&lt;script>&amp;&quot;,&quot;y&quot;:120,&quot;sheetY&quot;:0,&quot;at&quot;:-12.5}" data-theme="paseo"><p>data-theme="neon"</p>')
+  const read = back.match(/data-place="([^"]*)"/)![1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+  assert.deepEqual(JSON.parse(read), place)
 })

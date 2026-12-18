@@ -1,13 +1,17 @@
 import type { PluginServerContext } from '@getpaseo/plugin/server'
 
-import { findScript, readPage } from './server/page'
-import { pageRpc, type Reading } from './shared/page'
+import { findScript, nextCommand, readPage } from './server/page'
+import { nextRpc, pageRpc, type Trouble } from './shared/page'
 
 export default function contribute(server: PluginServerContext) {
-  server.handle(pageRpc, async ({ workspaceId }, { paseo }): Promise<Reading> => {
-    const workspace = await paseo.workspaces.ref(workspaceId).refresh()
-    if (!workspace) return { problem: 'other', detail: `No workspace ${workspaceId}` }
-    return readPage(await findScript(), workspace.workspaceDirectory)
-  })
+  // The id of a workspace, never a path: its folder is the one Paseo knows
+  const ask = <Answer>(answer: (script: string, project: string) => Promise<Answer>) =>
+    async ({ workspaceId }: { workspaceId: string }, { paseo }: Parameters<Parameters<typeof server.handle>[1]>[1]): Promise<Answer | Trouble> => {
+      const workspace = await paseo.workspaces.ref(workspaceId).refresh()
+      if (!workspace) return { problem: 'other', detail: `No workspace ${workspaceId}` }
+      return answer(await findScript(), workspace.workspaceDirectory)
+    }
+  server.handle(pageRpc, ask(readPage))
+  server.handle(nextRpc, ask(nextCommand))
   return () => {}
 }

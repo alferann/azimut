@@ -551,7 +551,7 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "ready", "here", "unmerged", "command")  # fmt: skip
     copied = ("lang", "project", "summary", "areas", "to_release", "unpushed",
-              "uncommitted", "branch", "last")  # fmt: skip
+              "uncommitted", "branch", "last", "command")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],
