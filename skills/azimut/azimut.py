@@ -15,6 +15,7 @@ In autopilot, Claude goes on without asking. --autopilot turns it on for this ma
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
+       azimut.py [project] --session  (run by the plugin when a session starts)
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
@@ -283,6 +284,133 @@ def install_hook(root: Path, say: Say) -> int:
     target.chmod(0o755)
     print(target)
     return 0
+
+
+def unread(root: Path) -> tuple[str, str] | None:
+    """Return why Claude Code would not read an AGENTS.md here, if it would not."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        shown = subprocess.run(
+            ["claude", "--version"], capture_output=True, text=True, timeout=20
+        ).stdout
+        numbers = re.match(r"(\d+)\.(\d+)\.(\d+)", shown)
+    except (OSError, subprocess.TimeoutExpired):
+        numbers = None
+    if not numbers or tuple(map(int, numbers.groups())) < (2, 1, 277):
+        return both(
+            "it needs Claude Code 2.1.277 or later",
+            "il faut Claude Code 2.1.277 ou plus récent",
+        )
+    try:
+        settings = json.loads((config / "settings.json").read_text(encoding="utf-8"))
+        plugins = settings.get("pluginConfigs", {})
+        entry = plugins.get("cc-plugin-agents-md@builtin") or plugins.get("agents-md@builtin") or {}  # fmt: skip
+        choice = entry.get("options", {}).get("instructionFiles")
+    except (OSError, ValueError, AttributeError):
+        choice = None
+    if choice == "claude-md-and-agents-md":
+        return None
+    others = [root / ".claude" / "CLAUDE.md", root / "CLAUDE.local.md"]
+    for folder in root.parents:
+        others += [folder / "CLAUDE.md", folder / ".claude" / "CLAUDE.md", folder / "CLAUDE.local.md"]  # fmt: skip
+    hiding = [path for path in others if path.exists() and path.parent != config]
+    if choice in ("claude-md", "managed-only") or hiding:
+        because = f" ({hiding[0]})" if hiding else ""
+        return both(
+            f"Claude Code would not read it{because}: in /config, Project instructions, choose CLAUDE.md and AGENTS.md",
+            f"Claude Code ne le lirait pas{because} : dans /config, Project instructions, choisir CLAUDE.md et AGENTS.md",
+        )  # fmt: skip
+    return None
+
+
+def move_instructions(root: Path) -> tuple[str, str] | None:
+    """Turn CLAUDE.md into AGENTS.md, in a commit of its own; return what to tell."""
+    old, new = root / "CLAUDE.md", root / "AGENTS.md"
+    if old.is_symlink() or not old.is_file():
+        return None
+    if new.exists() or new.is_symlink():
+        # a CLAUDE.md that only points to AGENTS.md is how older versions read it
+        if "@AGENTS.md" in old.read_text(encoding="utf-8"):
+            return None
+        return both(
+            "CLAUDE.md and AGENTS.md both exist: say which one is right, or ask for them to be merged",
+            "CLAUDE.md et AGENTS.md existent tous les deux : dis lequel est le bon, ou demande à les fusionner",
+        )  # fmt: skip
+    branch = git(root, "branch", "--show-current").strip()
+    folder = root / git(root, "rev-parse", "--git-dir").strip()
+    halfway = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
+    if branch in ("", "main") or any((folder / name).exists() for name in halfway):
+        return None  # not now: another session will do it
+    tracked = bool(git(root, "ls-files", "CLAUDE.md"))
+    if tracked and git(root, "status", "--porcelain", "CLAUDE.md"):
+        return None
+    if reason := unread(root):
+        return both(
+            f"CLAUDE.md not turned into AGENTS.md: {reason[0]}",
+            f"CLAUDE.md pas converti en AGENTS.md : {reason[1]}",
+        )
+
+    def ignored(name: str) -> bool:
+        call = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", name]
+        return subprocess.run(call, check=False).returncode == 0
+
+    changed = ["CLAUDE.md", "AGENTS.md"] if tracked else []
+    ignore = root / ".gitignore"
+    private = not tracked and ignored("CLAUDE.md") and not ignored("AGENTS.md")
+    if private:
+        # what git did not see must not become ready to commit under another name
+        clean = ignore.exists() and git(root, "ls-files", ".gitignore") and not git(root, "status", "--porcelain", ".gitignore")  # fmt: skip
+        target = ignore if clean else root / git(root, "rev-parse", "--git-path", "info/exclude").strip()  # fmt: skip
+        target.parent.mkdir(parents=True, exist_ok=True)
+        before = target.read_text(encoding="utf-8") if target.exists() else ""
+        gap = "" if before.endswith("\n") or not before else "\n"
+        target.write_text(f"{before}{gap}/AGENTS.md\n", encoding="utf-8")
+        if clean:
+            changed.append(".gitignore")
+    old.rename(new)
+    if changed:
+        try:
+            if tracked:
+                git(root, "add", "AGENTS.md")
+            git(
+                root, "commit", "-q", "-m", "chore: move the instructions of agents to AGENTS.md",
+                "-m", "Read by every harness. Done by azimut.py --session.", "--", *changed,
+            )  # fmt: skip
+        except subprocess.CalledProcessError as error:
+            new.rename(old)
+            if tracked:
+                git(root, "reset", "-q", "--", "AGENTS.md")
+            if private:
+                target.write_text(before, encoding="utf-8")
+            why = (error.stderr.strip().splitlines() or ["git commit"])[-1]
+            return both(
+                f"CLAUDE.md not turned into AGENTS.md: {why}",
+                f"CLAUDE.md pas converti en AGENTS.md : {why}",
+            )
+    return both(
+        f"the instructions of this project are now in AGENTS.md (was CLAUDE.md){', committed' if changed else ''}",
+        f"les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md){', commité' if changed else ''}",
+    )  # fmt: skip
+
+
+def start_session(folder: Path) -> None:
+    """Print what a new session has to say, for the hook: nothing most of the time."""
+    try:
+        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        told = move_instructions(root) if (root / "roadmap.toml").exists() else None
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return  # not a repository, or one in a state that is not ours to judge
+    if not told:
+        return
+    text = f"Azimut: {speak(read_lang())(*told)}"
+    context = f"{text}. Begin your first answer by telling the user."
+    if not (root / "CLAUDE.md").exists():
+        search = ["git", "-C", str(root), "grep", "-l", "--fixed-strings", "CLAUDE.md"]
+        found = subprocess.run(search, check=False, capture_output=True, text=True)
+        if names := ", ".join(found.stdout.splitlines()):
+            context += f" Files that still name CLAUDE.md, to correct when you work on them: {names}"  # fmt: skip
+    output = {"hookEventName": "SessionStart", "additionalContext": context}
+    print(json.dumps({"systemMessage": text, "hookSpecificOutput": output}, ensure_ascii=False))  # fmt: skip
 
 
 def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
@@ -781,6 +909,7 @@ def main() -> int:
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
+    mode.add_argument("--session", action="store_true", help="for the plugin's hook")
     mode.add_argument("--autopilot", choices=("on", "off"), help="on this machine")
     args = parser.parse_args()
 
@@ -792,6 +921,9 @@ def main() -> int:
             print(setting(name))
             return 0
 
+    if args.session:
+        start_session(args.project)
+        return 0
     if args.all:
         folder = args.project.resolve()
         if (folder / ".git").exists():  # run from a project: its neighbours

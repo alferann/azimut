@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -420,6 +421,130 @@ def check_autopilot(repo: Repo) -> None:
     assert "Autopilot" not in run("--progress"), "only true turns it on"
 
 
+def check_instructions(repo: Repo) -> None:
+    """CLAUDE.md becomes AGENTS.md when a session starts, and nothing is lost."""
+    root, script = repo.root, Path(__file__).with_name("azimut.py")
+    old, new = root / "CLAUDE.md", root / "AGENTS.md"
+    tools, config = root / ".git" / "tools", root / ".git" / "claude"
+    tools.mkdir()
+    config.mkdir()
+    claude = tools / "claude"
+    environment = os.environ | {
+        "PATH": f"{tools}:{os.environ['PATH']}",
+        "CLAUDE_CONFIG_DIR": str(config),
+    }
+
+    def version(number: str) -> None:
+        claude.write_text(f"#!/bin/sh\necho '{number} (Claude Code)'\n")
+        claude.chmod(0o755)
+
+    def choose(value: str) -> None:
+        entry = {"options": {"instructionFiles": value}}
+        (config / "settings.json").write_text(
+            json.dumps({"pluginConfigs": {"cc-plugin-agents-md@builtin": entry}})
+        )
+
+    def start() -> str:
+        command = [sys.executable, str(script), str(root), "--session"]
+        shown = subprocess.run(
+            command, check=True, capture_output=True, text=True, env=environment
+        ).stdout
+        return json.loads(shown)["systemMessage"] if shown else ""
+
+    def git(*args: str) -> str:
+        call = ["git", "-C", str(root), *args]
+        return subprocess.run(call, check=True, capture_output=True, text=True).stdout
+
+    def again() -> None:
+        """Go back to a committed CLAUDE.md on dev."""
+        git("reset", "-q", "--hard", "start")
+        git("clean", "-fdq")
+
+    version("2.1.353")
+    choose("claude-md-and-agents-md")
+    old.write_text("Tests: make test\n")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    assert start() == "" and old.exists(), "not a project of Azimut"
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    (root / "README.md").write_text("See CLAUDE.md\n")
+    repo.git("add", ".")
+    repo.commit("chore: roadmap")
+    git("tag", "start")
+
+    # work in progress stays in progress, in the commit as on the disk
+    (root / "README.md").write_text("See CLAUDE.md, half written\n")
+    (root / "staged.txt").write_text("staged")
+    repo.git("add", "staged.txt")
+    assert start() == "Azimut: the instructions of this project are now in AGENTS.md (was CLAUDE.md), committed"  # fmt: skip
+    assert new.read_text() == "Tests: make test\n" and not old.exists()
+    assert git("show", "--format=", "--name-status", "-M", "HEAD") == "R100\tCLAUDE.md\tAGENTS.md\n"  # fmt: skip
+    assert git("status", "--porcelain") == " M README.md\nA  staged.txt\n"
+    assert start() == "", "said once"
+
+    again()
+    version("2.1.200")
+    assert "2.1.277" in start() and old.exists()
+    claude.unlink()
+    environment["PATH"] = str(tools)
+    (tools / "git").symlink_to(shutil.which("git") or "git")
+    assert "2.1.277" in start() and old.exists(), "unknown version"
+    version("3.0.0")
+    claude.write_text("#!/bin/sh\necho '3.0.0 (Claude Code)'\n")
+    environment["PATH"] = f"{tools}:{os.environ['PATH']}"
+    choose("claude-md")
+    assert "/config" in start() and old.exists()
+    (config / "settings.json").write_text("{ broken")
+    (root / "CLAUDE.local.md").write_text("mine")
+    assert "CLAUDE.local.md" in start() and old.exists(), "it would hide AGENTS.md"
+    (root / "CLAUDE.local.md").unlink()
+    choose("claude-md-and-agents-md")
+
+    old.write_text("being written\n")
+    assert start() == "" and old.exists(), "changes not committed"
+    again()
+    repo.git("checkout", "main")
+    git("reset", "-q", "--hard", "start")
+    assert start() == "" and old.exists(), "never on main"
+    repo.git("checkout", "dev")
+    new.write_text("other instructions\n")
+    assert "both exist" in start() and old.read_text() == "Tests: make test\n"
+    old.write_text("@AGENTS.md\n")
+    assert start() == "", "the import older versions need"
+    again()
+
+    # a hook that refuses the commit: everything goes back as it was
+    hook = root / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\necho 'no today' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    assert start().endswith("not turned into AGENTS.md: no today")
+    assert git("status", "--porcelain") == "" and old.exists() and not new.exists()
+    hook.unlink()
+
+    # ignored by git: still ignored under its new name
+    git("rm", "-q", "--cached", "CLAUDE.md")
+    (root / ".gitignore").write_text("CLAUDE.md")
+    git("add", ".gitignore")
+    repo.commit("chore: keep it private")
+    assert "AGENTS.md" in start() and new.exists() and not old.exists()
+    assert (root / ".gitignore").read_text() == "CLAUDE.md\n/AGENTS.md\n"
+    assert git("status", "--porcelain") == ""
+    # the same with a .gitignore being changed: it is left alone
+    new.rename(old)
+    git("reset", "-q", "--hard", "HEAD~1")
+    (root / ".gitignore").write_text("CLAUDE.md\nother\n")
+    assert "AGENTS.md" in start()
+    assert git("status", "--porcelain") == " M .gitignore\n"
+    # files the repository does not know, ignored or not, are only renamed
+    (root / ".git" / "info" / "exclude").write_text("")
+    git("checkout", "-q", "--", ".gitignore")
+    new.rename(old)
+    (root / ".gitignore").write_text("")
+    assert not start().endswith("committed") and new.exists()
+
+
 def check_mistakes(repo: Repo) -> None:
     """A mistake in the roadmap is reported, not a crash."""
     (repo.root / "roadmap.toml").write_text(
@@ -452,6 +577,7 @@ if __name__ == "__main__":
         check_progress_unmerged,
         check_commands,
         check_autopilot,
+        check_instructions,
         check_mistakes,
     ):
         with tempfile.TemporaryDirectory() as temporary:
