@@ -140,6 +140,23 @@ def read_own(path: Path) -> str:
         raise Refused("save the file in UTF-8", "enregistre le fichier en UTF-8") from error  # fmt: skip
 
 
+def check_values(settings: dict[str, Any]) -> None:
+    """Refuse what TOML can say and nothing after it can write back: JSON, the page."""
+    level: list[Any] = [settings]
+    for _ in range(20):  # level by level: a dotted key goes deeper than Python can call
+        inside: list[Any] = []
+        for value in level:
+            if isinstance(value, int) and abs(value) >= 2**63:
+                raise Refused("a number is too large", "un nombre est trop grand")
+            if isinstance(value, dict):
+                inside += value.values()
+            elif isinstance(value, list):
+                inside += value
+        level = inside
+    if level:
+        raise Refused("tables nested too deep", "tables trop imbriquées")
+
+
 def same(one: Any, other: Any) -> bool:
     """Compare two values as written: for Python, 1 is True."""
     one, other = (json.dumps(v, sort_keys=True, default=str) for v in (one, other))
@@ -156,6 +173,7 @@ def read_settings(
     """
     try:
         settings = tomllib.loads(read_own(root / "azimut.toml"))
+        check_values(settings)
     except (OSError, ValueError, RecursionError) as error:
         reason = error.args if isinstance(error, Refused) else (str(error),) * 2
         if isinstance(error, OSError):  # without the path, which is long
@@ -685,7 +703,8 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
     steps = STEP.findall(text)
     alone = read_points(ALONE, text)
     # a choice of the project, written there by the autopilot, does not discuss the feature
-    foreign = bool(alone) and all(point.startswith("Azimut, ") for point in alone)
+    # (nor does the empty section it leaves once the user has seen it)
+    foreign = all(point.startswith("Azimut, ") for point in alone)
     decided = [t for t in DECIDED.findall(text) if not (foreign and t in ALONE_TITLES)]
     pictures = [
         {

@@ -781,7 +781,18 @@ def check_odd_answers(repo: Repo) -> None:
         file.write_text(f"autopilot = {value}\n")
         if "autopilot must be one of" not in ask(copy, repo.root, "--check").stderr:
             wrong.append(f"autopilot = {value}: not offered, yet --check is silent")
-    assert not wrong, wrong
+    # read without a mistake, but too long or too deep to be written again
+    for case, text in (
+        ("a long number", "autopilot = 0x" + "f" * 5000),
+        ("a long number, unknown key", "later = 0x" + "f" * 5000),
+        ("a deep key", "autopilot." + ".".join("a" * 3000) + " = 1"),
+    ):
+        file.write_text(text + "\n")
+        for option in ("--progress", "--json", "--stdout", "--next", "--session"):
+            result = ask(copy, repo.root, option)
+            if result.returncode:
+                wrong.append(f"{case}, {option}: {result.stderr.strip()[-60:]}")
+    assert not wrong, "\n".join(wrong)
 
 
 def check_hostile_settings(repo: Repo) -> None:
@@ -814,6 +825,12 @@ def check_hostile_settings(repo: Repo) -> None:
     file.unlink()
     file.write_text(".".join("a" * 40_000) + " = 1")  # TOML asks for gigabytes
     refused("too long")
+    for value in ("0x" + "f" * 5000, "-" + "9" * 30, "[" * 25 + "]" * 25):
+        for key in ("autopilot", "later"):
+            file.write_text(f"{key} = {value}")
+            refused(f"{key} = {value[:9]}")
+    file.write_text(".".join("a" * 3900) + " = 1")
+    refused("a key with thousands of parts")
     file.write_text(r'"\u001b]0;title\u0007" = 1')
     for option in ("--check", "--progress"):
         result = ask(folder, root, option)
@@ -833,6 +850,7 @@ def check_choice_in_sheet(repo: Repo) -> None:
     line = "- **Azimut, Models: two** (models in azimut.toml) : faster.\n"
     for text, command in (
         (f"## Decided alone\n\n{line}", "/azimut:discuss login"),
+        ("## Decided alone\n", "/azimut:discuss login"),
         (f"## Décidé seul\n\n{line}\n## À décider\n\n- Which?\n", "/azimut:discuss login"),
         (f"## Decided alone\n\n{line}- **Email** : simple.\n", "/azimut start login"),
         (f"## Decisions\n\n- Email.\n\n## Decided alone\n\n{line}", "/azimut start login"),
