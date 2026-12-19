@@ -540,11 +540,21 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
 
 def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found."""
-    roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    try:
+        roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    except UnicodeDecodeError as error:
+        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
-    if isinstance(features, dict) or isinstance(areas, dict):
+    if not all(
+        isinstance(tables, list) and all(isinstance(table, dict) for table in tables)
+        for tables in (features, areas)
+    ):
         raise tomllib.TOMLDecodeError("write [[feature]] and [[area]], in double [[ ]]")
+    for table in (*features, *areas):
+        for key in ("id", "title"):
+            if not isinstance(table.get(key, ""), str):
+                raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root)
     problems = check_git(root, history["branches"])
@@ -743,11 +753,11 @@ def command(feature: dict[str, Any]) -> str | None:
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
-    """Keep what the pane and the page of all projects show."""
+    """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "alone", "ready", "here", "unmerged", "command")  # fmt: skip
     copied = ("lang", "project", "summary", "autopilot", "areas", "to_release", "unpushed",
-              "uncommitted", "branch", "last")  # fmt: skip
+              "uncommitted", "branch", "last", "command")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],

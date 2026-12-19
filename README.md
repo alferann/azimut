@@ -19,6 +19,14 @@ At the prompt of a Claude Code session:
 
 You need git and Python 3.11 or later, nothing else. Tested on Linux only so far.
 
+With [Paseo](https://paseo.sh) (0.21.5 or later), the page is also a tab next to your agents. On each machine that runs a Paseo daemon:
+
+```bash
+paseo plugin install github:alferann/azimut:paseo
+```
+
+Like every Paseo plugin, it runs without a sandbox, with your rights. This one only reads your projects. It needs git and Python on that machine too.
+
 ## Commands
 
 | Command | What it does |
@@ -36,7 +44,6 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut:new` | Starts a project from nothing |
 | `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
-| `/azimut-pane` | Shows the roadmap in a pane beside the chat |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
 
@@ -76,7 +83,8 @@ The **Commands** button at the top of every page lists them, with the one to typ
 
 ![Sheet of a feature](docs/sheet.webp)
 
-**The pane** (`/azimut-pane`) keeps the essentials beside the chat. Press a feature to open it, and its button writes the right command in your prompt, without sending it.
+**In Paseo**, the **Azimut** tab shows the same page, in a tab, in the side panel or on a phone, in Paseo's colors. Pressing a command writes it in the prompt of the agent on screen, without sending it, and the page follows the work without losing
+your place. After a `/clear`, *Azimut: next command*, in the search (`Ctrl+K`), writes the one that comes next.
 
 ## What is written in your project
 
@@ -108,7 +116,7 @@ Dates, versions and what is in production are never written by hand: they are re
 
 ## Language
 
-The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
+The pages and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
 the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Themes
@@ -153,13 +161,14 @@ python3 skills/azimut/azimut.py <project>          # the page
 python3 skills/azimut/azimut.py <folder> --all     # all projects of a folder
 python3 skills/azimut/azimut.py <project> --check  # what disagrees
 python3 -B skills/azimut/test_azimut.py            # the tests
-claude plugin test .                             # the tests of the pane
+python3 -B skills/azimut/test_widths.py            # the page at every width, needs Chrome
+npm --prefix paseo install && npm --prefix paseo test  # the Paseo plugin, needs Node 24
 ```
 
 ## Thanks
 
 To [GSD](https://github.com/open-gsd/gsd-core), for the discussion before the code and the decisions written down, and to
-[claude-factory](https://github.com/kazax-inc/claude-factory), for testing the risky assumption first, the running skeleton, the reviewer kept apart from the author, and the pane.
+[claude-factory](https://github.com/kazax-inc/claude-factory), for testing the risky assumption first, the running skeleton, the reviewer kept apart from the author, and the roadmap beside the chat.
 
 ## License
 

@@ -118,7 +118,7 @@ def check_page(repo: Repo) -> None:
     text = progress(summary, speak("en"))
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
     assert text.endswith("Next command: /azimut:discuss couleurs")
-    assert data["command"] == "/azimut:discuss couleurs"
+    assert data["command"] == summary["command"] == "/azimut:discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
@@ -187,10 +187,20 @@ def check_all(repo: Repo) -> None:
         Repo(str(project)).commit("chore: start")
         if text:
             (project / "roadmap.toml").write_text(text)
+    for name, raw in (
+        ("latin", 'project = "café"'),
+        ("shape", 'feature = ["a"]'),
+        ("number", "[[feature]]\nid = 3"),
+    ):
+        (repo.root / name).mkdir()
+        Repo(str(repo.root / name)).commit("chore: start")
+        (repo.root / name / "roadmap.toml").write_bytes(raw.encode("latin-1"))
     os.environ["XDG_CACHE_HOME"] = str(repo.root / "cache")
     page = write_all(repo.root).read_text()
     assert '"page": "good.html"' in page and '"others": ["other"]' in page
     assert '"broken": ["bad:' in page
+    assert "latin: save the file in UTF-8" in page and '"shape: write [[' in page
+    assert "number: write id = 3 in quotes" in page
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
 
 

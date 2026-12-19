@@ -27,7 +27,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
-- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
+- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages and the messages. It belongs to the user, not to the project;
   the switch at the top of a page only lasts for that visit.
 - `/azimut theme <neon|graphite>` : run `azimut.py --theme <neon|graphite>`, the look of the pages, also the user's own. Then run `azimut.py` again to show it.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
