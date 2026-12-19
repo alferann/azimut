@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="Azimut logo: a branch leaving the main line, and the angle between them" width="96">
+
 # Azimut
 
 **English** · [Français](README.fr.md)
