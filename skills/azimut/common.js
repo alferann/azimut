@@ -70,6 +70,7 @@ const COMMANDS = [
     ["/azimut release <x.y>", say("Puts what is delivered into production, with your go.", "Met en production ce qui est livré, avec ton accord.")]]],
   [say("Start with a project", "Démarrer un projet"), [
     ["/azimut:new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
+    ["/azimut auto <description>", say("Creates a project and builds its first version alone.", "Crée un projet et construit seul sa première version.")],
     ["/azimut:convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
   [say("Settings, for all your projects", "Réglages, pour tous tes projets"), [
     ["/azimut theme <neon|graphite>", say("The look of the pages.", "L'apparence des pages.")],

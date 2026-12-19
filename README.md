@@ -41,6 +41,7 @@ Like every Paseo plugin, it runs without a sandbox, with your rights. This one o
 | `/azimut theme <neon\|graphite>` | Sets the look of the pages |
 | `/azimut start <feature>` | Builds a feature step by step, tries it, reviews it and merges it into `dev` |
 | `/azimut auto [feature]` | The same without asking you anything, then goes on with the next features |
+| `/azimut auto <description>` | Where there is no project yet: creates it and builds its first version alone |
 | `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
 | `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
@@ -57,7 +58,12 @@ next command. `/azimut:progress` then picks the work up where it stopped, from t
 `/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, discusses with itself the ones that are not ready, and leaves
 you a question in the sheet when it really needs you, before going on with the next one. It merges into `dev` and pushes `dev`, nothing else: `main`, tags and deployments wait for you.
 
-When you come back, `/azimut:progress` lists what it decided without you, why, and what it set aside. The same command goes on after an interruption.
+**From a description to an MVP.** `/azimut auto a shopping list sorted by aisle` creates the project, chooses its base, draws the smallest roadmap that makes the description true, and builds it. What goes beyond is listed, not built.
+
+When you come back, `/azimut:progress` takes you through it one feature at a time: what it does, what was decided without you and why, what was set aside, and you keep, change or drop. The same command goes on after an interruption.
+
+Small in features, never in protection: login, secrets, personal data, money and encryption follow the same rules in every mode (no home-made cryptography, a test for each protection, a reviewer for security), and real keys or
+real money always wait for you. It is a careful first version, not an audit: have one made before you trust it with anything serious.
 
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.

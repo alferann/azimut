@@ -104,7 +104,8 @@ parent = "agents"
 id = "autopilot_mvp"
 title = "An MVP from a description"
 area = "work"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "Describe a project, come back to a first version that works, and go through it feature by feature."
 parent = "autopilot"
 
