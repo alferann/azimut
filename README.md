@@ -60,6 +60,9 @@ When you come back, `/azimut:progress` lists what it decided without you, why, a
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
+before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
+
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 
 ## What you see
@@ -118,10 +121,10 @@ the switch at the top right of a page changes it for that visit. What you write 
 
 ## Themes
 
-**Neon**, the default, is the one in the pictures above. **Graphite** is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. `/azimut theme graphite` sets
-it for all your projects; the switch at the top right of a page tries it for that visit. The state colors are the same in both.
+**Graphite**, the one in the pictures above, is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. **Neon**, below, is the default. `/azimut theme graphite` sets
+Graphite for all your projects; the switch at the top right of a page tries the other one for that visit. The state colors are the same in both.
 
-![The same project in the Graphite theme](docs/graphite.webp)
+![The same project in the Neon theme](docs/neon.webp)
 
 ## Git
 

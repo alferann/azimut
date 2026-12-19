@@ -60,6 +60,9 @@ une question dans la fiche quand il a vraiment besoin de toi, avant de passer à
 Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` en haut de `roadmap.toml` pour un projet (`false` en protège un). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
+**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
+avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
+
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
 
 ## Ce que tu vois
@@ -120,10 +123,10 @@ le bouton en haut à droite d'une page en change le temps de la visite. Ce que t
 
 ## Thèmes
 
-**Neon**, celui par défaut, est celui des images ci-dessus. **Graphite** est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. `/azimut theme graphite` le
-fixe pour tous tes projets ; le bouton en haut à droite d'une page l'essaie le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
+**Graphite**, celui des images ci-dessus, est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. **Neon**, ci-dessous, est celui par défaut.
+`/azimut theme graphite` choisit Graphite pour tous tes projets ; le bouton en haut à droite d'une page essaie l'autre le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
 
-![Le même projet avec le thème Graphite](docs/graphite.webp)
+![Le même projet avec le thème Neon](docs/neon.webp)
 
 ## Git
 
