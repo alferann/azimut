@@ -49,7 +49,7 @@ const task = (f, note) => el("div", "", { className: "task" }, mark(f),
 const row = (p) => {
   const of = (status) => p.features.filter((f) => f.status === status);
   const counted = [...of("done"), ...of("active"), ...of("planned")];
-  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length).length, open = p.features.reduce((n, f) => n + f.open, 0);
+  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + f.open, 0);
   const notes = [
     open && `${plural(open, say("decision", "décision"))} ${say("to make", "à prendre")}`,
     review && `${review} ${say("to review", "à revoir")}`,

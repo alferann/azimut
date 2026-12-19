@@ -41,7 +41,7 @@ parent = "git_rules"
 id = "pane"
 title = "Pane beside the chat"
 area = "see"
-status = "done"
+status = "retired"
 delivered = 2026-12-16
 goal = "Keep the roadmap in view while working in Claude Code."
 parent = "pages"
@@ -92,9 +92,69 @@ goal = "Find the command you need without leaving the page, and copy it."
 parent = "pages"
 
 [[feature]]
+id = "autopilot"
+title = "Steps in a row, and an autopilot"
+area = "work"
+status = "done"
+delivered = 2026-12-19
+goal = "Type one command and have a feature built, tried and merged, or the whole roadmap while you are away."
+parent = "agents"
+
+[[feature]]
+id = "autopilot_mvp"
+title = "An MVP from a description"
+area = "work"
+status = "done"
+delivered = 2026-12-19
+goal = "Describe a project, come back to a first version that works, and go through it feature by feature."
+parent = "autopilot"
+
+[[feature]]
+id = "agents_md"
+title = "One file of instructions for every agent"
+area = "work"
+status = "done"
+delivered = 2026-12-19
+goal = "Have every project give its instructions in AGENTS.md, which all harnesses read, without converting them by hand."
+parent = "commands"
+
+[[feature]]
 id = "paseo"
-title = "Paseo plugin"
+title = "Project page in Paseo"
+area = "see"
+status = "done"
+delivered = 2026-12-19
+goal = "Follow and steer a project without leaving Paseo, on a wide screen, a side panel or a phone."
+parent = "pages"
+
+[[feature]]
+id = "project_choices"
+title = "What an update asks of each project"
+area = "work"
+status = "planned"
+goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
+parent = "agents_md"
+
+[[feature]]
+id = "model_roles"
+title = "A model for each role"
+area = "work"
+status = "planned"
+goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+parent = "project_choices"
+
+[[feature]]
+id = "paseo_projects"
+title = "All projects in Paseo"
 area = "see"
 status = "planned"
-goal = "Show the same page inside Paseo."
-parent = "pages"
+goal = "See from Paseo's sidebar which project needs you, and go there in one click."
+parent = "paseo"
+
+[[feature]]
+id = "paseo_worktree"
+title = "One feature, one workspace"
+area = "work"
+status = "planned"
+goal = "Build two features side by side, each in its own Paseo workspace."
+parent = "paseo"

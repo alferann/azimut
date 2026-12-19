@@ -2,10 +2,13 @@
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
+import unicodedata
 from pathlib import Path
 
 from azimut import (
@@ -18,6 +21,7 @@ from azimut import (
     speak,
     suggest,
     summarize,
+    upcoming,
     write_all,
 )
 
@@ -115,9 +119,27 @@ def check_page(repo: Repo) -> None:
     assert summary["to_release"] == 2 and summary["version"] == "v1.0"
     text = progress(summary, speak("en"))
     assert "demo · 1/2 delivered · branch dev" in text and "couleurs" in text
-    assert text.endswith("Next command: /azimut-discuss couleurs")
-    assert data["command"] == "/azimut-discuss couleurs"
+    assert text.endswith("Next command: /azimut:discuss couleurs")
+    assert data["command"] == summary["command"] == "/azimut:discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
+    # planned with work in it: an oversight, except for the review that comes back
+    roadmap = repo.root / "roadmap.toml"
+    assert ROADMAP.count('status = "done"') == 1
+    roadmap.write_text(ROADMAP.replace('status = "done"', 'status = "planned"'))
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert [p.split(":")[0] for p in started] == ["agenda", "couleurs"], started
+    sheet = repo.root / "roadmap/agenda.md"
+    again = sheet.rename(sheet.with_name("security_review.md"))
+    roadmap.write_text(roadmap.read_text().replace('"agenda"', '"security_review"'))
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert [p.split(":")[0] for p in started] == ["couleurs"], started
+    # its new branch is there: forgotten as planned, it is reported again
+    repo.git("branch", "feature/security_review")
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert started[0].startswith("security_review"), started
+    repo.git("branch", "-D", "feature/security_review")
+    again.rename(sheet)
+    roadmap.write_text(ROADMAP)
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])
@@ -185,10 +207,20 @@ def check_all(repo: Repo) -> None:
         Repo(str(project)).commit("chore: start")
         if text:
             (project / "roadmap.toml").write_text(text)
+    for name, raw in (
+        ("latin", 'project = "café"'),
+        ("shape", 'feature = ["a"]'),
+        ("number", "[[feature]]\nid = 3"),
+    ):
+        (repo.root / name).mkdir()
+        Repo(str(repo.root / name)).commit("chore: start")
+        (repo.root / name / "roadmap.toml").write_bytes(raw.encode("latin-1"))
     os.environ["XDG_CACHE_HOME"] = str(repo.root / "cache")
     page = write_all(repo.root).read_text()
     assert '"page": "good.html"' in page and '"others": ["other"]' in page
     assert '"broken": ["bad:' in page
+    assert "latin: save the file in UTF-8" in page and '"shape: write [[' in page
+    assert "number: write id = 3 in quotes" in page
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
 
 
@@ -310,8 +342,8 @@ def check_commands(repo: Repo) -> None:
 
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
-    expect("/azimut-discuss a", ("a", "idea"), ("b", "idea"))
-    expect("/azimut-discuss a", ("a", "planned"))
+    expect("/azimut:discuss a", ("a", "idea"), ("b", "idea"))
+    expect("/azimut:discuss a", ("a", "planned"))
     (sheets / "a.md").write_text("## Decisions\n- one\n")
     expect("/azimut start a", ("a", "planned"))
     expect("/azimut start a", ("a", "active"))
@@ -338,6 +370,290 @@ def check_commands(repo: Repo) -> None:
     expect("/azimut idea <text>")
     repo.commit("rework everything, before the method")
     expect("/azimut release <x.y>", ("c", "idea"))
+
+
+def check_autopilot(repo: Repo) -> None:
+    """It goes from feature to feature, skips what waits for the user, and ends."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+
+    def write(top: str, **features: str) -> None:
+        (repo.root / "roadmap.toml").write_text(
+            top + "".join(
+                f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+                for name, status in features.items()
+            )
+        )  # fmt: skip
+
+    def expect(wanted: str | None, **features: str) -> None:
+        write("", **features)
+        found = upcoming(summarize(build(repo.root)[0]))
+        assert found == wanted, (found, wanted, features)
+
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    question = "## To decide\n- which one?\n"
+    (sheets / "open.md").write_text(question)
+    (sheets / "ready.md").write_text("## Decisions\n- one\n")
+    (sheets / "stuck.md").write_text(f"## Decisions\n- one\n\n{question}")
+    # points left open before the discussion are what it settles, later they wait
+    expect("/azimut:discuss open", open="planned", ready="planned")
+    expect("/azimut start ready", open="active", ready="planned")
+    expect("/azimut start ready", stuck="planned", ready="planned")
+    expect("/azimut start ready", stuck="active", idea="idea", ready="planned")
+    expect("/azimut:discuss idea", stuck="active", idea="idea")
+    expect(None, stuck="active", open="done", ready="retired")
+    # however the question is written, it waits: the same command again would never end
+    for text in ("1. which one?", "* which one?", "Which one?\nThis or that."):
+        (sheets / "asked.md").write_text(
+            f"## To decide\n\n{text}\n\n## Steps\n- [ ] a\n"
+        )
+        expect(None, asked="active")
+    (sheets / "empty.md").write_text("## To decide\n\n## Steps\n- [ ] one\n")
+    expect("/azimut start empty", empty="active")
+    (sheets / "alone.md").write_text("## Decided alone\n- one\n")
+    expect("/azimut start alone", alone="planned")
+    # parked during its discussion: it waits, then the discussion goes on, not the build
+    expect(None, stuck="idea")
+    expect("/azimut:discuss ready", ready="idea")
+    # a delivered feature that the review sent back, with what is to change
+    (sheets / "back.md").write_text("## Decisions\n- new\n\n## Steps\n- [x] a\n- [ ] b\n")
+    expect("/azimut start back", back="active")
+    # a fix the user began on a delivered feature is theirs to finish
+    repo.git("checkout", "-b", "fix/ready_zoom")
+    repo.commit("fix(ready): a try")
+    repo.git("checkout", "dev")
+    expect(None, ready="done")
+    expect(None)
+
+    script = Path(__file__).with_name("azimut.py")
+
+    def run(*args: str) -> str:
+        command = [sys.executable, str(script), str(repo.root), *args]
+        return subprocess.run(
+            command, check=True, capture_output=True, text=True
+        ).stdout
+
+    write("", stuck="active")
+    assert run("--next") == "Nothing left that can move without you\n"
+    (sheets / "stuck.md").write_text(
+        "## Decided alone\n\n- **SQLite** : one user,\n  one file. Set aside: `Postgres`\n"
+        "  - no server\n- **No login**\n\n## Edge cases\n- not this one\n"
+    )
+    assert "Autopilot" not in run("--progress")
+    run("--autopilot", "on")
+    text = run("--progress")
+    assert "Autopilot: on, for this machine" in text, text
+    assert (
+        "\nDecided without you\n  stuck            stuck\n"
+        "    - SQLite : one user, one file. Set aside: Postgres - no server\n    - No login\n"
+    ) in text, text
+    assert "not this one" not in text, text
+    write("autopilot = false\n", stuck="active")
+    assert "Autopilot" not in run("--progress"), "the project beats the machine"
+    run("--autopilot", "off")
+    write("autopilot = true\n", stuck="active")
+    assert "Autopilot: on, for this project" in run("--progress")
+    write('autopilot = "no"\n', stuck="active")
+    assert "Autopilot" not in run("--progress"), "only true turns it on"
+
+
+def check_mark(repo: Repo) -> None:
+    """The command of azimut:new finds a project again from its description."""
+    skill = Path(__file__).parents[1] / "new" / "SKILL.md"
+    found = re.search(r"```bash\n(.*?)```", skill.read_text(encoding="utf-8"), re.S)
+    # the description goes through a file: in the command, a line of it could be run
+    assert found and "<description>" not in found[1] and "<<" not in found[1]
+    assert '"<file>"' in found[1]
+    given = repo.root / "the description.txt"
+
+    def mark(description: str) -> str:
+        given.write_text(description, encoding="utf-8")
+        shown = subprocess.run(
+            ["bash", "-c", found[1].replace("<file>", str(given))],
+            check=True, cwd=repo.root, capture_output=True, text=True,
+        )  # fmt: skip
+        assert re.fullmatch(r"azimut-mvp-[0-9a-f]{12}\n", shown.stdout), shown
+        assert not shown.stderr, shown
+        return shown.stdout
+
+    first = mark("L'appli \"notes\" d'Émile, $(touch gone) `touch gone`\nEND\ntouch gone")
+    again = "  l’appli « NOTES »\nd’émile $(touch gone)\n\n`touch gone` end touch gone"
+    assert first == mark(again) == mark(unicodedata.normalize("NFD", again))
+    assert not (repo.root / "gone").exists(), "a description is not run"
+    # close descriptions are other projects
+    texts = ("a C linter", "a C++ linter", "a C# linter", "the END", "the END\nEND: no")
+    assert len({mark(text) for text in texts}) == len(texts)
+
+
+def check_instructions(repo: Repo) -> None:
+    """CLAUDE.md becomes AGENTS.md when a session starts, and nothing is lost."""
+    root, script = repo.root, Path(__file__).with_name("azimut.py")
+    old, new = root / "CLAUDE.md", root / "AGENTS.md"
+    tools, config = root / ".git" / "tools", root / ".git" / "claude"
+    tools.mkdir()
+    config.mkdir()
+    claude = tools / "claude"
+    environment = os.environ | {
+        "PATH": f"{tools}:{os.environ['PATH']}",
+        "CLAUDE_CONFIG_DIR": str(config),
+    }
+    environment["HOME"] = str(config)  # no Claude Code installed there
+
+    def version(number: str) -> None:
+        claude.write_text(f"#!/bin/sh\necho '{number} (Claude Code)'\n")
+        claude.chmod(0o755)
+
+    def choose(value: str) -> None:
+        entry = {"options": {"instructionFiles": value}}
+        (config / "settings.json").write_text(
+            json.dumps({"pluginConfigs": {"cc-plugin-agents-md@builtin": entry}})
+        )
+
+    def start(folder: Path = root) -> str:
+        command = [sys.executable, str(script), str(folder), "--session"]
+        shown = subprocess.run(
+            command, check=True, capture_output=True, text=True, env=environment
+        ).stdout
+        return json.loads(shown)["systemMessage"] if shown else ""
+
+    def git(*args: str) -> str:
+        call = ["git", "-C", str(root), *args]
+        return subprocess.run(call, check=True, capture_output=True, text=True).stdout
+
+    def again() -> None:
+        """Go back to a committed CLAUDE.md on dev."""
+        git("reset", "-q", "--hard", "start")
+        git("clean", "-fdq")
+        (root / ".git" / "info" / "exclude").write_text("")
+
+    version("2.1.353")
+    choose("claude-md-and-agents-md")
+    old.write_text("Tests: make test\n")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    assert start() == "" and old.exists(), "not a project of Azimut"
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    (root / "README.md").write_text("See CLAUDE.md\n")
+    repo.git("add", ".")
+    repo.commit("chore: roadmap")
+    git("tag", "start")
+
+    # work in progress stays in progress, in the commit as on the disk
+    (root / "README.md").write_text("See CLAUDE.md, half written\n")
+    (root / "staged.txt").write_text("staged")
+    repo.git("add", "staged.txt")
+    assert start() == "Azimut: the instructions of this project are now in AGENTS.md (was CLAUDE.md), to commit"  # fmt: skip
+    assert new.read_text() == "Tests: make test\n" and not old.exists()
+    assert git("status", "--porcelain") == "R  CLAUDE.md -> AGENTS.md\n M README.md\nA  staged.txt\n"  # fmt: skip
+    assert start().endswith("to commit"), "said again until it is committed"
+    repo.git("commit", "-m", "chore: move", "--", "CLAUDE.md", "AGENTS.md")
+    assert start() == "", "then no more"
+    assert git("show", "--format=", "--name-status", "-M", "HEAD") == "R100\tCLAUDE.md\tAGENTS.md\n"  # fmt: skip
+    assert git("status", "--porcelain") == " M README.md\nA  staged.txt\n"
+
+    again()
+    version("2.1.200")
+    assert "2.1.277" in start() and old.exists()
+    claude.unlink()
+    environment["PATH"] = str(tools)
+    (tools / "git").symlink_to(shutil.which("git") or "git")
+    assert "2.1.277" in start() and old.exists(), "unknown version"
+    version("3.0.0")
+    claude.write_text("#!/bin/sh\necho '3.0.0 (Claude Code)'\n")
+    environment["PATH"] = f"{tools}:{os.environ['PATH']}"
+    choose("claude-md")
+    assert start() == "" and old.exists(), "the user chose CLAUDE.md alone"
+    (config / "settings.json").write_text("{ broken")
+    (root / "CLAUDE.local.md").write_text("mine")
+    assert "CLAUDE.local.md" in start() and old.exists(), "it would hide AGENTS.md"
+    (root / "CLAUDE.local.md").unlink()
+    choose("claude-md-and-agents-md")
+
+    old.write_text("being written\n")
+    assert start() == "" and old.exists(), "changes not committed"
+    again()
+    repo.git("checkout", "main")
+    git("reset", "-q", "--hard", "start")
+    assert start() == "" and old.exists(), "never on main"
+    repo.git("checkout", "dev")
+    new.write_text("other instructions\n")
+    assert "both exist" in start() and old.read_text() == "Tests: make test\n"
+    old.write_text("@AGENTS.md\n")
+    assert start() == "", "the import older versions need"
+    again()
+
+    # git refuses: everything stays as it was, and the next session tries again
+    lock = root / ".git" / "index.lock"
+    lock.write_text("")
+    assert "index.lock" in start() and old.exists() and not new.exists()
+    lock.unlink()
+    assert "to commit" in start() and new.exists()
+    # undone by the user, whatever the way: not done again
+    git("reset", "-q", "--hard", "start")
+    assert start() == "" and old.exists(), "the user took it back"
+    again()
+
+    # changes git was told not to see, or a squash waiting for its commit
+    for flag in ("skip-worktree", "assume-unchanged"):
+        git("update-index", f"--{flag}", "CLAUDE.md")
+        old.write_text("Tests: make test\nPRIVATE\n")
+        assert start() == "" and old.exists(), flag
+        git("update-index", f"--no-{flag}", "CLAUDE.md")
+        again()
+    waiting = root / ".git" / "SQUASH_MSG"
+    waiting.write_text("my message")
+    assert start() == "" and waiting.exists()
+    waiting.unlink()
+
+    # by default a CLAUDE.md of a folder hides the AGENTS.md of the root from it
+    (root / "sub").mkdir()
+    (root / "sub" / "CLAUDE.md").write_text("here")
+    (config / "settings.json").write_text("{}")
+    (root / "node_modules" / "a").mkdir(parents=True)
+    (root / "node_modules" / "a" / "CLAUDE.md").write_text("of a package")
+    assert "(" in (told := start(root / "sub")) and "node_modules" not in told
+    assert "sub/CLAUDE.md" in told and old.exists()
+    assert "sub/CLAUDE.md" in start() and old.exists(), "for a later session there"
+    with (root / ".git" / "info" / "exclude").open("a") as file:
+        file.write("sub/CLAUDE.md\n")
+    assert "sub/CLAUDE.md" in start() and old.exists(), "ignored, but read"
+    (root / ".claude").mkdir()
+    both_files = (
+        '{"pluginConfigs": {"cc-plugin-agents-md@builtin":'
+        ' {"options": {"instructionFiles": "claude-md-and-agents-md"}}}}'
+    )
+    (root / ".claude" / "settings.json").write_text(both_files)
+    assert "sub/CLAUDE.md" in start() and old.exists(), "not read from a project"
+    (config / "settings.json").write_text(
+        '{"enabledPlugins": {"cc-plugin-agents-md@builtin": false}}'
+    )
+    assert start() == "" and old.exists(), "nothing reads AGENTS.md"
+    choose("claude-md-and-agents-md")
+    again()
+
+    new.symlink_to("CLAUDE.md")
+    assert start() == "", "one file under two names"
+    new.unlink()
+
+    # ignored by git: still ignored under its new name, and nothing to commit
+    git("rm", "-q", "--cached", "CLAUDE.md")
+    (root / ".gitignore").write_text("*.md\n!README.md\n!AGENTS.md\n")
+    git("add", ".gitignore")
+    repo.commit("chore: keep it private")
+    assert ".gitignore" in start() and old.exists(), "it would show in git status"
+    (root / ".gitignore").write_text("CLAUDE.md")
+    git("commit", "-qam", "chore: only this one")
+    assert "AGENTS.md" in start() and new.exists() and not old.exists()
+    assert git("status", "--porcelain") == ""
+    new.rename(old)
+    assert start() == "" and old.exists(), "the user took it back"
+    # a file the repository does not know and does not ignore is only renamed
+    (root / ".git" / "info" / "exclude").write_text("")
+    (root / ".gitignore").write_text("")
+    assert not start().endswith("to commit") and new.exists()
+    assert "?? AGENTS.md" in git("status", "--porcelain")
 
 
 def check_mistakes(repo: Repo) -> None:
@@ -371,6 +687,9 @@ if __name__ == "__main__":
         check_progress_midway,
         check_progress_unmerged,
         check_commands,
+        check_autopilot,
+        check_mark,
+        check_instructions,
         check_mistakes,
     ):
         with tempfile.TemporaryDirectory() as temporary:

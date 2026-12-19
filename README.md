@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="Azimut logo: a branch leaving the main line, and the angle between them" width="96">
+
 # Azimut
 
 **English** · [Français](README.fr.md)
@@ -19,26 +21,55 @@ At the prompt of a Claude Code session:
 
 You need git and Python 3.11 or later, nothing else. Tested on Linux only so far.
 
+With [Paseo](https://paseo.sh) (0.21.5 or later), the page is also a tab next to your agents. On each machine that runs a Paseo daemon:
+
+```bash
+paseo plugin install github:alferann/azimut:paseo
+```
+
+Like every Paseo plugin, it runs without a sandbox, with your rights. This one only reads your projects. It needs git and Python on that machine too.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `/azimut` | Opens the project's page and says what is active, next and to review |
-| `/azimut-progress` | Says where you are in a few lines and gives the next command, without opening a page |
+| `/azimut:progress` | Says where you are in a few lines and gives the next command, without opening a page |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut theme <neon\|graphite>` | Sets the look of the pages |
-| `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
-| `/azimut-discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
-| `/azimut-new` | Starts a project from nothing |
-| `/azimut-convert` | Moves an existing project onto the method, with or without GSD planning files |
-| `/azimut-pane` | Shows the roadmap in a pane beside the chat |
+| `/azimut start <feature>` | Builds a feature step by step, tries it, reviews it and merges it into `dev` |
+| `/azimut auto [feature]` | The same without asking you anything, then goes on with the next features |
+| `/azimut auto <description>` | Where there is no project yet: creates it and builds its first version alone |
+| `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
+| `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
+| `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
+| `/azimut:new` | Starts a project from nothing |
+| `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
 
 Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
-next command. `/azimut-progress` then picks the work up where it stopped, from the files alone.
+next command. `/azimut:progress` then picks the work up where it stopped, from the files alone.
+
+## Autopilot
+
+`/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, discusses with itself the ones that are not ready, and leaves
+you a question in the sheet when it really needs you, before going on with the next one. It merges into `dev` and pushes `dev`, nothing else: `main`, tags and deployments wait for you.
+
+**From a description to an MVP.** `/azimut auto a shopping list sorted by aisle` creates the project, chooses its base, draws the smallest roadmap that makes the description true, and builds it. What goes beyond is listed, not built.
+
+When you come back, `/azimut:progress` takes you through it one feature at a time: what it does, what was decided without you and why, what was set aside, and you keep, change or drop. The same command goes on after an interruption.
+
+Small in features, never in protection: login, secrets, personal data, money and encryption follow the same rules in every mode (no home-made cryptography, a test for each protection, a reviewer for security), and real keys or
+real money always wait for you. It is a careful first version, not an audit: have one made before you trust it with anything serious.
+
+To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
+of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
+
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
+before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
 
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 
@@ -60,7 +91,8 @@ The **Commands** button at the top of every page lists them, with the one to typ
 
 ![Sheet of a feature](docs/sheet.webp)
 
-**The pane** (`/azimut-pane`) keeps the essentials beside the chat. Press a feature to open it, and its button writes the right command in your prompt, without sending it.
+**In Paseo**, the **Azimut** tab shows the same page, in a tab, in the side panel or on a phone, in Paseo's colors. Pressing a command writes it in the prompt of the agent on screen, without sending it, and the page follows the work without losing
+your place. After a `/clear`, *Azimut: next command*, in the search (`Ctrl+K`), writes the one that comes next.
 
 ## What is written in your project
 
@@ -92,15 +124,15 @@ Dates, versions and what is in production are never written by hand: they are re
 
 ## Language
 
-The pages, the pane and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
+The pages and the messages exist in English and French. They follow your system; `/azimut lang fr` or `/azimut lang en` sets your choice for all your projects, and
 the switch at the top right of a page changes it for that visit. What you write in a roadmap stays in the language you wrote it in. Commands are in English.
 
 ## Themes
 
-**Neon**, the default, is the one in the pictures above. **Graphite** is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. `/azimut theme graphite` sets
-it for all your projects; the switch at the top right of a page tries it for that visit. The state colors are the same in both.
+**Graphite**, the one in the pictures above, is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. **Neon**, below, is the default. `/azimut theme graphite` sets
+Graphite for all your projects; the switch at the top right of a page tries the other one for that visit. The state colors are the same in both.
 
-![The same project in the Graphite theme](docs/graphite.webp)
+![The same project in the Neon theme](docs/neon.webp)
 
 ## Git
 
@@ -119,12 +151,12 @@ feature/photos    ●─●               one branch per feature, deleted once m
 - A hook, installed once per clone with `azimut.py --hook`, refuses a malformed message, work directly on `main` or `dev`, an unknown feature,
   and a new feature on a `release/` branch. It never replaces a hook you already have.
 - `azimut.py --check` reports the rest: merged branches still there, work started on a feature marked as an idea, commits outside the roadmap.
-- Pushing, tagging, deploying and merging into `main` wait for your go.
+- Pushing, tagging, deploying and merging into `main` wait for your go. The autopilot pushes `dev`, and only that.
 
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and, before a medium or large feature is delivered, two agents who have not seen how it was
+all that matters: readers for a large codebase, one researcher per outside question, a fresh **builder** for each step of a feature, and, before a medium or large feature is delivered, two agents who have not seen how it was
 built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 ## Under the hood
@@ -137,13 +169,14 @@ python3 skills/azimut/azimut.py <project>          # the page
 python3 skills/azimut/azimut.py <folder> --all     # all projects of a folder
 python3 skills/azimut/azimut.py <project> --check  # what disagrees
 python3 -B skills/azimut/test_azimut.py            # the tests
-claude plugin test .                             # the tests of the pane
+python3 -B skills/azimut/test_widths.py            # the page at every width, needs Chrome
+npm --prefix paseo install && npm --prefix paseo test  # the Paseo plugin, needs Node 24
 ```
 
 ## Thanks
 
 To [GSD](https://github.com/open-gsd/gsd-core), for the discussion before the code and the decisions written down, and to
-[claude-factory](https://github.com/kazax-inc/claude-factory), for testing the risky assumption first, the running skeleton, the reviewer kept apart from the author, and the pane.
+[claude-factory](https://github.com/kazax-inc/claude-factory), for testing the risky assumption first, the running skeleton, the reviewer kept apart from the author, and the roadmap beside the chat.
 
 ## License
 

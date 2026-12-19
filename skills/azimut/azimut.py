@@ -10,10 +10,16 @@ The pages and messages speak the reader's language, English or French: the one s
 with --lang, else the one of the system. --theme sets the look of the pages. The page
 also has a switch for both.
 
+In autopilot, Claude goes on without asking. --autopilot turns it on for this machine,
+``autopilot = true`` in roadmap.toml for a project, and --next says what comes next.
+
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
+       azimut.py [project] --next
+       azimut.py [project] --session  (run by the plugin when a session starts)
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
+       azimut.py --autopilot on|off
 """
 
 from __future__ import annotations
@@ -24,15 +30,19 @@ import datetime as dt
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
-import tomllib
 import webbrowser
 from collections.abc import Callable
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
+
+if sys.version_info < (3, 11):  # noqa: UP036 (a session must start without a word)
+    sys.exit(0 if "--session" in sys.argv else "Azimut needs Python 3.11 or later")
+import tomllib
 
 THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
@@ -45,9 +55,15 @@ IMAGES = {
     ".jpg": "image/jpeg",
     ".svg": "image/svg+xml",
 }
+MOVED = "Done by azimut.py --session"  # how a conversion is recognised afterwards
 STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
-DECIDED = re.compile(r"^## (Decisions|Décisions)", re.MULTILINE)
+DECIDED = re.compile(
+    r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE
+)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
+ALONE = re.compile(
+    r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
+)
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
@@ -80,6 +96,15 @@ def read_theme() -> str:
     path = setting("theme")
     theme = path.read_text(encoding="utf-8").strip() if path.exists() else ""
     return theme if theme in THEMES else THEMES[0]
+
+
+def read_autopilot(roadmap: dict[str, Any]) -> str | None:
+    """Return where the autopilot was turned on, "project" or "machine", if it is."""
+    if "autopilot" in roadmap:  # false protects a project on a machine that is on
+        return "project" if roadmap["autopilot"] is True else None
+    path = setting("autopilot")
+    on = path.exists() and path.read_text(encoding="utf-8").strip() == "on"
+    return "machine" if on else None
 
 
 def speak(lang: str) -> Say:
@@ -268,6 +293,166 @@ def install_hook(root: Path, say: Say) -> int:
     return 0
 
 
+def read_choice(root: Path) -> str | None:
+    """Return which instruction files the user told Claude Code to read, if they did."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    choice = None
+    for path in (
+        root / ".claude" / "settings.json",
+        root / ".claude" / "settings.local.json",
+        config / "settings.json",
+    ):
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+            for plugin in ("agents-md@builtin", "cc-plugin-agents-md@builtin"):
+                if settings.get("enabledPlugins", {}).get(plugin) is False:
+                    return "off"
+                if path.parent == config:  # Claude Code ignores it anywhere else
+                    entry = settings.get("pluginConfigs", {}).get(plugin, {})
+                    choice = entry.get("options", {}).get("instructionFiles") or choice
+        except (OSError, ValueError, AttributeError):
+            continue
+    return choice
+
+
+def unread(root: Path, folder: Path) -> tuple[str, str] | None:
+    """Return why Claude Code would not read an AGENTS.md here, if it would not."""
+    local = Path.home() / ".local" / "bin" / "claude"  # its installer, out of PATH
+    try:
+        shown = subprocess.run(
+            [shutil.which("claude") or local, "--version"],
+            check=False, capture_output=True, text=True, timeout=20,
+        ).stdout  # fmt: skip
+        numbers = re.match(r"(\d+)\.(\d+)\.(\d+)", shown)
+    except (OSError, subprocess.TimeoutExpired):
+        numbers = None
+    if not numbers or tuple(map(int, numbers.groups())) < (2, 1, 277):
+        return both(
+            "it needs Claude Code 2.1.277 or later",
+            "il faut Claude Code 2.1.277 ou plus récent",
+        )
+    if read_choice(root) == "claude-md-and-agents-md":
+        return None
+    # by default, a CLAUDE.md anywhere above the folder of a session hides AGENTS.md
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    inside = git(root, "ls-files", "-z", "--cached", "--others", "--", "*/CLAUDE.md", "*/CLAUDE.local.md")  # fmt: skip
+    others = [root / n for n in inside.split("\0") if n and "node_modules/" not in n]
+    for place in (folder, *folder.parents):
+        names = (".claude/CLAUDE.md", "CLAUDE.local.md", "CLAUDE.md")
+        others += [place / name for name in names if (place, name) != (root, "CLAUDE.md")]  # fmt: skip
+    for path in others:
+        if path.exists() and path.parent.resolve() != config.resolve():
+            return both(
+                f"Claude Code would not read it ({path}): in /config, Project instructions, choose CLAUDE.md and AGENTS.md",
+                f"Claude Code ne le lirait pas ({path}) : dans /config, Project instructions, choisir CLAUDE.md et AGENTS.md",
+            )  # fmt: skip
+    return None
+
+
+def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
+    """Rename CLAUDE.md to AGENTS.md, without committing; return what to tell."""
+    old, new = root / "CLAUDE.md", root / "AGENTS.md"
+    branch = git(root, "branch", "--show-current").strip()
+    moved = both(
+        "the instructions of this project are now in AGENTS.md (was CLAUDE.md)",
+        "les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md)",
+    )
+    to_commit = both(f"{moved[0]}, to commit", f"{moved[1]}, à commiter")
+    if not old.exists():
+        # renamed by an earlier session that ended before the commit
+        staged = git(root, "diff", "--cached", "--name-status", "-M")
+        waiting = "R100\tCLAUDE.md\tAGENTS.md\n" in staged
+        return to_commit if waiting and branch not in ("", "main") else None
+    if old.is_symlink() or not old.is_file():
+        return None
+    if new.exists() or new.is_symlink():
+        # one file under two names, or a CLAUDE.md that only points to AGENTS.md
+        if (new.exists() and new.samefile(old)) or "@AGENTS.md" in old.read_text(encoding="utf-8"):  # fmt: skip
+            return None
+        return both(
+            "CLAUDE.md and AGENTS.md both exist: ask for them to be merged, or write @AGENTS.md in CLAUDE.md to keep both",
+            "CLAUDE.md et AGENTS.md existent tous les deux : demande à les fusionner, ou écris @AGENTS.md dans CLAUDE.md pour garder les deux",
+        )  # fmt: skip
+    state = root / git(root, "rev-parse", "--git-dir").strip()
+    halfway = ("MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
+    if branch in ("", "main") or any((state / name).exists() for name in halfway):
+        return None  # not now: another session will do it
+    exclude = root / git(root, "rev-parse", "--git-path", "info/exclude").strip()
+    before = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    # done once already, then taken back, or refused in the settings: the user's choice
+    if MOVED in before or read_choice(root) in ("off", "claude-md", "managed-only"):
+        return None
+    # "H": tracked, with nothing hidden from git status (skip-worktree, assume-unchanged)
+    tracked = git(root, "ls-files", "-v", "CLAUDE.md")[:1]
+    if tracked and (tracked != "H" or git(root, "status", "--porcelain", "CLAUDE.md")):
+        return None
+
+    def ignored(name: str) -> bool:
+        call = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", name]
+        return subprocess.run(call, check=False).returncode == 0
+
+    reason = unread(root, folder)
+    if not reason:
+        # what git did not see must not become ready to commit under another name
+        private = not tracked and ignored("CLAUDE.md")
+        gap = "" if before.endswith("\n") or not before else "\n"
+        line = "/AGENTS.md\n" if private else ""
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text(f"{before}{gap}# {MOVED}\n{line}", encoding="utf-8")
+        try:
+            if private and not ignored("AGENTS.md"):
+                reason = both(
+                    "git ignores the first and .gitignore asks for the second",
+                    "git ignore le premier et .gitignore réclame le second",
+                )
+            elif tracked:
+                git(root, "mv", "CLAUDE.md", "AGENTS.md")
+            else:
+                old.rename(new)
+        except subprocess.CalledProcessError as error:
+            why = (error.stderr.strip().splitlines() or ["git mv"])[0]
+            reason = why, why
+    if reason and not old.exists():
+        return None  # another session did it at the same time, and says so
+    if reason:
+        if exclude.exists():
+            exclude.write_text(before, encoding="utf-8")
+        return both(
+            f"CLAUDE.md not turned into AGENTS.md: {reason[0]}",
+            f"CLAUDE.md pas converti en AGENTS.md : {reason[1]}",
+        )
+    return to_commit if tracked else moved
+
+
+def start_session(folder: Path) -> None:
+    """Print what a new session has to say, for the hook: nothing most of the time."""
+    try:
+        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        known = (root / "roadmap.toml").exists()
+        told = move_instructions(root, folder.resolve()) if known else None
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return  # not a repository, or one in a state that is not ours to judge
+    if not told:
+        return
+    text = f"Azimut: {speak(read_lang())(*told)}"
+    context = f"{text}. Begin your first answer by telling the user."
+    if not (root / "CLAUDE.md").exists():
+        if told[0].endswith("to commit"):
+            context += (
+                f" Before any other work, commit this rename alone: git -C {shlex.quote(str(root))}"
+                ' commit -m "chore: move the instructions of agents to AGENTS.md"'
+                " -- CLAUDE.md AGENTS.md"
+            )
+        search = ["git", "-C", str(root), "grep", "-l", "--fixed-strings", "CLAUDE.md"]
+        found = subprocess.run(
+            search, check=False, capture_output=True, text=True, errors="replace"
+        )
+        if names := ", ".join(found.stdout.splitlines()):
+            context += f". Files that still name CLAUDE.md, to correct when you work on them: {names}"  # fmt: skip
+    output = {"hookEventName": "SessionStart", "additionalContext": context}
+    print(json.dumps({"systemMessage": text, "hookSpecificOutput": output}, ensure_ascii=False))  # fmt: skip
+
+
 def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
     """Report breaches of the branch rules since roadmap.toml exists."""
     problems = []
@@ -316,13 +501,22 @@ def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
     return problems
 
 
+def read_points(section: re.Pattern[str], text: str) -> list[str]:
+    """Return the points of a section, each as one line of plain text."""
+    found = section.search(text)
+    inside = re.sub(r"^#.*", "", found[1], flags=re.MULTILINE).strip() if found else ""
+    before, *points = re.split(r"^(?:[-*]|\d+\.) ", inside, flags=re.MULTILINE)
+    if before and not points:  # a question in plain words is still a question
+        points = [before]
+    return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
+
+
 def read_sheet(root: Path, name: str) -> dict[str, Any]:
     """Read a feature's sheet, what it says is next or undecided, and its pictures."""
     folder = root / "roadmap"
     path = folder / f"{name}.md"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     steps = STEP.findall(text)
-    undecided = OPEN.search(text)
     pictures = [
         {
             "caption": image.stem.removeprefix(name).strip("_").replace("_", " "),
@@ -338,18 +532,29 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
         "steps": [sum(tick != " " for tick, _ in steps), len(steps)],
         "next": next((step for tick, step in steps if tick == " "), None),
         "ready": bool(DECIDED.search(text)),
-        "open": len(re.findall(r"^- ", undecided[1], re.MULTILINE)) if undecided else 0,
+        "open": len(read_points(OPEN, text)),
+        "alone": read_points(ALONE, text),
         "pictures": pictures,
     }
 
 
 def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found."""
-    roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    try:
+        roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    except UnicodeDecodeError as error:
+        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
-    if isinstance(features, dict) or isinstance(areas, dict):
+    if not all(
+        isinstance(tables, list) and all(isinstance(table, dict) for table in tables)
+        for tables in (features, areas)
+    ):
         raise tomllib.TOMLDecodeError("write [[feature]] and [[area]], in double [[ ]]")
+    for table in (*features, *areas):
+        for key in ("id", "title"):
+            if not isinstance(table.get(key, ""), str):
+                raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root)
     problems = check_git(root, history["branches"])
@@ -464,7 +669,10 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
                     f"{name} : livrée sans date « delivered »",
                 )
             )
-        if status in ("idea", "planned") and started:
+        # the one feature that a later delivery plans again: no branch, a new step
+        done, total = feature["steps"]
+        again = name == "security_review" and not feature["branches"] and done < total
+        if status in ("idea", "planned") and started and not again:
             problems.append(
                 both(
                     f"{name}: work started but status = {status}",
@@ -513,6 +721,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "lang": read_lang(),
         "project": roadmap.get("project", root.name),
         "summary": roadmap.get("summary", ""),
+        "autopilot": read_autopilot(roadmap),
         "today": dt.date.today(),
         "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
         "features": features,
@@ -534,7 +743,7 @@ def command(feature: dict[str, Any]) -> str | None:
     name, status = feature["id"], feature["status"]
     done, total = feature["steps"]
     if status == "idea" or (status == "planned" and not feature["ready"]):
-        return f"/azimut-discuss {name}"
+        return f"/azimut:discuss {name}"
     if status == "planned":
         return f"/azimut start {name}"
     if status == "active":
@@ -547,11 +756,11 @@ def command(feature: dict[str, Any]) -> str | None:
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
-    """Keep what the pane and the page of all projects show."""
+    """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
-            "ready", "here", "unmerged", "command")  # fmt: skip
-    copied = ("lang", "project", "summary", "areas", "to_release", "unpushed",
-              "uncommitted", "branch", "last")  # fmt: skip
+            "alone", "ready", "here", "unmerged", "command")  # fmt: skip
+    copied = ("lang", "project", "summary", "autopilot", "areas", "to_release", "unpushed",
+              "uncommitted", "branch", "last", "command")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],
@@ -586,6 +795,26 @@ def suggest(summary: dict[str, Any]) -> str:
     return ideas[0]["command"] if ideas else "/azimut idea <text>"
 
 
+def waits(feature: dict[str, Any]) -> bool:
+    """Tell whether a feature needs the user: a point left open once it was discussed."""
+    discussed = feature["ready"] or feature["status"] in ("active", "done")
+    return bool(feature["open"]) and discussed
+
+
+def upcoming(summary: dict[str, Any]) -> str | None:
+    """Return the next command in autopilot, if something can move without the user."""
+    by_status = [
+        [feature for feature in summary["features"] if feature["status"] == status]
+        for status in ("planned", "idea")
+    ]
+    # a branch left on a delivered feature is a fix the user began: theirs to finish
+    active = [f for f in in_progress(summary) if f["status"] == "active"]
+    for feature in (*active, *by_status[0], *by_status[1]):
+        if not waits(feature):
+            return feature["command"]
+    return None
+
+
 def progress(summary: dict[str, Any], say: Say) -> str:
     """Tell in a few lines where the project stands and what to type next."""
     by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
@@ -596,6 +825,10 @@ def progress(summary: dict[str, Any], say: Say) -> str:
     delivered = f"{len(done)}/{total} {say('delivered', 'livrées')}"
     branch = f"{say('branch', 'branche')} {summary['branch'] or '?'}"
     lines = [f"{summary['project']} · {delivered} · {branch}"]
+    if summary["autopilot"]:
+        project = summary["autopilot"] == "project"
+        where = ("project", "ce projet") if project else ("machine", "cette machine")
+        lines.append(say(f"Autopilot: on, for this {where[0]}", f"Autopilote : allumé, pour {where[1]}"))  # fmt: skip
 
     def block(title: str, features: list[dict[str, Any]]) -> None:
         if features:
@@ -620,6 +853,12 @@ def progress(summary: dict[str, Any], say: Say) -> str:
     review = [feature["id"] for feature in summary["features"] if feature["review"]]
     if review:
         lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")
+    alone = [feature for feature in summary["features"] if feature["alone"]]
+    if alone:
+        lines.append(f"\n{say('Decided without you', 'Décidé sans toi')}")
+    for feature in alone:
+        lines.append(f"  {feature['id']:16} {feature['title']}")
+        lines += [f"    - {point}" for point in feature["alone"]]
     ideas = [feature["id"] for feature in by_status["idea"]]
     if ideas:
         lines.append(f"\n{say('Ideas:', 'Idées :')} {', '.join(ideas)}")
@@ -713,6 +952,7 @@ def main() -> int:
     parser.add_argument("project", nargs="?", default=".", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--progress", action="store_true", help="where things stand")
+    mode.add_argument("--next", action="store_true", help="next command in autopilot")
     mode.add_argument("--list", action="store_true", help="print the feature ids")
     mode.add_argument("--check", action="store_true", help="only report problems")
     mode.add_argument("--hook", action="store_true", help="install the git rules")
@@ -722,15 +962,21 @@ def main() -> int:
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
+    mode.add_argument("--session", action="store_true", help="for the plugin's hook")
+    mode.add_argument("--autopilot", choices=("on", "off"), help="on this machine")
     args = parser.parse_args()
 
-    for name, choice in (("lang", args.lang), ("theme", args.theme)):
+    for name in ("lang", "theme", "autopilot"):
+        choice = getattr(args, name)
         if choice:
             setting(name).parent.mkdir(parents=True, exist_ok=True)
             setting(name).write_text(choice + "\n", encoding="utf-8")
             print(setting(name))
             return 0
 
+    if args.session:
+        start_session(args.project)
+        return 0
     if args.all:
         folder = args.project.resolve()
         if (folder / ".git").exists():  # run from a project: its neighbours
@@ -749,6 +995,11 @@ def main() -> int:
         return 0
     if args.progress:
         print(progress(summarize(data), speak(data["lang"])))
+        return 0
+    if args.next:
+        say = speak(data["lang"])
+        nothing = say("Nothing left that can move without you", "Plus rien ne peut avancer sans toi")  # fmt: skip
+        print(upcoming(summarize(data)) or nothing)
         return 0
     if args.json:
         json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)
