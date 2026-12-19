@@ -104,6 +104,7 @@ async function probe() {
   const where = (page) => ({ timeline: !page.getElementById("timeline").hidden, sheet: page.getElementById("detail").open && page.getElementById("heading").textContent,
     y: page.defaultView.scrollY, sheetY: page.getElementById("detail").scrollTop, chart: page.querySelector("#tree .scroll").scrollLeft });
   const first = await frame(paseo(), 390), page = first.contentDocument;
+  await frames(page);
   page.querySelector("[data-view=timeline]").click();
   for (const name of page.querySelectorAll("#tree button.name")) { name.click(); if (page.querySelector("#key .button").textContent.startsWith("/azimut")) break; }
   page.querySelector("#key .button").click();
@@ -119,6 +120,20 @@ async function probe() {
   await wait(100);
   if (JSON.stringify(where(again.contentDocument)) !== JSON.stringify(left)) bad.add(`in Paseo: loaded again at ${JSON.stringify(where(again.contentDocument))}, the reader was at ${JSON.stringify(left)}`);
   again.remove();
+  // The frame of Paseo is sandboxed: it may have no size yet while the page is read, and only the page itself can say where it is
+  const closed = document.createElement("iframe"), tells = `<script>addEventListener("message", () => parent.postMessage({ where: (${where})(document) }, "*"))<\\/script>`;
+  closed.sandbox = "allow-scripts";
+  closed.style.cssText = "width: 390px; height: 800px; border: 0; display: none";
+  closed.srcdoc = paseo(place) + tells;
+  document.body.append(closed);
+  await new Promise((done) => { closed.onload = done; });
+  closed.style.display = "block";
+  await wait(400);
+  closed.contentWindow.postMessage("where", "*");
+  await wait(100);
+  const landed = said.findLast((message) => message.where)?.where;
+  if (JSON.stringify(landed) !== JSON.stringify(left)) bad.add(`in the frame of Paseo: loaded again at ${JSON.stringify(landed)}, the reader was at ${JSON.stringify(left)}`);
+  closed.remove();
   // A sheet that is gone, a place from nowhere: the page still opens
   const lost = await frame(paseo({ view: "versions", sheet: "gone", y: 1e6, sheetY: 1e6, at: 1e6 }), 390);
   if (lost.contentDocument.getElementById("versions").hidden || lost.contentDocument.getElementById("detail").open) bad.add("in Paseo: a sheet that is gone keeps the page from opening");

@@ -556,9 +556,9 @@ $("versions").append(...shown.map(versionRow));
 if (!shown.length) $("versions").append(el("p", say("Nothing in production yet.", "Rien en production pour l'instant."), { className: "muted", style: "padding: 14px 18px" }));
 
 // In Paseo the page is loaded again when the project changes: it tells the plugin where the reader is, and starts from there
-let view, sheet = null, telling;
+let view, sheet = null, telling, back = false;
 const tell = () => {
-  if (!inPaseo) return;
+  if (!inPaseo || !back) return;
   clearTimeout(telling);
   telling = setTimeout(() => parent.postMessage({ place: { view, sheet, y: scrollY, sheetY: $("detail").scrollTop, at: place } }, "*"), 150);
 };
@@ -618,9 +618,15 @@ views.forEach((button) => { button.onclick = () => showView(button.dataset.view)
 const start = JSON.parse(root.dataset.place ?? "{}");
 showView(views.find((button) => `#/${button.dataset.view}` === location.hash)?.dataset.view ?? start.view ?? "overview");
 if (all.has(start.sheet)) openFeature(all.get(start.sheet));
-if (start.at) { place = start.at; keepPlace(); }
-scrollTo(0, start.y ?? 0);
-$("detail").scrollTop = start.sheetY ?? 0;
+// The frame of Paseo may have no size yet: nothing scrolls until it has one, and the place must not be told lost meanwhile
+const comeBack = () => {
+  if (!innerHeight) return requestAnimationFrame(comeBack);
+  if (start.at) { place = start.at; keepPlace(); }
+  scrollTo(0, start.y ?? 0);
+  $("detail").scrollTop = start.sheetY ?? 0;
+  back = true;
+};
+if (inPaseo) requestAnimationFrame(comeBack);
 </script>
 </body>
 </html>
