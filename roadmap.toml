@@ -159,3 +159,11 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
+
+[[feature]]
+id = "safe_roadmap"
+title = "A roadmap from someone else"
+area = "see"
+status = "idea"
+goal = "Open a project cloned from someone else without its roadmap or its sheets stopping the pages, or showing a file from elsewhere."
+parent = "project_choices"
