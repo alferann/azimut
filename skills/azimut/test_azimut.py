@@ -521,6 +521,8 @@ def check_choices(repo: Repo) -> None:
         assert all(len(text) == 2 and all(text) for text in texts), choice
         assert choice["feature"] and all("value" in option for option in options)
         assert not options or 2 <= len(options) <= 4, "what AskUserQuestion takes"
+        advised = [option.get("recommended", False) for option in options]
+        assert advised == [place == 0 for place in range(len(options))], choice["id"]
     ids = [choice["id"] for choice in shipped["choice"]]
     assert "autopilot" in ids and len(set(ids)) == len(ids), ids
 

@@ -11,6 +11,7 @@
 # optional = true          never pending: a setting most projects do without
 #
 # [[choice.option]]        two to four, the recommended one first. "Stay as before" is one of them
+# recommended = true       on the first one, and on no other: whoever asks the question must not have to guess
 # value = ...              what is written in azimut.toml, of any type
 # label = [en, fr]
 # changes = [en, fr]       what changes with it
@@ -35,6 +36,7 @@ question = ["May Claude go on without asking, on this project?", "Claude peut-il
 unanswered = ["The setting of each machine applies.", "Le réglage de chaque machine s'applique."]
 
 [[choice.option]]
+recommended = true
 value = false
 label = ["Never", "Jamais"]
 changes = ["Claude asks, even on a machine where the autopilot is on.", "Claude demande, même sur une machine où l'autopilote est allumé."]

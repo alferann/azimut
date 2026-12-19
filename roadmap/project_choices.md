@@ -33,7 +33,7 @@
 - **The setting of the autopilot by machine stays** : the project's own wins over it.
 - **A test guards the rule** : every feature of Azimut delivered from this one on is either in `choices.toml` or in its list of those that ask nothing.
 - **`autopilot` is in `choices.toml` but never pending** (`optional = true`) : otherwise every project would have a box for a setting most do without, and `model_roles` is the first real choice. Not answering means that the setting of the machine applies, as before.
-- **The first option is the recommended one**, and "stay as before" is one of the options: no field to keep in step.
+- **The first option is the recommended one, and says so** (`recommended = true`, checked by the test); "stay as before" is one of the options. With its place alone, Claude twice presented "stay as before" as the advice.
 - **An answer may be any value**, a table too, and `open = true` accepts one that is not in the list: `model_roles` needs both. Elsewhere, a value that is not offered is reported by `--check`.
 - **What is pending is not a mistake** : `--check` says it without the `!` and without failing, and it is not in `problems`, which the page of all projects counts.
 - **`azimut.toml` broken: the autopilot is off**, even on a machine where it is on, and nothing is pending. The file may say `autopilot = false`, and what was settled would be asked again.
