@@ -29,7 +29,10 @@ You need git and Python 3.11 or later, nothing else. Tested on Linux only so far
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut theme <neon\|graphite>` | Sets the look of the pages |
-| `/azimut start`, `deliver <feature>`, `release <x.y>` | Moves a feature, then a version, through git |
+| `/azimut start <feature>` | Builds a feature step by step, tries it, reviews it and merges it into `dev` |
+| `/azimut auto [feature]` | The same without asking you anything, then goes on with the next features |
+| `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
+| `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut:new` | Starts a project from nothing |
 | `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
@@ -39,6 +42,16 @@ No need to remember the name of a feature: a few words are enough, and its sheet
 
 Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
 next command. `/azimut:progress` then picks the work up where it stopped, from the files alone.
+
+## Autopilot
+
+`/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, discusses with itself the ones that are not ready, and leaves
+you a question in the sheet when it really needs you, before going on with the next one. It merges into `dev` and pushes `dev`, nothing else: `main`, tags and deployments wait for you.
+
+When you come back, `/azimut:progress` lists what it decided without you, why, and what it set aside. The same command goes on after an interruption.
+
+To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
+of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 
@@ -119,12 +132,12 @@ feature/photos    ●─●               one branch per feature, deleted once m
 - A hook, installed once per clone with `azimut.py --hook`, refuses a malformed message, work directly on `main` or `dev`, an unknown feature,
   and a new feature on a `release/` branch. It never replaces a hook you already have.
 - `azimut.py --check` reports the rest: merged branches still there, work started on a feature marked as an idea, commits outside the roadmap.
-- Pushing, tagging, deploying and merging into `main` wait for your go.
+- Pushing, tagging, deploying and merging into `main` wait for your go. The autopilot pushes `dev`, and only that.
 
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, builders in separate worktrees for independent steps, and, before a medium or large feature is delivered, two agents who have not seen how it was
+all that matters: readers for a large codebase, one researcher per outside question, a fresh **builder** for each step of a feature, and, before a medium or large feature is delivered, two agents who have not seen how it was
 built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 ## Under the hood

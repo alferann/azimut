@@ -29,7 +29,10 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | `/azimut idea <texte>` | Note une idée |
 | `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
 | `/azimut theme <neon\|graphite>` | Choisit l'apparence des pages |
-| `/azimut start`, `deliver <feature>`, `release <x.y>` | Fait avancer une feature, puis une version, dans git |
+| `/azimut start <feature>` | Construit une feature étape par étape, l'essaie, la relit et la fusionne dans `dev` |
+| `/azimut auto [feature]` | Pareil sans rien te demander, puis continue avec les features suivantes |
+| `/azimut autopilot <on\|off>` | En fait la règle sur cette machine |
+| `/azimut deliver <feature>`, `release <x.y>` | Livre une feature déjà construite, puis une version, dans git |
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut:new` | Crée un projet à partir de zéro |
 | `/azimut:convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
@@ -39,6 +42,16 @@ Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fich
 
 Chaque cycle (une feature discutée ou livrée, une version publiée) se termine de la même façon : Claude vérifie que tout est écrit et commité, te dit de faire `/clear` et donne la
 commande suivante. `/azimut:progress` reprend ensuite le travail là où il s'est arrêté, à partir des seuls fichiers.
+
+## Autopilote
+
+`/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, discute seul celles qui ne sont pas prêtes, et te laisse
+une question dans la fiche quand il a vraiment besoin de toi, avant de passer à la suivante. Il fusionne dans `dev` et pousse `dev`, rien d'autre : `main`, les tags et les déploiements t'attendent.
+
+À ton retour, `/azimut:progress` liste ce qu'il a décidé sans toi, pourquoi, et ce qu'il a écarté. Après une interruption, la même commande reprend le travail.
+
+Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` en haut de `roadmap.toml` pour un projet (`false` en protège un). Azimut ne change pas les
+permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
 
@@ -121,13 +134,13 @@ feature/photos    ●─●               une branche par feature, supprimée ap
 - Un hook, installé une fois par clone avec `azimut.py --hook`, refuse un message mal formé, le travail direct sur `main` ou `dev`, une feature inconnue,
   et une nouveauté sur une branche `release/`. Il ne remplace jamais un hook que tu as déjà.
 - `azimut.py --check` signale le reste : branches fusionnées toujours là, travail commencé sur une feature encore notée comme idée, commits hors de la roadmap.
-- Pousser, taguer, déployer et fusionner dans `main` attendent ton accord.
+- Pousser, taguer, déployer et fusionner dans `main` attendent ton accord. L'autopilote pousse `dev`, et rien d'autre.
 
 ## Agents
 
 La conversation principale garde les décisions, la roadmap et git. Claude appelle un agent quand il apporte un regard neuf, du travail en parallèle, ou une longue lecture
-dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, des constructeurs dans des worktrees séparés pour les étapes
-indépendantes, et, avant de livrer une feature moyenne ou grande, deux agents qui n'ont pas vu comment elle a été construite :
+dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, un **constructeur** neuf pour chaque étape d'une feature,
+et, avant de livrer une feature moyenne ou grande, deux agents qui n'ont pas vu comment elle a été construite :
 un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, et un **relecteur**, qui lit le diff. Aucun des deux ne corrige. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
 Claude s'arrête et te demande.
 

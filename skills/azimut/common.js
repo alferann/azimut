@@ -65,7 +65,8 @@ const COMMANDS = [
   [say("Move a feature forward", "Faire avancer une feature"), [
     ["/azimut idea <text>", say("Notes an idea.", "Note une idée.")],
     ["/azimut:discuss <feature>", say("Digs into a feature before building it, and writes its sheet.", "Approfondit une feature avant de la construire, et écrit sa fiche.")],
-    ["/azimut start <feature>", say("Starts building it, or goes on at the next step.", "Commence à la construire, ou reprend à l'étape suivante.")],
+    ["/azimut start <feature>", say("Builds it step by step, tries it and merges it.", "La construit étape par étape, l'essaie et la fusionne.")],
+    ["/azimut auto", say("Goes on alone, feature after feature, without asking you anything.", "Continue seul, feature après feature, sans rien te demander.")],
     ["/azimut deliver <feature>", say("Checks, tests and merges it.", "La vérifie, la teste et la fusionne.")],
     ["/azimut release <x.y>", say("Puts what is delivered into production, with your go.", "Met en production ce qui est livré, avec ton accord.")]]],
   [say("Start with a project", "Démarrer un projet"), [
@@ -73,6 +74,7 @@ const COMMANDS = [
     ["/azimut:convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
   [say("Settings, for all your projects", "Réglages, pour tous tes projets"), [
     ["/azimut theme <neon|graphite>", say("The look of the pages.", "L'apparence des pages.")],
+    ["/azimut autopilot <on|off>", say("On this machine, never ask before going on.", "Sur cette machine, continuer sans jamais demander.")],
     ["/azimut lang <en|fr>", say("The language of the interface.", "La langue de l'interface.")]]],
 ];
 const lines = (title, list, className = "") => el("section", "", { className }, el("h3", title),

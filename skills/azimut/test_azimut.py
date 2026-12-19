@@ -18,6 +18,7 @@ from azimut import (
     speak,
     suggest,
     summarize,
+    upcoming,
     write_all,
 )
 
@@ -340,6 +341,85 @@ def check_commands(repo: Repo) -> None:
     expect("/azimut release <x.y>", ("c", "idea"))
 
 
+def check_autopilot(repo: Repo) -> None:
+    """It goes from feature to feature, skips what waits for the user, and ends."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+
+    def write(top: str, **features: str) -> None:
+        (repo.root / "roadmap.toml").write_text(
+            top + "".join(
+                f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+                for name, status in features.items()
+            )
+        )  # fmt: skip
+
+    def expect(wanted: str | None, **features: str) -> None:
+        write("", **features)
+        found = upcoming(summarize(build(repo.root)[0]))
+        assert found == wanted, (found, wanted, features)
+
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    question = "## To decide\n- which one?\n"
+    (sheets / "open.md").write_text(question)
+    (sheets / "ready.md").write_text("## Decisions\n- one\n")
+    (sheets / "stuck.md").write_text(f"## Decisions\n- one\n\n{question}")
+    # points left open before the discussion are what it settles, later they wait
+    expect("/azimut:discuss open", open="planned", ready="planned")
+    expect("/azimut start ready", open="active", ready="planned")
+    expect("/azimut start ready", stuck="planned", ready="planned")
+    expect("/azimut start ready", stuck="active", idea="idea", ready="planned")
+    expect("/azimut:discuss idea", stuck="active", idea="idea")
+    expect(None, stuck="active", open="done", ready="retired")
+    # however the question is written, it waits: the same command again would never end
+    for text in ("1. which one?", "* which one?", "Which one?\nThis or that."):
+        (sheets / "asked.md").write_text(f"## To decide\n\n{text}\n\n## Steps\n- [ ] a\n")
+        expect(None, asked="active")
+    (sheets / "empty.md").write_text("## To decide\n\n## Steps\n- [ ] one\n")
+    expect("/azimut start empty", empty="active")
+    (sheets / "alone.md").write_text("## Decided alone\n- one\n")
+    expect("/azimut start alone", alone="planned")
+    # parked during its discussion: it waits, then the discussion goes on, not the build
+    expect(None, stuck="idea")
+    expect("/azimut:discuss ready", ready="idea")
+    # a fix the user began on a delivered feature is theirs to finish
+    repo.git("checkout", "-b", "fix/ready_zoom")
+    repo.commit("fix(ready): a try")
+    repo.git("checkout", "dev")
+    expect(None, ready="done")
+    expect(None)
+
+    script = Path(__file__).with_name("azimut.py")
+
+    def run(*args: str) -> str:
+        command = [sys.executable, str(script), str(repo.root), *args]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+    write("", stuck="active")
+    assert run("--next") == "Nothing left that can move without you\n"
+    (sheets / "stuck.md").write_text(
+        "## Decided alone\n\n- **SQLite** : one user,\n  one file. Set aside: `Postgres`\n"
+        "  - no server\n- **No login**\n\n## Edge cases\n- not this one\n"
+    )
+    assert "Autopilot" not in run("--progress")
+    run("--autopilot", "on")
+    text = run("--progress")
+    assert "Autopilot: on, for this machine" in text, text
+    assert (
+        "\nDecided without you\n  stuck            stuck\n"
+        "    - SQLite : one user, one file. Set aside: Postgres - no server\n    - No login\n"
+    ) in text, text
+    assert "not this one" not in text, text
+    write("autopilot = false\n", stuck="active")
+    assert "Autopilot" not in run("--progress"), "the project beats the machine"
+    run("--autopilot", "off")
+    write("autopilot = true\n", stuck="active")
+    assert "Autopilot: on, for this project" in run("--progress")
+    write('autopilot = "no"\n', stuck="active")
+    assert "Autopilot" not in run("--progress"), "only true turns it on"
+
+
 def check_mistakes(repo: Repo) -> None:
     """A mistake in the roadmap is reported, not a crash."""
     (repo.root / "roadmap.toml").write_text(
@@ -371,6 +451,7 @@ if __name__ == "__main__":
         check_progress_midway,
         check_progress_unmerged,
         check_commands,
+        check_autopilot,
         check_mistakes,
     ):
         with tempfile.TemporaryDirectory() as temporary:

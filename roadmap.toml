@@ -92,6 +92,15 @@ goal = "Find the command you need without leaving the page, and copy it."
 parent = "pages"
 
 [[feature]]
+id = "autopilot"
+title = "Steps in a row, and an autopilot"
+area = "work"
+status = "done"
+delivered = 2026-12-19
+goal = "Type one command and have a feature built, tried and merged, or the whole roadmap while you are away."
+parent = "agents"
+
+[[feature]]
 id = "paseo"
 title = "Project page in Paseo"
 area = "see"
@@ -114,3 +123,11 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
+
+[[feature]]
+id = "model_roles"
+title = "A model for each role"
+area = "work"
+status = "planned"
+goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+parent = "paseo_worktree"

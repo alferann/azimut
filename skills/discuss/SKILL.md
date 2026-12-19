@@ -12,6 +12,8 @@ Find the feature with `python3 ${CLAUDE_SKILL_DIR}/../azimut/azimut.py <project>
 description. Nothing given : propose, with AskUserQuestion, the next planned features without `Decisions` and the ones with open points. Nothing
 matches : it is a new idea, add it. The sheet's format, the git rules and when an agent is worth it are in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`.
 
+In autopilot (*Autopilot* in the same file), nobody answers: take in 4 the option you would recommend, write it under `Decided alone`, write a short sheet even for a small feature, skip 5, and do not ask for the go in 7.
+
 1. **Read first** : the sheet, its neighbours in the roadmap, the code concerned. Never ask what they answer. Check
    on the web only what the design depends on (a tool's real capability, how the best products solve it). Wide code or several outside
    questions : readers and researchers in parallel, while you go on.
