@@ -48,7 +48,7 @@ feature it grows from, possibly in another part), `review` (one text or a list: 
 
 ## Sheet
 
-Short, in the project's language, no personal data, no secret. Only the sections that have something to say, in this order:
+Short, in the project's language, no personal data, no secret (nor in `roadmap.toml`, `AGENTS.md` or a commit message, whatever the user's description says). Only the sections that have something to say, in this order:
 `Flow`, `Done when`, `Decisions` (each with its reason), `Decided alone` (autopilot only), `Edge cases`, `To decide`, `Steps` (`- [ ]`, large features only), `Out of scope`,
 `Where in the code`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Décidé seul`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
 `Repères dans le code`. Once delivered, it shrinks to what it does, the decisions, what was set aside and where the code is. A planned
@@ -83,6 +83,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
   that needs more means the sheet is not ready.
 - **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
   how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
+  But a fix that touches what *Security* lists, whoever asked for it, always goes back to the reviewer for security, even after its PASS: nothing is merged that it has not read.
   Small features do without them: you write the test yourself, with the code. Except the reviewer for security, whenever *Security* is concerned.
 - **Builder** : alone on the feature's branch, it ticks its step and writes its decisions in the sheet. In a worktree, it leaves the sheet alone: the main conversation merges one branch at a
   time, runs the tests after each and ticks.
@@ -117,7 +118,7 @@ not the tester, ask them only for what no tool reaches, and say what that is. Fu
 data only), `status = "done"` and `delivered`, `review` removed if settled, `Decided alone` kept until the user has seen it, commit, merge `--no-ff` into `dev`, delete the branch.
 A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`.
 If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, in the same commit, before the merge, the sheet of `security_review` gets the unticked step
-"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; each finding becomes a step". If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, so that it comes once, after the others.
+"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; each finding becomes a step"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
@@ -129,10 +130,10 @@ yourself: did the method slow this release down or let something through? If so,
 It holds in every mode. A first version is small in features, never in protection.
 
 - **As soon as a feature touches** login, permissions, secrets, personal data, money, encryption, the network, or files and commands built from input, its sheet says: what is protected, from whom, how, and what is not.
-- **Cryptography** : never home-made. A maintained library, checked in its current docs, and first its ready-made recipes, which handle the nonce themselves (libsodium, age, Fernet); failing that AES-GCM or XChaCha20-Poly1305, with a nonce never
-  used twice. Argon2id (scrypt failing that) for passwords and for keys drawn from them, with a random salt for each. The system's secure random generator, secrets compared in constant time, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
+- **Cryptography** : never home-made. A maintained library, checked in its current docs, and first a recipe that handles the nonce itself (age, Fernet, `crypto_secretstream` of libsodium, `SecretBox.encrypt` of PyNaCl without a nonce); failing that AES-GCM or XChaCha20-Poly1305. Wherever you
+  give the nonce, `crypto_secretbox_easy` included, it is never used twice with the same key. Argon2id (scrypt failing that) for passwords and for keys drawn from them, with a random salt for each. The system's secure random generator, secrets compared in constant time, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
 - **Keys and secrets** : never in the code, git, logs, messages, command-line arguments or the sheets. The sheet says where a key lives, who can read it, and **what is lost with it**: that one is always told to the user.
-- **Exposure** : listen on `127.0.0.1`, unless the feature needs another device: then HTTPS, on a private network too (Tailscale gives certificates), a login in every case, tried from another address than `localhost`, and it is told to the user. Nothing is opened to the Internet in autopilot. Smallest permissions, inputs checked
+- **Exposure** : listen on `127.0.0.1` and refuse an unknown `Host` header, or any page the user visits could read the app; unless the feature needs another device: then HTTPS, on a private network too (Tailscale gives certificates, but the name of the machine is then public for good: in autopilot, park it), a login in every case, tried from another address than `localhost`, and it is told to the user. Nothing is opened to the Internet in autopilot. Smallest permissions, inputs checked
   where they come in, few dependencies, at a version with no known hole.
 - **Web** : rights checked by the server at every request, for this very object; session cookies `HttpOnly`, `Secure`, `SameSite`; protection against CSRF; text of users escaped where it is shown; login attempts limited.
 - **Proof** : a test for each protection (wrong password, altered data, someone else's data), and a second `azimut:reviewer` for security at each delivery.
@@ -166,10 +167,13 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
 **At the end** : what was delivered and how to try it, in one command; what is protected, how, and what is not; how many choices wait for the user, the three that matter most; what needs them; what is on `dev` and not released. Not the whole
 list: it is gone through in the review.
 
-**Review**, when the user comes back (`/azimut:progress`) : one feature at a time, in the order of the roadmap, those with `Decided alone`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
+**Review**, when the user comes back (`/azimut:progress`) : first, an interrupted step (files not committed on the branch of an active feature) is finished and committed by a builder, as in *Start*; files anywhere else are the user's, ask.
+Only then go to `dev`. One feature at a time, in the order of the roadmap, those with `Decided alone`; for an active feature, read the sheet of its branch, which may say more than the one of `dev`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
 their reason and what was set aside, security first. Ask with AskUserQuestion what they keep, change or drop, and listen: this is where the project becomes theirs.
 Kept: the line moves to `Decisions`. Changed, or a choice taken out: the new decision is written in `Decisions`, what is to be done becomes an unticked step, and the feature goes back to `active` without `delivered`, otherwise nothing would build it; a large
 change is a feature of its own. The whole feature dropped: the same, with the step "take its code out"; *Deliver* then makes it `retired`. In every case the line leaves `Decided alone`.
+A feature not started (no commit, no branch) has nothing to undo: changed, its sheet is corrected and its status stays; dropped, it is `retired` at once.
+An active feature with a branch is answered on that branch, then its sheet goes to `dev` the way rule 6 brings a parked one: written on one side only, the answer would come back as a conflict.
 Commit `docs(roadmap): review <id>` on `dev` before the next one, so that a review stopped halfway goes on where it was. At the end: what lies in `Out of scope` of the first sheet, what the user wants next, then `/azimut auto` or `start` builds it.
 
 ## End of a cycle
