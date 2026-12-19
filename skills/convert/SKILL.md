@@ -11,7 +11,7 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 
 1. **Check the ground** : uncommitted work, another session at work there (stop and say so), branches, what is on the server, existing git hooks, whether
    the repository is public. Work on a `feature/roadmap` branch.
-2. **Read** : README, CLAUDE.md, the code's structure, `git log` by scope and by period. With GSD, `.planning/` : ROADMAP, STATE (blockers), REQUIREMENTS (v2,
+2. **Read** : README, `AGENTS.md`, `CLAUDE.md`, the code's structure, `git log` by scope and by period. With GSD, `.planning/` : ROADMAP, STATE (blockers), REQUIREMENTS (v2,
    out of scope), todos, deferred items, reviews, the CONTEXT of each phase. Large project : one reader per part, each returning its features, the decisions worth
    keeping and the concerns still open, never the files themselves.
 3. **Propose the parts**, two to six, as the user would name them, and the features in each : one per capability, not per phase, oversized ones split. Ask
@@ -19,7 +19,8 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 4. **Write** `roadmap.toml`, old commit scopes or phase numbers in `scopes`, and a sheet for what is active, planned, or carries decisions worth keeping. A few lines
    each. Concerns go to `review` only after checking in the code that they are still true.
 5. **Pictures** for the visible features, from a throwaway copy with fake data.
-6. **Switch** : `azimut.py --hook`, and the method's section in `CLAUDE.md` in place of the old ones (keep a copy of the old file). Planning files stay untouched until the user
+6. **Switch** : `azimut.py --hook`, and the method's section in `AGENTS.md` in place of the old ones (keep a copy of the old file). Instructions still in
+   `CLAUDE.md` : propose to move them to `AGENTS.md`, which every harness reads; both together, Claude Code reads only `CLAUDE.md` unless `/config`, *Project instructions*, says otherwise. Planning files stay untouched until the user
    validates, then are archived.
 7. **Check** : `azimut.py --check` clean, test suite green, commit. Open the page and report what the conversion turned up : unpushed work, stale branches, open
    concerns. Merge into `dev` when the user agrees. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,

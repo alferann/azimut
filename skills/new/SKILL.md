@@ -7,7 +7,21 @@ argument-hint: "[the idea, in a few words]"
 # Azimut : new
 
 From an idea to a repository where the first feature can start, in one conversation. The formats, the git rules and when an agent is worth it are in
-`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first. The user's CLAUDE.md says where projects live and how they are named.
+`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first. The user's own instructions (`~/.claude/CLAUDE.md`, `AGENTS.md`) say where projects live and how they are named.
+
+## In autopilot
+
+With `/azimut auto <description>`, nobody answers and the description is the brief. The same steps, without their questions, for an MVP: the fewest features that make the description true from one end to the other.
+
+- Step 2 : answer yourself, as the person who wrote the description would. Name who it is for, and what is sensitive (*Security* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`). Skip the ideas they did not mention.
+- Step 3 : the base you would recommend, the one with the fewest pieces.
+- Step 4 : two to six features, all `planned`, in order, each with a sheet. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each.
+- Step 5 : a new folder, never one that already holds something. No remote repository.
+- What you chose for the whole project (name, base, storage, hosting, protection) goes in `Decided alone` of the first sheet, and each feature has a line there that says why it exists.
+- Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left. Then one `azimut:reviewer` for security on the whole project, from its first commit, since a hole often lies between two features.
+  Settle what it finds, in a `fix/` branch.
+
+## Steps
 
 1. **Listen** : take the idea in the user's words. Look for a note they already have about it and for what already exists, theirs or
    others': say so plainly if a tool already does the job.
@@ -19,7 +33,9 @@ From an idea to a repository where the first feature can start, in one conversat
 4. **Draw the roadmap** : the parts the user thinks in, then the features in order, the first one small and usable from end to end, the rest as `idea`. Show
    the list, adjust, then write `roadmap.toml` and the first feature's sheet.
 5. **Lay the ground**, after the user's go : the folder, `git init` with `main` and `dev`, `.gitignore` (secrets, and Claude's files if the user keeps them out), a short
-   `CLAUDE.md` (context, constraints, test command, "Method: Azimut, see /azimut"), the skeleton with one passing test and one command that runs everything.
+   `AGENTS.md` (context, constraints, how to run and test, what is sensitive, "Method: Azimut, see /azimut"), the skeleton with one passing test and one command that runs everything.
+   Never a `CLAUDE.md`: every harness reads `AGENTS.md`, Claude Code from 2.1.277. But it ignores it when a `CLAUDE.md` exists in a folder above: in that case tell the user, once, to choose
+   "CLAUDE.md and AGENTS.md" in `/config`, *Project instructions*.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
 6. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
    `/azimut:discuss <first feature>`.

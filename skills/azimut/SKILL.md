@@ -1,7 +1,7 @@
 ---
 name: azimut
 description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
-argument-hint: "[all | idea <text> | start <feature> | auto [feature] | autopilot <on|off> | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
+argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the description of a new project] | autopilot <on|off> | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
 ---
 
 # Azimut
@@ -24,6 +24,8 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
+- `/azimut auto <description>` : where there is no project yet, creates it and builds its MVP. Follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
+  a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
@@ -75,7 +77,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | Build | several builders at once, each in its own worktree | the steps share no file and have nothing left to decide |
 | Deliver | `azimut:tester`, who tries the feature and writes the missing tests | every medium or large feature |
 | Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature |
-| Deliver | a second `azimut:reviewer`, for security | login, money, personal data, public exposure |
+| Deliver | a second `azimut:reviewer`, for security | what *Security* lists, whatever the size of the feature |
 
 - **Brief** : the sheet, the files that matter, what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
   that needs more means the sheet is not ready.
@@ -118,7 +120,20 @@ if the repository works that way), annotated tag `vX.Y`, merge `main` back into 
 then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
 yourself: did the method slow this release down or let something through? If so, propose one change to it.
 
+## Security
+
+It holds in every mode. A first version is small in features, never in protection.
+
+- **As soon as a feature touches** login, permissions, secrets, personal data, money, encryption, the network, or files and commands built from input, its sheet says: what is protected, from whom, how, and what is not.
+- **Cryptography** : never home-made. A maintained library and its high-level functions, checked in its current docs: authenticated encryption (AES-GCM, XChaCha20-Poly1305) with a nonce never used twice, Argon2id (scrypt failing that) for passwords
+  and for keys drawn from them, the system's secure random generator, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
+- **Keys and secrets** : never in the code, git, logs, messages, command-line arguments or the sheets. The sheet says where a key lives, who can read it, and **what is lost with it**: that one is always told to the user.
+- **Exposure** : listen on `127.0.0.1`, smallest permissions, inputs checked where they come in, few dependencies, at a version with no known hole.
+- **Proof** : a test for each protection (wrong password, altered data, someone else's data), and a second `azimut:reviewer` for security at each delivery.
+
 ## Autopilot
+
+Its purpose: a first version that works, so that the user has something real to discuss and change. Between two good answers, take the simplest and the easiest to undo.
 
 On with `/azimut auto`, for that run. Otherwise `/azimut start` and `/azimut deliver` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
 
@@ -128,20 +143,25 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    branch of an active feature are an interrupted step: finish it first, see *Start*. Anywhere else they belong to the user: stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, **run from `dev`**, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.
-3. **Delivered** : merge into `dev`, then `git push origin dev`. Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
+3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
 4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend. A small feature gets a sheet too, of a few lines: without one, it would be discussed for ever.
    Ideas of your own are not added to the roadmap. Going from `idea`, set `status = "planned"`.
 5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
-   Details nobody would ask about stay in `Decisions`.
-6. **Park** what needs the user (a choice missing while building, a real device, an account, a secret, money, something that cannot be undone, a check failing a third time): write the question in `To decide`, as a `- ` point with the
+   A feature that you invented has a line that says why it exists. Security choices come first, marked `**Security, ...**`. Details nobody would ask about stay in `Decisions`.
+6. **Park** what needs the user (a choice missing while building, a real device, an account, a real secret or key, real money or personal data, something that cannot be undone, a check failing a third time): write the question in `To decide`, as a `- ` point with the
    option you recommend, and commit it on the branch with what works. Merge `dev` into the branch, then bring the sheet to `dev` (`git checkout dev`, `git checkout <branch> -- roadmap/<id>.md`), commit `docs(roadmap): park <id>`, push `dev`,
    and **merge `dev` into the branch once more**: without that, git brings the question back after the user has answered it. Then the next feature. During a discussion there is no branch yet: write the question straight on `dev`, with a
    `Decisions` section, even if all it says is why it waits, and `status = "idea"`, so that the discussion is finished before anything is built. `--next` skips the feature until the point is gone; `To decide` goes when it is empty.
    A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and write the question directly in the sheet of `dev`: copying the one of the branch would erase an answer.
 7. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
 
-**At the end, or when the user comes back** : what was delivered; the choices made alone, feature by feature, each with its reason and what was set aside; what waits for them; what is on `dev` and not released.
-For each choice, the user agrees (the line moves to `Decisions`) or not (it becomes a `fix/` or a feature). The section goes when it is empty.
+**At the end** : what was delivered and how to try it, in one command; what is protected, how, and what is not; how many choices wait for the user, the three that matter most; what needs them; what is on `dev` and not released. Not the whole
+list: it is gone through in the review.
+
+**Review**, when the user comes back (`/azimut:progress`) : one feature at a time, in the order of the roadmap, those with `Decided alone`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
+their reason and what was set aside, security first. Ask with AskUserQuestion what they keep, change or drop, and listen: this is where the project becomes theirs.
+Kept: the line moves to `Decisions`. Changed: the new decision is written in `Decisions`, with what is to be done as an unticked step, or as a feature if it is large. Dropped: the feature is `retired`, and a feature removes its code.
+Commit `docs(roadmap): review <id>` on `dev` before the next one, so that a review stopped halfway goes on where it was. At the end: what lies in `Out of scope` of the first sheet, what the user wants next, then `/azimut auto` or `start` builds it.
 
 ## End of a cycle
 
