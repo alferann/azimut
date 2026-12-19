@@ -26,7 +26,7 @@
   #now > :nth-child(3) { --tint: var(--review); }
 
   /* small capitals above the values */
-  :is(h4.cap, #now h3, #side h3, #commands h3, .panel > header .mono) { display: block; margin: 0 0 8px; font: 600 11px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+  :is(h4.cap, #now h3, :is(#key, #side) h3, #commands h3, .panel > header .mono) { display: block; margin: 0 0 8px; font: 600 11px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
   .panel > header .mono { margin: 0; }
   .score { font: 13px var(--label); color: var(--ink-2); }
   .score b { font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
@@ -93,5 +93,14 @@
     #progress { margin-top: 0; }
     nav { justify-self: stretch; }
     nav button { flex: 1; padding-inline: 6px; text-align: center; }
+  }
+  @media (max-width: 520px) {
+    h1 { font-size: 23px; }
+    :is(#now > div, #parts > section, #rows a) { padding: 14px; }
+    #choices { gap: 6px; }
+    #choices button { padding-inline: 9px; }
+    dialog { border-radius: 0; }
+    nav button { flex: auto; }
+    #parts > section { grid-template-columns: minmax(0, 1fr); }
   }
 }

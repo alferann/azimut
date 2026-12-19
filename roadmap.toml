@@ -41,7 +41,7 @@ parent = "git_rules"
 id = "pane"
 title = "Pane beside the chat"
 area = "see"
-status = "done"
+status = "retired"
 delivered = 2026-12-16
 goal = "Keep the roadmap in view while working in Claude Code."
 parent = "pages"
@@ -109,12 +109,38 @@ goal = "Describe a project, come back to a first version that works, and go thro
 parent = "autopilot"
 
 [[feature]]
+id = "agents_md"
+title = "One file of instructions for every agent"
+area = "work"
+status = "done"
+delivered = 2026-12-19
+goal = "Have every project give its instructions in AGENTS.md, which all harnesses read, without converting them by hand."
+parent = "commands"
+
+[[feature]]
 id = "paseo"
 title = "Project page in Paseo"
 area = "see"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "Follow and steer a project without leaving Paseo, on a wide screen, a side panel or a phone."
 parent = "pages"
+
+[[feature]]
+id = "project_choices"
+title = "What an update asks of each project"
+area = "work"
+status = "planned"
+goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
+parent = "agents_md"
+
+[[feature]]
+id = "model_roles"
+title = "A model for each role"
+area = "work"
+status = "planned"
+goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+parent = "project_choices"
 
 [[feature]]
 id = "paseo_projects"
@@ -131,11 +157,3 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
-
-[[feature]]
-id = "model_roles"
-title = "A model for each role"
-area = "work"
-status = "planned"
-goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
-parent = "paseo_worktree"

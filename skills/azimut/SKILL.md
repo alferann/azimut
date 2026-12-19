@@ -29,7 +29,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
-- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
+- `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages and the messages. It belongs to the user, not to the project;
   the switch at the top of a page only lasts for that visit.
 - `/azimut theme <neon|graphite>` : run `azimut.py --theme <neon|graphite>`, the look of the pages, also the user's own. Then run `azimut.py` again to show it.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
@@ -100,6 +100,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - Deployed projects : `release/x.y`, short-lived, from `dev`, checked in pre-production, fixes only. Others :
   release straight from `dev`.
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
+- `CLAUDE.md` staged as renamed to `AGENTS.md` : the hook that starts a session did it, it is nobody's work in progress. Commit it alone before anything else: `git commit -m "chore: move the instructions of agents to AGENTS.md" -- CLAUDE.md AGENTS.md`.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
 **Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it** (an

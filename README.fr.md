@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="Logo d'Azimut : une branche qui quitte la ligne principale, et l'angle entre les deux" width="96">
+
 # Azimut
 
 [English](README.md) · **Français**
@@ -19,6 +21,14 @@ Dans une session Claude Code :
 
 Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous Linux pour l'instant.
 
+Avec [Paseo](https://paseo.sh) (0.21.5 ou plus récent), la page est aussi un onglet à côté de tes agents. Sur chaque machine où tourne un daemon Paseo :
+
+```bash
+paseo plugin install github:alferann/azimut:paseo
+```
+
+Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci ne fait que lire tes projets. Il lui faut aussi git et Python sur cette machine.
+
 ## Commandes
 
 | Commande | Ce qu'elle fait |
@@ -37,7 +47,6 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut:new` | Crée un projet à partir de zéro |
 | `/azimut:convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
-| `/azimut-pane` | Affiche la roadmap dans un panneau à côté du chat |
 
 Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fiche affiche la commande à copier.
 
@@ -58,6 +67,9 @@ vraies clés ou le vrai argent t'attendent toujours. C'est une première version
 
 Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` en haut de `roadmap.toml` pour un projet (`false` en protège un). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
+
+**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
+avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
 
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
 
@@ -81,7 +93,8 @@ Les images sont en anglais, mais l'interface existe aussi en français.
 
 ![Fiche d'une feature](docs/sheet.webp)
 
-**Le panneau** (`/azimut-pane`) garde l'essentiel à côté du chat. Un clic sur une feature l'ouvre, et son bouton écrit la bonne commande dans ton invite, sans l'envoyer.
+**Dans Paseo**, l'onglet **Azimut** montre la même page, en onglet, dans le panneau latéral ou sur un téléphone, aux couleurs de Paseo. Un clic sur une commande l'écrit dans l'invite de l'agent à l'écran, sans l'envoyer, et la page suit le travail sans te
+faire perdre ta place. Après un `/clear`, *Azimut : commande suivante*, dans la recherche (`Ctrl+K`), écrit celle qui vient ensuite.
 
 ## Ce qui est écrit dans ton projet
 
@@ -113,15 +126,15 @@ Les dates, les versions et ce qui est en production ne s'écrivent jamais à la 
 
 ## Langue
 
-Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
+Les pages et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
 le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Thèmes
 
-**Neon**, celui par défaut, est celui des images ci-dessus. **Graphite** est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. `/azimut theme graphite` le
-fixe pour tous tes projets ; le bouton en haut à droite d'une page l'essaie le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
+**Graphite**, celui des images ci-dessus, est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. **Neon**, ci-dessous, est celui par défaut.
+`/azimut theme graphite` choisit Graphite pour tous tes projets ; le bouton en haut à droite d'une page essaie l'autre le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
 
-![Le même projet avec le thème Graphite](docs/graphite.webp)
+![Le même projet avec le thème Neon](docs/neon.webp)
 
 ## Git
 
@@ -160,7 +173,8 @@ python3 skills/azimut/azimut.py <projet>           # la page
 python3 skills/azimut/azimut.py <dossier> --all    # tous les projets d'un dossier
 python3 skills/azimut/azimut.py <projet> --check   # ce qui ne concorde pas
 python3 -B skills/azimut/test_azimut.py            # les tests
-claude plugin test .                             # les tests du panneau
+python3 -B skills/azimut/test_widths.py            # la page à toutes les largeurs, il faut Chrome
+npm --prefix paseo install && npm --prefix paseo test  # le plugin Paseo, il faut Node 24
 ```
 
 Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude te répond dans la tienne.
@@ -168,7 +182,7 @@ Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude
 ## Merci
 
 À [GSD](https://github.com/open-gsd/gsd-core), pour la discussion avant le code et les décisions écrites, et à
-[claude-factory](https://github.com/kazax-inc/claude-factory), pour l'essai préalable de l'hypothèse risquée, le squelette qui tourne, le relecteur séparé de l'auteur et le panneau.
+[claude-factory](https://github.com/kazax-inc/claude-factory), pour l'essai préalable de l'hypothèse risquée, le squelette qui tourne, le relecteur séparé de l'auteur et la roadmap à côté du chat.
 
 ## Licence
 
