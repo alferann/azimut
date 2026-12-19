@@ -1,7 +1,7 @@
 ---
 name: azimut
-description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, or starts, delivers or releases a feature. To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
-argument-hint: "[all | idea <text> | start <feature> | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
+description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
+argument-hint: "[all | idea <text> | start <feature> | auto [feature] | autopilot <on|off> | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
 ---
 
 # Azimut
@@ -23,6 +23,8 @@ Nothing else is written: no phase folder, no state file, no report.
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
+- `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
+- `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
 - `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages, the pane and the messages. It belongs to the user, not to the project;
@@ -33,7 +35,7 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## roadmap.toml
 
-At the top: `project` and `summary`.
+At the top: `project`, `summary`, and `autopilot` if the project has its own choice.
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 
@@ -45,8 +47,8 @@ feature it grows from, possibly in another part), `review` (one text or a list: 
 ## Sheet
 
 Short, in the project's language, no personal data, no secret. Only the sections that have something to say, in this order:
-`Flow`, `Done when`, `Decisions` (each with its reason), `Edge cases`, `To decide`, `Steps` (`- [ ]`, large features only), `Out of scope`,
-`Where in the code`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
+`Flow`, `Done when`, `Decisions` (each with its reason), `Decided alone` (autopilot only), `Edge cases`, `To decide`, `Steps` (`- [ ]`, large features only), `Out of scope`,
+`Where in the code`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Décidé seul`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
 `Repères dans le code`. Once delivered, it shrinks to what it does, the decisions, what was set aside and where the code is. A planned
 feature counts as ready when its sheet has a `Decisions` section.
 
@@ -56,7 +58,7 @@ feature counts as ready when its sheet has a `Decisions` section.
 | --- | --- |
 | Fix or small feature | branch, code, tests, merge |
 | Medium feature | discuss, build, tester and reviewer |
-| Large feature | discuss, split, `Steps` in the sheet, built one by one or in parallel, tester and reviewer |
+| Large feature | discuss, split, `Steps` in the sheet, one fresh builder per step, tester and reviewer |
 
 Tick the `Steps` as they are done, in the same commit. A decision made while building goes into the sheet at once.
 
@@ -69,7 +71,8 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | --- | --- | --- |
 | Discuss, convert | one reader per area of the code (`Explore`) | more than a handful of files |
 | Discuss, new | one researcher per question, in parallel | the design hangs on several outside facts |
-| Build | one builder per step, each in its own worktree | two steps or more share no file and have nothing left to decide |
+| Build | `azimut:builder`, a fresh one per step, one after the other on the feature's branch | the sheet has `Steps` |
+| Build | several builders at once, each in its own worktree | the steps share no file and have nothing left to decide |
 | Deliver | `azimut:tester`, who tries the feature and writes the missing tests | every medium or large feature |
 | Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature |
 | Deliver | a second `azimut:reviewer`, for security | login, money, personal data, public exposure |
@@ -79,8 +82,9 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
   how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
   Small features do without them: you write the test yourself, with the code.
-- **Builder** : commits on its own branch, touches neither `roadmap.toml` nor the sheets. The main conversation merges one branch at a time and runs the tests after each.
-- **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user.
+- **Builder** : alone on the feature's branch, it ticks its step and writes its decisions in the sheet. In a worktree, it leaves the sheet alone: the main conversation merges one branch at a
+  time, runs the tests after each and ticks.
+- **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user (in autopilot, park the feature).
 - One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.
 
 ## Git
@@ -94,21 +98,48 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - Deployed projects : `release/x.y`, short-lived, from `dev`, checked in pre-production, fixes only. Others :
   release straight from `dev`.
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
-- Pushing, tagging, deploying, and merging into `main` always wait for the user's go. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
+- Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
-**Start** : clean tree, branch from `dev`, `status = "active"`, sheet ready. On a feature already active, go on at the first unticked step.
+**Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch and go on at the
+first unticked step. One command goes to the end, with no `/clear` and no question between two steps:
 
-**Deliver** : check every line of `Done when`, full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
-data only), `status = "done"` and `delivered`, `review` removed if settled, commit, merge `--no-ff` into `dev`, delete the branch.
+1. For each unticked step, launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests. Without `Steps`, build it yourself.
+2. When it returns, do not take its word: `git log` and `git status`, the suite run by you, the step ticked, its decisions in the sheet. Say one line to the user, then go on with the next step.
+3. `BLOCKED` : ask the user with AskUserQuestion, write the answer in `Decisions`, launch a new builder. A step that only the user can do (a real device, an account) waits: do the others first.
+4. All steps ticked : go on with **Deliver**. A step still waits for the user : stop there and say exactly what to do.
+
+**Deliver** : check every line of `Done when` by using the feature yourself, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface): the user is
+not the tester, ask them only for what no tool reaches, and say what that is. Full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
+data only), `status = "done"` and `delivered`, `review` removed if settled, `Decided alone` kept until the user has seen it, commit, merge `--no-ff` into `dev`, delete the branch.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
 then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
 yourself: did the method slow this release down or let something through? If so, propose one change to it.
 
+## Autopilot
+
+On with `/azimut auto`, for that run. Otherwise `/azimut start` and `/azimut deliver` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
+
+Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
+
+1. `git fetch`, then `dev` brought up to date with `--ff-only`. Files not committed that are not yours: stop, they belong to the user.
+2. The feature asked for, then whatever `azimut.py --next` says, **run from `dev`**, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
+3. **Delivered** : merge into `dev`, then `git push origin dev`. Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge, run the tests, once; then leave it and say so.
+4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend. Ideas of your own are not added to the roadmap. Going from `idea`, set `status = "planned"`.
+5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
+   Details nobody would ask about stay in `Decisions`.
+6. **Park** what needs the user (a choice missing while building, a real device, an account, a secret, money, something that cannot be undone, a check failing a third time): commit what works on the branch,
+   write the question in `To decide` with the option you recommend, then bring the sheet to `dev` (`git checkout <branch> -- roadmap/<id>.md`), commit `docs(roadmap): park <id>`, push `dev`, and go on with the next feature. `--next`
+   skips it until the point is gone.
+7. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
+
+**At the end, or when the user comes back** : what was delivered; the choices made alone, feature by feature, each with its reason and what was set aside; what waits for them; what is on `dev` and not released.
+For each choice, the user agrees (the line moves to `Decisions`) or not (it becomes a `fix/` or a feature). The section goes when it is empty.
+
 ## End of a cycle
 
-A cycle ends when a sheet is written, a step or a feature is delivered, a version is released, a project is created or converted. A long conversation costs more and
+A cycle ends when a sheet is written, a feature is delivered, a version is released, a project is created or converted. A long conversation costs more and
 remembers worse, and everything that matters is in the files, so the next cycle starts clean. Always end with this, in the user's language:
 
 1. **Check that nothing lives only in the conversation** : decisions in the sheet, steps ticked, ideas in `roadmap.toml`, work committed. Put right what is missing first.
@@ -116,4 +147,4 @@ remembers worse, and everything that matters is in the files, so the next cycle 
    (`azimut.py --progress` gives it).
 
 Never advise `/clear` while something is uncommitted or undecided : say what is missing instead. If a conversation drags on in the middle of a feature, propose the same at
-the next ticked step : `/clear`, then `/azimut:progress` picks the work up.
+the next ticked step : `/clear`, then `/azimut:progress` picks the work up. Never between two steps otherwise: `start` goes on by itself, and in autopilot there is no one to type it.
