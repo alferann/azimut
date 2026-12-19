@@ -13,16 +13,25 @@ From an idea to a repository where the first feature can start, in one conversat
 
 With `/azimut auto <description>`, nobody answers and the description is the brief. The same steps, without their questions, for an MVP: the fewest features that make the description true from one end to the other.
 
-- **Begin with a mark** : `azimut-mvp-` and the first 12 characters of the SHA-256 of the description, as it was typed. Look for that exact mark in the `AGENTS.md` of this folder, then of the folders where projects live. Found: that project was interrupted, go on
-  there, and what is not committed in it is yours. Otherwise create the folder now, never one that already holds something, with `git init` and an `AGENTS.md` whose last line is the mark, committed on `main` before anything else, then `dev`. That line stays when
-  the file is written in full, until the MVP is delivered. No remote repository.
+- **Begin with a mark** , drawn from the words of the description, whatever its spaces, quotes and capitals. Always with this command:
+
+  ```bash
+  python3 -c 'import hashlib,re,sys; print("azimut-mvp-" + hashlib.sha256(" ".join(re.findall(r"\w+", sys.stdin.read().lower())).encode()).hexdigest()[:12])' <<'END'
+  <description>
+  END
+  ```
+
+  Look for it in the `AGENTS.md` of this folder, then of the folders where projects live. Found: go on there; while its MVP is not finished, what is not committed in it is yours. Otherwise create the folder now, never one that already
+  holds something, with `git init` and an `AGENTS.md` whose last line is the mark, committed on `main` before anything else, then `dev`. That line stays for good. No remote repository.
 - Step 2 : answer yourself, as the person who wrote the description would. Name who it is for, and what is sensitive (*Security* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`). Skip the ideas they did not mention.
 - Step 3 : the base you would recommend, the one with the fewest pieces.
 - Step 4 : two to six features, all `planned`, in order, each with a sheet. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each.
-  Step 5 comes first: the roadmap is committed once the skeleton runs and the hook is installed, otherwise `--next` would start a feature on nothing.
+  Commit it with step 5, not before: the skeleton runs, `roadmap.toml` and the sheets are written, the hook is installed (it needs that file), then the commit. Otherwise `--next` would start a feature on nothing.
 - What you chose for the whole project (name, base, storage, hosting, protection) goes in `Decided alone` of the first sheet. Each feature has, in its own sheet, a line there that says why it exists.
-- The last feature is always `security_review` : an `azimut:reviewer` for security on the whole project, not on a diff, since a hole often lies between two features, then each finding becomes an unticked step, committed before the first one is settled. As a feature with steps, nothing of
-  it is forgotten after an interruption.
+- The last feature is always `security_review`, on the whole project and not on a diff, since a hole often lies between two features. Its sheet begins with one unticked step, "read the whole project", and says how it goes, for whoever takes it up after an interruption:
+  1. an `azimut:reviewer`, not a builder, reads the whole project for security;
+  2. each finding becomes an unticked step of this sheet, on `dev` (`docs(roadmap): findings of security_review`), then `dev` is merged into the branch, before the first one is settled;
+  3. a builder for each, then the reviewer once more on the findings.
 - Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left.
 
 ## Steps

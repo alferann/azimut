@@ -24,7 +24,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
-- `/azimut auto <description>` : where there is no project yet (no `roadmap.toml` here or above, or the one this same description began), creates it and builds its MVP. Code but no `roadmap.toml` : say that `/azimut:convert` comes first, and stop. Otherwise follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
+- `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot* below. In any other project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
@@ -114,6 +114,8 @@ or change of branch, or those files end up in another feature. One command goes 
 **Deliver** : merge `dev` into the branch, so that what is tested is what `dev` will be. Check every line of `Done when` by using the feature yourself, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface): the user is
 not the tester, ask them only for what no tool reaches, and say what that is. Full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
 data only), `status = "done"` and `delivered`, `review` removed if settled, `Decided alone` kept until the user has seen it, commit, merge `--no-ff` into `dev`, delete the branch.
+A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`. If *Security* concerns the feature delivered and **another** one, `security_review`, is already `done`, that one goes back to `planned`, without `delivered`
+and with the unticked step "read the project again, with <id>": the whole was never read with it. `planned`, so that it comes once, after the others.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
@@ -145,8 +147,7 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    branch of an active feature are an interrupted step: finish it first, see *Start*. Anywhere else they belong to the user: stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, **run from `dev`**, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.
-3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). If `security_review` is already `done` and *Security* concerns this feature, it goes back to `active`
-   with the step "read the project again, since <id>": the whole was never read with it. Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
+3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
 4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend. A small feature gets a sheet too, of a few lines: without one, it would be discussed for ever.
    Ideas of your own are not added to the roadmap. Going from `idea`, set `status = "planned"`.
 5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
@@ -164,7 +165,7 @@ list: it is gone through in the review.
 **Review**, when the user comes back (`/azimut:progress`) : one feature at a time, in the order of the roadmap, those with `Decided alone`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
 their reason and what was set aside, security first. Ask with AskUserQuestion what they keep, change or drop, and listen: this is where the project becomes theirs.
 Kept: the line moves to `Decisions`. Changed, or a choice taken out: the new decision is written in `Decisions`, what is to be done becomes an unticked step, and the feature goes back to `active` without `delivered`, otherwise nothing would build it; a large
-change is a feature of its own. The whole feature dropped: the same, with the step "take its code out, then `status = "retired"`, not `done`". In every case the line leaves `Decided alone`.
+change is a feature of its own. The whole feature dropped: the same, with the step "take its code out"; *Deliver* then makes it `retired`. In every case the line leaves `Decided alone`.
 Commit `docs(roadmap): review <id>` on `dev` before the next one, so that a review stopped halfway goes on where it was. At the end: what lies in `Out of scope` of the first sheet, what the user wants next, then `/azimut auto` or `start` builds it.
 
 ## End of a cycle
