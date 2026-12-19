@@ -575,7 +575,7 @@ def command(feature: dict[str, Any]) -> str | None:
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
-    """Keep what the pane and the page of all projects show."""
+    """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "alone", "ready", "here", "unmerged", "command")  # fmt: skip
     copied = ("lang", "project", "summary", "autopilot", "areas", "to_release", "unpushed",

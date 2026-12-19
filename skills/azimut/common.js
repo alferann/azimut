@@ -60,8 +60,7 @@ const COMMANDS = [
   [say("Know where things stand", "Savoir où on en est"), [
     ["/azimut:progress", say("Where you are, in the chat, and the next command. The way back in after /clear.", "Où tu en es, dans le chat, et la commande suivante. Pour reprendre après un /clear.")],
     ["/azimut", say("Opens the page of the project.", "Ouvre la page du projet.")],
-    ["/azimut all", say("Opens the page of all your projects.", "Ouvre la page de tous tes projets.")],
-    ["/azimut-pane", say("Keeps the roadmap beside the chat.", "Garde la roadmap à côté du chat.")]]],
+    ["/azimut all", say("Opens the page of all your projects.", "Ouvre la page de tous tes projets.")]]],
   [say("Move a feature forward", "Faire avancer une feature"), [
     ["/azimut idea <text>", say("Notes an idea.", "Note une idée.")],
     ["/azimut:discuss <feature>", say("Digs into a feature before building it, and writes its sheet.", "Approfondit une feature avant de la construire, et écrit sa fiche.")],

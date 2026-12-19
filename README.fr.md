@@ -19,6 +19,14 @@ Dans une session Claude Code :
 
 Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous Linux pour l'instant.
 
+Avec [Paseo](https://paseo.sh) (0.21.5 ou plus récent), la page est aussi un onglet à côté de tes agents. Sur chaque machine où tourne un daemon Paseo :
+
+```bash
+paseo plugin install github:alferann/azimut:paseo
+```
+
+Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci ne fait que lire tes projets. Il lui faut aussi git et Python sur cette machine.
+
 ## Commandes
 
 | Commande | Ce qu'elle fait |
@@ -36,7 +44,6 @@ Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous 
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut:new` | Crée un projet à partir de zéro |
 | `/azimut:convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
-| `/azimut-pane` | Affiche la roadmap dans un panneau à côté du chat |
 
 Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fiche affiche la commande à copier.
 
@@ -75,7 +82,8 @@ Les images sont en anglais, mais l'interface existe aussi en français.
 
 ![Fiche d'une feature](docs/sheet.webp)
 
-**Le panneau** (`/azimut-pane`) garde l'essentiel à côté du chat. Un clic sur une feature l'ouvre, et son bouton écrit la bonne commande dans ton invite, sans l'envoyer.
+**Dans Paseo**, l'onglet **Azimut** montre la même page, en onglet, dans le panneau latéral ou sur un téléphone, aux couleurs de Paseo. Un clic sur une commande l'écrit dans l'invite de l'agent à l'écran, sans l'envoyer, et la page suit le travail sans te
+faire perdre ta place. Après un `/clear`, *Azimut : commande suivante*, dans la recherche (`Ctrl+K`), écrit celle qui vient ensuite.
 
 ## Ce qui est écrit dans ton projet
 
@@ -107,7 +115,7 @@ Les dates, les versions et ce qui est en production ne s'écrivent jamais à la 
 
 ## Langue
 
-Les pages, le panneau et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
+Les pages et les messages existent en français et en anglais. Ils suivent la langue de ton système ; `/azimut lang fr` ou `/azimut lang en` fixe ton choix pour tous tes projets, et
 le bouton en haut à droite d'une page en change le temps de la visite. Ce que tu écris dans une roadmap reste dans la langue où tu l'as écrit. Les commandes sont en anglais.
 
 ## Thèmes
@@ -156,7 +164,6 @@ python3 skills/azimut/azimut.py <projet> --check   # ce qui ne concorde pas
 python3 -B skills/azimut/test_azimut.py            # les tests
 python3 -B skills/azimut/test_widths.py            # la page à toutes les largeurs, il faut Chrome
 npm --prefix paseo install && npm --prefix paseo test  # le plugin Paseo, il faut Node 24
-claude plugin test .                             # les tests du panneau
 ```
 
 Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude te répond dans la tienne.
@@ -164,7 +171,7 @@ Les skills sont écrits en anglais, la langue que tout le monde partage ; Claude
 ## Merci
 
 À [GSD](https://github.com/open-gsd/gsd-core), pour la discussion avant le code et les décisions écrites, et à
-[claude-factory](https://github.com/kazax-inc/claude-factory), pour l'essai préalable de l'hypothèse risquée, le squelette qui tourne, le relecteur séparé de l'auteur et le panneau.
+[claude-factory](https://github.com/kazax-inc/claude-factory), pour l'essai préalable de l'hypothèse risquée, le squelette qui tourne, le relecteur séparé de l'auteur et la roadmap à côté du chat.
 
 ## Licence
 

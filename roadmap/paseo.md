@@ -61,7 +61,7 @@
 - [x] The plugin: tab and side panel, reading of the page, error messages
 - [x] Paseo's colors, light and dark, and the choice of the theme
 - [x] Commands to the prompt, next command in the search, refresh that keeps the place
-- [ ] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
+- [x] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
 - [ ] Installed on the PC and the VPS, tried on a real phone
 
 ## Out of scope
@@ -77,4 +77,3 @@
 - `paseo/client/prompt.ts` : the agent on screen, the command written, what the page may say; `paseo/index.client.tsx` : the search entry
 - `paseo/client/look.ts` : the Paseo theme, the chosen language; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
 - `paseo/server/page.test.ts` : the page and each problem, `npm install && npm test` in `paseo/`
-- `hooks/`, `types/`, `tsconfig.json` : the pane to remove
