@@ -1,0 +1,33 @@
+## Flow
+
+1. I type `/azimut auto <a description>`, where there is no project yet, and I leave.
+2. Azimut creates the project, chooses its base, draws the smallest roadmap that makes the description true, builds it, tries it, and has its security reviewed.
+3. When I come back, `/azimut:progress` takes me through it one feature at a time: what it does, what was decided without me, what I keep, change or drop.
+
+## Done when
+
+- A description alone gives a project that runs: repository, `AGENTS.md`, roadmap, features merged into `dev`, tests green.
+- Only what the description needs is built. The rest is listed, not built.
+- Each feature Azimut invented, and each choice it made, is gone through with the user, who can change it.
+- Login, secrets, personal data, money, encryption: never simplified to go faster, reviewed feature by feature, then on the whole project.
+- Instructions for agents are written in `AGENTS.md`, never in a new `CLAUDE.md`.
+
+## Decisions
+
+- **Same command, `/azimut auto`** : with a project it goes on, without one the text is the description.
+- **What goes beyond the MVP is written in `Out of scope` of the first sheet**, not as ideas: the autopilot also builds the ideas, and the MVP would never end.
+- **A feature that Azimut invented is itself a choice made alone** : it has a line that says why it exists, so none escapes the review.
+- **The review goes one feature at a time**, not as one long table: twenty choices at once are approved without being read.
+- **Small in features, never in protection** : a hole or home-made encryption costs more to take out later than a feature to add.
+- **Real keys, real money, real personal data always wait for the user** : the autopilot works with fake data and test networks.
+- **`AGENTS.md`** : several harnesses read it, Claude Code since 2.1.277. Claude Code ignores it when a `CLAUDE.md` exists in the folder or above (tried on 2.1.353), so this is checked when a project is created or converted.
+
+## Edge cases
+
+- No remote repository: nothing is pushed, and it is said. Creating one is the user's choice.
+- The folder already exists and is not empty: another name is taken, nothing is overwritten.
+
+## Where in the code
+
+- `skills/azimut/SKILL.md` : *Autopilot*, *Security*; `skills/new/SKILL.md` : *In autopilot*; `skills/progress/SKILL.md` : the review
+- `agents/reviewer.md`, `agents/builder.md` : security and cryptography

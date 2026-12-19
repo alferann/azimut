@@ -101,6 +101,14 @@ goal = "Type one command and have a feature built, tried and merged, or the whol
 parent = "agents"
 
 [[feature]]
+id = "autopilot_mvp"
+title = "An MVP from a description"
+area = "work"
+status = "active"
+goal = "Describe a project, come back to a first version that works, and go through it feature by feature."
+parent = "autopilot"
+
+[[feature]]
 id = "paseo"
 title = "Project page in Paseo"
 area = "see"
