@@ -33,12 +33,16 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
+import tempfile
 import webbrowser
 from collections.abc import Callable
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
+
+if sys.version_info < (3, 11):  # a session must start without a word about it
+    sys.exit(0 if "--session" in sys.argv else "Azimut needs Python 3.11 or later")
+import tomllib  # noqa: E402
 
 THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
@@ -51,6 +55,7 @@ IMAGES = {
     ".jpg": "image/jpeg",
     ".svg": "image/svg+xml",
 }
+MOVED = "Done by azimut.py --session"  # how a conversion is recognised afterwards
 STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
 DECIDED = re.compile(r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
@@ -286,12 +291,13 @@ def install_hook(root: Path, say: Say) -> int:
     return 0
 
 
-def unread(root: Path) -> tuple[str, str] | None:
+def unread(root: Path, folder: Path) -> tuple[str, str] | None:
     """Return why Claude Code would not read an AGENTS.md here, if it would not."""
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    claude = os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"  # the one running
     try:
         shown = subprocess.run(
-            ["claude", "--version"], capture_output=True, text=True, timeout=20
+            [claude, "--version"], capture_output=True, text=True, timeout=20
         ).stdout
         numbers = re.match(r"(\d+)\.(\d+)\.(\d+)", shown)
     except (OSError, subprocess.TimeoutExpired):
@@ -301,20 +307,30 @@ def unread(root: Path) -> tuple[str, str] | None:
             "it needs Claude Code 2.1.277 or later",
             "il faut Claude Code 2.1.277 ou plus récent",
         )
-    try:
-        settings = json.loads((config / "settings.json").read_text(encoding="utf-8"))
-        plugins = settings.get("pluginConfigs", {})
-        entry = plugins.get("cc-plugin-agents-md@builtin") or plugins.get("agents-md@builtin") or {}  # fmt: skip
-        choice = entry.get("options", {}).get("instructionFiles")
-    except (OSError, ValueError, AttributeError):
-        choice = None
-    if choice == "claude-md-and-agents-md":
+    choices = []
+    for home in (config, root / ".claude"):
+        for name in ("settings.json", "settings.local.json"):
+            try:
+                settings = json.loads((home / name).read_text(encoding="utf-8"))
+                for plugin in ("cc-plugin-agents-md@builtin", "agents-md@builtin"):
+                    if settings.get("enabledPlugins", {}).get(plugin) is False:
+                        choices.append("off")
+                    entry = settings.get("pluginConfigs", {}).get(plugin, {})
+                    if choice := entry.get("options", {}).get("instructionFiles"):
+                        choices.append(choice)
+            except (OSError, ValueError, AttributeError):
+                continue
+    refused = {"off", "claude-md", "managed-only"} & set(choices)
+    if not refused and "claude-md-and-agents-md" in choices:
         return None
-    others = [root / ".claude" / "CLAUDE.md", root / "CLAUDE.local.md"]
-    for folder in root.parents:
-        others += [folder / "CLAUDE.md", folder / ".claude" / "CLAUDE.md", folder / "CLAUDE.local.md"]  # fmt: skip
+    # by default, a CLAUDE.md anywhere above the folder of a session hides AGENTS.md
+    inside = git(root, "ls-files", "-z", "--", "*/CLAUDE.md", "*/CLAUDE.local.md")
+    others = [root / name for name in inside.split("\0") if name]
+    for place in (folder, *folder.parents):
+        names = (".claude/CLAUDE.md", "CLAUDE.local.md", "CLAUDE.md")
+        others += [place / name for name in names if (place, name) != (root, "CLAUDE.md")]  # fmt: skip
     hiding = [path for path in others if path.exists() and path.parent != config]
-    if choice in ("claude-md", "managed-only") or hiding:
+    if refused or hiding:
         because = f" ({hiding[0]})" if hiding else ""
         return both(
             f"Claude Code would not read it{because}: in /config, Project instructions, choose CLAUDE.md and AGENTS.md",
@@ -323,73 +339,97 @@ def unread(root: Path) -> tuple[str, str] | None:
     return None
 
 
-def move_instructions(root: Path) -> tuple[str, str] | None:
+def commit_move(root: Path) -> None:
+    """Commit CLAUDE.md as AGENTS.md without touching the files nor the index.
+
+    In an index of its own: what the user staged stays out of it, and if it is
+    refused or interrupted, nothing has changed.
+    """
+    mode, blob = git(root, "ls-files", "-s", "CLAUDE.md").split()[:2]
+    move = ["git", "-C", str(root), "update-index", "--add",
+            "--cacheinfo", f"{mode},{blob},AGENTS.md", "--force-remove", "CLAUDE.md"]  # fmt: skip
+    commit = ["git", "-C", str(root), "commit", "-q",
+              "-m", "chore: move the instructions of agents to AGENTS.md",
+              "-m", f"Read by every harness. {MOVED}."]  # fmt: skip
+    with tempfile.TemporaryDirectory() as folder:
+        apart = os.environ | {"GIT_INDEX_FILE": str(Path(folder) / "index")}
+        for call in (["git", "-C", str(root), "read-tree", "HEAD"], move, commit):
+            subprocess.run(
+                call, check=True, capture_output=True, text=True, env=apart,
+                stdin=subprocess.DEVNULL, timeout=25,
+            )  # fmt: skip
+    (root / "CLAUDE.md").rename(root / "AGENTS.md")
+    subprocess.run(move, check=True, capture_output=True, text=True)
+
+
+def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
     """Turn CLAUDE.md into AGENTS.md, in a commit of its own; return what to tell."""
     old, new = root / "CLAUDE.md", root / "AGENTS.md"
     if old.is_symlink() or not old.is_file():
         return None
     if new.exists() or new.is_symlink():
-        # a CLAUDE.md that only points to AGENTS.md is how older versions read it
-        if "@AGENTS.md" in old.read_text(encoding="utf-8"):
+        # one file under two names, or a CLAUDE.md that only points to AGENTS.md
+        if (new.exists() and new.samefile(old)) or "@AGENTS.md" in old.read_text(encoding="utf-8"):  # fmt: skip
             return None
         return both(
-            "CLAUDE.md and AGENTS.md both exist: say which one is right, or ask for them to be merged",
-            "CLAUDE.md et AGENTS.md existent tous les deux : dis lequel est le bon, ou demande à les fusionner",
+            "CLAUDE.md and AGENTS.md both exist: ask for them to be merged, or write @AGENTS.md in CLAUDE.md to keep both",
+            "CLAUDE.md et AGENTS.md existent tous les deux : demande à les fusionner, ou écris @AGENTS.md dans CLAUDE.md pour garder les deux",
         )  # fmt: skip
     branch = git(root, "branch", "--show-current").strip()
-    folder = root / git(root, "rev-parse", "--git-dir").strip()
-    halfway = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
-    if branch in ("", "main") or any((folder / name).exists() for name in halfway):
+    state = root / git(root, "rev-parse", "--git-dir").strip()
+    halfway = ("MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
+    if branch in ("", "main") or any((state / name).exists() for name in halfway):
         return None  # not now: another session will do it
-    tracked = bool(git(root, "ls-files", "CLAUDE.md"))
-    if tracked and git(root, "status", "--porcelain", "CLAUDE.md"):
+    exclude = root / git(root, "rev-parse", "--git-path", "info/exclude").strip()
+    excluded = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    # done once already, and the user took CLAUDE.md back: they do not want it
+    if MOVED in excluded or git(root, "log", "-1", "--format=%h", "--fixed-strings", f"--grep={MOVED}"):  # fmt: skip
         return None
-    if reason := unread(root):
-        return both(
-            f"CLAUDE.md not turned into AGENTS.md: {reason[0]}",
-            f"CLAUDE.md pas converti en AGENTS.md : {reason[1]}",
-        )
+    # "H": tracked, with nothing hidden from git status (skip-worktree, assume-unchanged)
+    tracked = git(root, "ls-files", "-v", "CLAUDE.md")[:1]
+    if tracked and (tracked != "H" or git(root, "status", "--porcelain", "CLAUDE.md")):
+        return None
 
     def ignored(name: str) -> bool:
         call = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", name]
         return subprocess.run(call, check=False).returncode == 0
 
-    changed = ["CLAUDE.md", "AGENTS.md"] if tracked else []
-    ignore = root / ".gitignore"
-    private = not tracked and ignored("CLAUDE.md") and not ignored("AGENTS.md")
-    if private:
-        # what git did not see must not become ready to commit under another name
-        clean = ignore.exists() and git(root, "ls-files", ".gitignore") and not git(root, "status", "--porcelain", ".gitignore")  # fmt: skip
-        target = ignore if clean else root / git(root, "rev-parse", "--git-path", "info/exclude").strip()  # fmt: skip
-        target.parent.mkdir(parents=True, exist_ok=True)
-        before = target.read_text(encoding="utf-8") if target.exists() else ""
-        gap = "" if before.endswith("\n") or not before else "\n"
-        target.write_text(f"{before}{gap}/AGENTS.md\n", encoding="utf-8")
-        if clean:
-            changed.append(".gitignore")
-    old.rename(new)
-    if changed:
+    def refuse(en: str, fr: str) -> tuple[str, str]:
+        return both(
+            f"CLAUDE.md not turned into AGENTS.md: {en}",
+            f"CLAUDE.md pas converti en AGENTS.md : {fr}",
+        )
+
+    if reason := unread(root, folder):
+        return refuse(*reason)
+    if tracked:
         try:
-            if tracked:
-                git(root, "add", "AGENTS.md")
-            git(
-                root, "commit", "-q", "-m", "chore: move the instructions of agents to AGENTS.md",
-                "-m", "Read by every harness. Done by azimut.py --session.", "--", *changed,
-            )  # fmt: skip
-        except subprocess.CalledProcessError as error:
-            new.rename(old)
-            if tracked:
-                git(root, "reset", "-q", "--", "AGENTS.md")
-            if private:
-                target.write_text(before, encoding="utf-8")
-            why = (error.stderr.strip().splitlines() or ["git commit"])[-1]
-            return both(
-                f"CLAUDE.md not turned into AGENTS.md: {why}",
-                f"CLAUDE.md pas converti en AGENTS.md : {why}",
+            commit_move(root)
+        except subprocess.TimeoutExpired:
+            return refuse(
+                "the commit takes too long here (hook, signature), do it with git mv",
+                "le commit est trop long ici (hook, signature), à faire avec git mv",
             )
+        except subprocess.CalledProcessError as error:
+            why = (error.stderr.strip().splitlines() or ["git commit"])[-1]
+            return refuse(why, why)
+    else:
+        # what git did not see must not become ready to commit under another name
+        private = ignored("CLAUDE.md")
+        gap = "" if excluded.endswith("\n") or not excluded else "\n"
+        line = "/AGENTS.md\n" if private else ""
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text(f"{excluded}{gap}# {MOVED}\n{line}", encoding="utf-8")
+        if private and not ignored("AGENTS.md"):
+            exclude.write_text(excluded, encoding="utf-8")
+            return refuse(
+                "git ignores the first and .gitignore asks for the second",
+                "git ignore le premier et .gitignore réclame le second",
+            )
+        old.rename(new)
     return both(
-        f"the instructions of this project are now in AGENTS.md (was CLAUDE.md){', committed' if changed else ''}",
-        f"les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md){', commité' if changed else ''}",
+        f"the instructions of this project are now in AGENTS.md (was CLAUDE.md){', committed' if tracked else ''}",
+        f"les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md){', commité' if tracked else ''}",
     )  # fmt: skip
 
 
@@ -397,7 +437,8 @@ def start_session(folder: Path) -> None:
     """Print what a new session has to say, for the hook: nothing most of the time."""
     try:
         root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
-        told = move_instructions(root) if (root / "roadmap.toml").exists() else None
+        known = (root / "roadmap.toml").exists()
+        told = move_instructions(root, folder.resolve()) if known else None
     except (OSError, ValueError, subprocess.CalledProcessError):
         return  # not a repository, or one in a state that is not ours to judge
     if not told:

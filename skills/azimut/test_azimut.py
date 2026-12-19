@@ -433,6 +433,7 @@ def check_instructions(repo: Repo) -> None:
         "PATH": f"{tools}:{os.environ['PATH']}",
         "CLAUDE_CONFIG_DIR": str(config),
     }
+    environment.pop("CLAUDE_CODE_EXECPATH", None)  # the tests run inside Claude Code
 
     def version(number: str) -> None:
         claude.write_text(f"#!/bin/sh\necho '{number} (Claude Code)'\n")
@@ -444,8 +445,8 @@ def check_instructions(repo: Repo) -> None:
             json.dumps({"pluginConfigs": {"cc-plugin-agents-md@builtin": entry}})
         )
 
-    def start() -> str:
-        command = [sys.executable, str(script), str(root), "--session"]
+    def start(folder: Path = root) -> str:
+        command = [sys.executable, str(script), str(folder), "--session"]
         shown = subprocess.run(
             command, check=True, capture_output=True, text=True, env=environment
         ).stdout
@@ -523,26 +524,63 @@ def check_instructions(repo: Repo) -> None:
     assert git("status", "--porcelain") == "" and old.exists() and not new.exists()
     hook.unlink()
 
-    # ignored by git: still ignored under its new name
+    # undone by the user: not done again
+    assert "AGENTS.md" in start()
+    git("revert", "--no-edit", "HEAD")
+    assert start() == "" and old.exists(), "the user took it back"
+    again()
+
+    # changes git was told not to see, or a squash waiting for its commit
+    for flag in ("skip-worktree", "assume-unchanged"):
+        git("update-index", f"--{flag}", "CLAUDE.md")
+        old.write_text("Tests: make test\nPRIVATE\n")
+        assert start() == "" and old.exists(), flag
+        git("update-index", f"--no-{flag}", "CLAUDE.md")
+        again()
+    waiting = root / ".git" / "SQUASH_MSG"
+    waiting.write_text("my message")
+    assert start() == "" and waiting.exists()
+    waiting.unlink()
+
+    # by default a CLAUDE.md of a folder hides the AGENTS.md of the root from it
+    (root / "sub").mkdir()
+    (root / "sub" / "CLAUDE.md").write_text("here")
+    (config / "settings.json").write_text("{}")
+    assert "sub/CLAUDE.md" in start(root / "sub") and old.exists()
+    git("add", "sub")
+    assert "sub/CLAUDE.md" in start() and old.exists(), "for a later session there"
+    (config / "settings.json").write_text(
+        '{"enabledPlugins": {"cc-plugin-agents-md@builtin": false}}'
+    )
+    assert "/config" in start() and old.exists(), "nothing reads AGENTS.md"
+    choose("claude-md-and-agents-md")
+    again()
+
+    # the version asked is the one that is running
+    environment["CLAUDE_CODE_EXECPATH"] = str(root / "gone")
+    assert "2.1.277" in start() and old.exists()
+    del environment["CLAUDE_CODE_EXECPATH"]
+    new.symlink_to("CLAUDE.md")
+    assert start() == "", "one file under two names"
+    new.unlink()
+
+    # ignored by git: still ignored under its new name, and nothing to commit
     git("rm", "-q", "--cached", "CLAUDE.md")
-    (root / ".gitignore").write_text("CLAUDE.md")
+    (root / ".gitignore").write_text("*.md\n!README.md\n!AGENTS.md\n")
     git("add", ".gitignore")
     repo.commit("chore: keep it private")
+    assert ".gitignore" in start() and old.exists(), "it would show in git status"
+    (root / ".gitignore").write_text("CLAUDE.md")
+    git("commit", "-qam", "chore: only this one")
     assert "AGENTS.md" in start() and new.exists() and not old.exists()
-    assert (root / ".gitignore").read_text() == "CLAUDE.md\n/AGENTS.md\n"
     assert git("status", "--porcelain") == ""
-    # the same with a .gitignore being changed: it is left alone
     new.rename(old)
-    git("reset", "-q", "--hard", "HEAD~1")
-    (root / ".gitignore").write_text("CLAUDE.md\nother\n")
-    assert "AGENTS.md" in start()
-    assert git("status", "--porcelain") == " M .gitignore\n"
-    # files the repository does not know, ignored or not, are only renamed
+    assert start() == "" and old.exists(), "the user took it back"
+    # a file the repository does not know and does not ignore is only renamed
     (root / ".git" / "info" / "exclude").write_text("")
-    git("checkout", "-q", "--", ".gitignore")
-    new.rename(old)
     (root / ".gitignore").write_text("")
     assert not start().endswith("committed") and new.exists()
+    assert "?? AGENTS.md" in git("status", "--porcelain")
 
 
 def check_mistakes(repo: Repo) -> None:
