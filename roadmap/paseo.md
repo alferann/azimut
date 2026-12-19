@@ -33,7 +33,8 @@
 - **The page adapts to the width of its frame, not of the window**: a side panel on a large screen is as narrow as a phone. One set of rules serves both, and the browser.
 - **Under 520 px, the timeline puts each name above its line**: at 320 px, the column of names takes more than half the width and leaves a sliver of chart.
 - **On a narrow sheet, the state and the command come first**, under the title: today they end up below the whole text, several screens down.
-- **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut`, on one line, is accepted from the page.
+- **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut`, on one line, without control characters, is written, whether it comes from the page or from the search:
+  anyone may have written the roadmap.
 - **The command replaces what is in the prompt**, as the pane did: a command only works at the start of a prompt. The cursor goes to its end, ready for the
   part left to type (`/azimut idea `).
 - **The agent on screen is the one whose tab is shown**: the focused one first, then the first pane that shows one. An agent in a tab behind does not count:
@@ -43,14 +44,15 @@
   `azimut.py` next to it: always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
 - **The messages of the tab follow Paseo's language**, not Azimut's: when Python is missing, `azimut.py` is not there to say which one was chosen.
 - **Refresh when an agent starts or ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
-- **A page that changed is loaded again, then put back in its place**: the page tells the plugin its view, its sheet and its scroll, the plugin gives them back
+- **A page that changed is loaded again, then put back in its place**: the page tells the plugin its view, its sheet, its scroll and what is unfolded, the plugin gives them back
   in `data-place`. Redrawing in place would be a second way to draw everything. The same text is not loaded again, so nothing moves. The place is kept in
   the tab: it is still there after the app restarts.
 - **The terminal pane goes**: the tab replaces it, 240 lines less. Those who use Azimut without Paseo keep the page and `/azimut:progress`.
 
 ## Edge cases
 
-- The plugin runs outside any sandbox, on the machine of the daemon: it only reads, and takes the id of a workspace, never a path.
+- The plugin runs outside any sandbox, on the machine of the daemon: it only reads, without locking the git index, since the agent may be committing. It takes the id of a workspace, never a path.
+- The frame of Paseo may have no size while the page is read: it goes back to its place once it has one.
 - Until a language is chosen with the button, it is the one set on the machine that runs the daemon, so it may differ between the PC and the VPS.
 - The agent on screen is not Claude Code: the command is still written, but only Claude Code knows `/azimut`.
 - The phone app is older than the daemon and has no `HtmlFrame` (before 0.20): the tab asks to update it.
