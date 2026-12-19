@@ -10,7 +10,7 @@
 # open = true              any other value is accepted too (the name of a model, a table)
 # optional = true          never pending: a setting most projects do without
 #
-# [[choice.option]]        the recommended one first. "Stay as before" is one of them
+# [[choice.option]]        two to four, the recommended one first. "Stay as before" is one of them
 # value = ...              what is written in azimut.toml, of any type
 # label = [en, fr]
 # changes = [en, fr]       what changes with it

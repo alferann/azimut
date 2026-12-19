@@ -48,7 +48,13 @@
 - **The box is above the tabs, the settings are at the bottom of the overview** : what is pending is seen from every tab, what is settled only where one looks for it.
 - **The settings list what can be set, answered or not**. An unanswered one says "to choose", or what applies meanwhile if it is optional. A change that was only to read is not in it, nor is a key this Azimut does not know: "To put right" already says it.
 - **An answer shows the name of its option** ; any other value shows as it is written, a table with one line per key.
-- **`autopilot` still in `roadmap.toml` shows as settled**, since it applies.
+- **`autopilot` still in `roadmap.toml` shows as settled**, since it applies. Changed by `/azimut choices`, it leaves `roadmap.toml`: taken out of `azimut.toml` one day, the old answer would come back.
+- **The answers are committed on `dev`**, `docs(roadmap): settle <ids>`, then `dev` is merged into the branch one was on: written on that branch only, the other ones would be asked again. With files not committed, or `dev` checked out in another worktree (Paseo), they stay on the branch and reach `dev` with it: nothing in progress is moved.
+- **Two to four options per choice**, checked by the test: `AskUserQuestion` takes no more.
+- **A broken `azimut.toml` is corrected with the user before anything is asked** : what was settled cannot be read.
+- **The autopilot writes the choice in the sheet of the feature it is about to build** : a choice of the project belongs to no feature, but this is where the review looks, and `azimut:new` already does so for the name or the base. Set aside: a file or a section of its own, for a few lines that go away.
+- **In the review, such a line adds no step** : kept, it goes, `azimut.toml` says it already; changed, the new answer is written there. What was built meanwhile is not built again.
+- **The autopilot never writes "seen"** : only the user can have seen it. A new or converted project has it written without a word: nothing changed for it.
 
 ## Edge cases
 
@@ -61,7 +67,7 @@
 - [x] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
 - [x] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
 - [x] The box and the section of the settings on the page, in the browser and in Paseo
-- [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
+- [x] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
 - [ ] The test that guards the rule, README in both languages
 
 ## Out of scope
@@ -77,4 +83,5 @@
 - `skills/azimut/test_widths.py` : `ANSWERS`, what the box and the settings say for each `azimut.toml`, one with HTML in it ; the command pressed in Paseo
 - `skills/azimut/SKILL.md` : the line for `AGENTS.md` at the top, the settings in the brief of agents under *Agents* and *Start*
 - `skills/azimut/test_azimut.py` : `check_choices`, `check_session` (runs the commands of `hooks.json`)
+- `skills/azimut/SKILL.md` : *Choices* (`/azimut choices`), rule 2 of *Autopilot* and its review ; `skills/new/SKILL.md` (step 5, *In autopilot*) and `skills/convert/SKILL.md` (step 6): asked at once
 - `skills/progress/SKILL.md` : what is said of them in `/azimut:progress`

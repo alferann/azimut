@@ -974,10 +974,12 @@ def progress(summary: dict[str, Any], say: Say) -> str:
         lines.append(f"\n{say('New in Azimut', 'Nouveau dans Azimut')}")
     for choice in summary["pending"]:
         lines.append(f"  {choice['id']:16} {choice['title']}")
-        unanswered = say("if you do nothing:", "si tu ne fais rien :")
-        lines.append(f"    {unanswered} {choice['unanswered']}")
-        if "option" in choice:
+        if "option" not in choice:  # a change to read: it says what changed
+            lines.append(f"    {choice['unanswered']}")
+        else:
             best = choice["option"][0]
+            unanswered = say("if you do nothing:", "si tu ne fais rien :")
+            lines.append(f"    {unanswered} {choice['unanswered']}")
             label = say("recommended:", "recommandé :")
             lines.append(f"    {label} {best['label']}. {best['changes']}")
     if summary["pending"]:

@@ -11,7 +11,7 @@ argument-hint: "[project folder]"
    are work that stopped halfway, say what they are.
 3. **Decided without you** in the output: choices made in autopilot that the user has not seen. Say how many, in how many features, and offer to go through them
    now, one feature at a time: *Review*, under *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`. Never as one long list.
-4. **New in Azimut** in the output: choices this project has not made. Say each one with its two lines and the command that settles them; until then, nothing changes.
+4. **New in Azimut** in the output: what this project has not settled. Say each one with the lines under it and the command that settles them; until then, a choice changes nothing.
 5. Answer in the user's language, ten lines at most : what was just done, what is in progress and its next step, what waits for a decision from them, what git needs
    (not committed, not pushed, to release, lines starting with `!`).
 6. End with the next command, the one the script suggests unless what you read says otherwise, and offer to go on with it now.

@@ -520,6 +520,7 @@ def check_choices(repo: Repo) -> None:
         texts += [option[key] for option in options for key in ("label", "changes")]
         assert all(len(text) == 2 and all(text) for text in texts), choice
         assert choice["feature"] and all("value" in option for option in options)
+        assert not options or 2 <= len(options) <= 4, "what AskUserQuestion takes"
     ids = [choice["id"] for choice in shipped["choice"]]
     assert "autopilot" in ids and len(set(ids)) == len(ids), ids
 
@@ -544,7 +545,7 @@ def check_choices(repo: Repo) -> None:
         "\nNew in Azimut\n  models           Who does what\n"
         "    if you do nothing: As before.\n"
         "    recommended: Another for the review. A fresh eye.\n"
-        "  moved            The page moved\n    if you do nothing: It is elsewhere.\n"
+        "  moved            The page moved\n    It is elsewhere.\n"
         "  to settle: /azimut choices\n"
     )
     text = run("--progress")
