@@ -121,7 +121,8 @@ parent = "commands"
 id = "paseo"
 title = "Project page in Paseo"
 area = "see"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "Follow and steer a project without leaving Paseo, on a wide screen, a side panel or a phone."
 parent = "pages"
 

@@ -32,7 +32,7 @@
   their hue, as in every theme, darker on a light background.
 - **The page adapts to the width of its frame, not of the window**: a side panel on a large screen is as narrow as a phone. One set of rules serves both, and the browser.
 - **Under 520 px, the timeline puts each name above its line**: at 320 px, the column of names takes more than half the width and leaves a sliver of chart.
-- **On a narrow sheet, the state and the command come first**, under the title: today they end up below the whole text, several screens down.
+- **On a narrow sheet, the state and the command come first**, under the title, not below the whole text, several screens down.
 - **Written, never sent**: same rule as the pane had. Only a text starting with `/azimut`, on one line, without control characters, is written, whether it comes from the page or from the search:
   anyone may have written the roadmap.
 - **The command replaces what is in the prompt**, as the pane did: a command only works at the start of a prompt. The cursor goes to its end, ready for the
@@ -52,19 +52,11 @@
 ## Edge cases
 
 - The plugin runs outside any sandbox, on the machine of the daemon: it only reads, without locking the git index, since the agent may be committing. It takes the id of a workspace, never a path.
+- A roadmap that is not in UTF-8, or with a number as an id, counts as broken too: the tab says what to write instead.
 - The frame of Paseo may have no size while the page is read: it goes back to its place once it has one.
 - Until a language is chosen with the button, it is the one set on the machine that runs the daemon, so it may differ between the PC and the VPS.
 - The agent on screen is not Claude Code: the command is still written, but only Claude Code knows `/azimut`.
 - The phone app is older than the daemon and has no `HtmlFrame` (before 0.20): the tab asks to update it.
-
-## Steps
-
-- [x] The page at every width, in the browser first: timeline under 520 px, command at the top of a narrow sheet, sheet under 350 px, top buttons, 44 px on touch screens, with a test that measures the overflow
-- [x] The plugin: tab and side panel, reading of the page, error messages
-- [x] Paseo's colors, light and dark, and the choice of the theme
-- [x] Commands to the prompt, next command in the search, refresh that keeps the place
-- [x] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
-- [x] Installed on the PC and the VPS, tried on a real phone
 
 ## Out of scope
 
