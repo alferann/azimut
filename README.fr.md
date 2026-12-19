@@ -53,6 +53,9 @@ une question dans la fiche quand il a vraiment besoin de toi, avant de passer à
 Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` en haut de `roadmap.toml` pour un projet (`false` en protège un). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
+**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
+avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
+
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
 
 ## Ce que tu vois

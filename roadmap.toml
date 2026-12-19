@@ -112,7 +112,8 @@ parent = "autopilot"
 id = "agents_md"
 title = "One file of instructions for every agent"
 area = "work"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "Have every project give its instructions in AGENTS.md, which all harnesses read, without converting them by hand."
 parent = "commands"
 

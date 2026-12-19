@@ -53,6 +53,9 @@ When you come back, `/azimut:progress` lists what it decided without you, why, a
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
+before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
+
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 
 ## What you see

@@ -98,6 +98,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - Deployed projects : `release/x.y`, short-lived, from `dev`, checked in pre-production, fixes only. Others :
   release straight from `dev`.
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
+- `CLAUDE.md` staged as renamed to `AGENTS.md` : the hook that starts a session did it, it is nobody's work in progress. Commit it alone before anything else: `git commit -m "chore: move the instructions of agents to AGENTS.md" -- CLAUDE.md AGENTS.md`.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
 **Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it** (an
