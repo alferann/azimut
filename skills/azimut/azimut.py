@@ -30,6 +30,7 @@ import datetime as dt
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -335,7 +336,7 @@ def unread(root: Path, folder: Path) -> tuple[str, str] | None:
     # by default, a CLAUDE.md anywhere above the folder of a session hides AGENTS.md
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     inside = git(root, "ls-files", "-z", "--cached", "--others", "--", "*/CLAUDE.md", "*/CLAUDE.local.md")  # fmt: skip
-    others = [root / name for name in inside.split("\0") if name]
+    others = [root / n for n in inside.split("\0") if n and "node_modules/" not in n]
     for place in (folder, *folder.parents):
         names = (".claude/CLAUDE.md", "CLAUDE.local.md", "CLAUDE.md")
         others += [place / name for name in names if (place, name) != (root, "CLAUDE.md")]  # fmt: skip
@@ -351,6 +352,17 @@ def unread(root: Path, folder: Path) -> tuple[str, str] | None:
 def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
     """Rename CLAUDE.md to AGENTS.md, without committing; return what to tell."""
     old, new = root / "CLAUDE.md", root / "AGENTS.md"
+    branch = git(root, "branch", "--show-current").strip()
+    moved = both(
+        "the instructions of this project are now in AGENTS.md (was CLAUDE.md)",
+        "les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md)",
+    )
+    to_commit = both(f"{moved[0]}, to commit", f"{moved[1]}, à commiter")
+    if not old.exists():
+        # renamed by an earlier session that ended before the commit
+        staged = git(root, "diff", "--cached", "--name-status", "-M")
+        waiting = "R100\tCLAUDE.md\tAGENTS.md\n" in staged
+        return to_commit if waiting and branch not in ("", "main") else None
     if old.is_symlink() or not old.is_file():
         return None
     if new.exists() or new.is_symlink():
@@ -361,7 +373,6 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
             "CLAUDE.md and AGENTS.md both exist: ask for them to be merged, or write @AGENTS.md in CLAUDE.md to keep both",
             "CLAUDE.md et AGENTS.md existent tous les deux : demande à les fusionner, ou écris @AGENTS.md dans CLAUDE.md pour garder les deux",
         )  # fmt: skip
-    branch = git(root, "branch", "--show-current").strip()
     state = root / git(root, "rev-parse", "--git-dir").strip()
     halfway = ("MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
     if branch in ("", "main") or any((state / name).exists() for name in halfway):
@@ -401,6 +412,8 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
         except subprocess.CalledProcessError as error:
             why = (error.stderr.strip().splitlines() or ["git mv"])[0]
             reason = why, why
+    if reason and not old.exists():
+        return None  # another session did it at the same time, and says so
     if reason:
         if exclude.exists():
             exclude.write_text(before, encoding="utf-8")
@@ -408,10 +421,7 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
             f"CLAUDE.md not turned into AGENTS.md: {reason[0]}",
             f"CLAUDE.md pas converti en AGENTS.md : {reason[1]}",
         )
-    return both(
-        f"the instructions of this project are now in AGENTS.md (was CLAUDE.md){', to commit' if tracked else ''}",
-        f"les instructions de ce projet sont maintenant dans AGENTS.md (avant : CLAUDE.md){', à commiter' if tracked else ''}",
-    )  # fmt: skip
+    return to_commit if tracked else moved
 
 
 def start_session(folder: Path) -> None:
@@ -429,8 +439,8 @@ def start_session(folder: Path) -> None:
     if not (root / "CLAUDE.md").exists():
         if told[0].endswith("to commit"):
             context += (
-                " Before any other work, commit this rename alone: git commit"
-                ' -m "chore: move the instructions of agents to AGENTS.md"'
+                f" Before any other work, commit this rename alone: git -C {shlex.quote(str(root))}"
+                ' commit -m "chore: move the instructions of agents to AGENTS.md"'
                 " -- CLAUDE.md AGENTS.md"
             )
         search = ["git", "-C", str(root), "grep", "-l", "--fixed-strings", "CLAUDE.md"]

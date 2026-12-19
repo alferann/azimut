@@ -486,8 +486,9 @@ def check_instructions(repo: Repo) -> None:
     assert start() == "Azimut: the instructions of this project are now in AGENTS.md (was CLAUDE.md), to commit"  # fmt: skip
     assert new.read_text() == "Tests: make test\n" and not old.exists()
     assert git("status", "--porcelain") == "R  CLAUDE.md -> AGENTS.md\n M README.md\nA  staged.txt\n"  # fmt: skip
-    assert start() == "", "said once"
+    assert start().endswith("to commit"), "said again until it is committed"
     repo.git("commit", "-m", "chore: move", "--", "CLAUDE.md", "AGENTS.md")
+    assert start() == "", "then no more"
     assert git("show", "--format=", "--name-status", "-M", "HEAD") == "R100\tCLAUDE.md\tAGENTS.md\n"  # fmt: skip
     assert git("status", "--porcelain") == " M README.md\nA  staged.txt\n"
 
@@ -549,7 +550,10 @@ def check_instructions(repo: Repo) -> None:
     (root / "sub").mkdir()
     (root / "sub" / "CLAUDE.md").write_text("here")
     (config / "settings.json").write_text("{}")
-    assert "sub/CLAUDE.md" in start(root / "sub") and old.exists()
+    (root / "node_modules" / "a").mkdir(parents=True)
+    (root / "node_modules" / "a" / "CLAUDE.md").write_text("of a package")
+    assert "(" in (told := start(root / "sub")) and "node_modules" not in told
+    assert "sub/CLAUDE.md" in told and old.exists()
     assert "sub/CLAUDE.md" in start() and old.exists(), "for a later session there"
     with (root / ".git" / "info" / "exclude").open("a") as file:
         file.write("sub/CLAUDE.md\n")
