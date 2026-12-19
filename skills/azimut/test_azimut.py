@@ -375,7 +375,9 @@ def check_autopilot(repo: Repo) -> None:
     expect(None, stuck="active", open="done", ready="retired")
     # however the question is written, it waits: the same command again would never end
     for text in ("1. which one?", "* which one?", "Which one?\nThis or that."):
-        (sheets / "asked.md").write_text(f"## To decide\n\n{text}\n\n## Steps\n- [ ] a\n")
+        (sheets / "asked.md").write_text(
+            f"## To decide\n\n{text}\n\n## Steps\n- [ ] a\n"
+        )
         expect(None, asked="active")
     (sheets / "empty.md").write_text("## To decide\n\n## Steps\n- [ ] one\n")
     expect("/azimut start empty", empty="active")
@@ -395,7 +397,9 @@ def check_autopilot(repo: Repo) -> None:
 
     def run(*args: str) -> str:
         command = [sys.executable, str(script), str(repo.root), *args]
-        return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(
+            command, check=True, capture_output=True, text=True
+        ).stdout
 
     write("", stuck="active")
     assert run("--next") == "Nothing left that can move without you\n"

@@ -56,7 +56,9 @@ IMAGES = {
 }
 MOVED = "Done by azimut.py --session"  # how a conversion is recognised afterwards
 STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
-DECIDED = re.compile(r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE)
+DECIDED = re.compile(
+    r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE
+)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
 ALONE = re.compile(
     r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
