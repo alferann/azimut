@@ -110,10 +110,10 @@ the switch at the top right of a page changes it for that visit. What you write 
 
 ## Themes
 
-**Neon**, the default, is the one in the pictures above. **Graphite** is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. `/azimut theme graphite` sets
-it for all your projects; the switch at the top right of a page tries it for that visit. The state colors are the same in both.
+**Graphite**, the one in the pictures above, is a dashboard: separate cards, each tinted by its state, framed tags and thin progress bars. **Neon**, below, is the default. `/azimut theme graphite` sets
+Graphite for all your projects; the switch at the top right of a page tries the other one for that visit. The state colors are the same in both.
 
-![The same project in the Graphite theme](docs/graphite.webp)
+![The same project in the Neon theme](docs/neon.webp)
 
 ## Git
 
