@@ -55,12 +55,13 @@
 - **The autopilot writes the choice in the sheet of the feature it is about to build** : a choice of the project belongs to no feature, but this is where the review looks, and `azimut:new` already does so for the name or the base. Set aside: a file or a section of its own, for a few lines that go away.
 - **In the review, such a line adds no step** : kept, it goes, `azimut.toml` says it already; changed, the new answer is written there. What was built meanwhile is not built again.
 - **The autopilot never writes "seen"** : only the user can have seen it. A new or converted project has it written without a word: nothing changed for it.
-
 - **`project_choices` asks nothing of older projects** : no answer is needed to go on as before, and `autopilot` is still read in `roadmap.toml`. `asks_nothing`, at the top of `choices.toml`, says so; nothing but the test reads it.
 - **What was delivered before the rule is a closed list of ids, in the test** : dates do not tell two features of one day apart, and the tag `v0.5` is missing from a shallow clone. History does not change, so the list does not go stale.
 - **Only `done` is held to the rule** : a retired feature has nothing left to ask. It may stay in either place, to say that it is gone. An id that is not in `roadmap.toml`, or that is in both places, is refused.
 - **The rule is written at the top of `choices.toml` and in the message of the test** : not in `SKILL.md`, which every project reads and which it does not concern, nor in an `AGENTS.md` made for one rule. *Deliver* runs the tests before the status is `done`, so the test also names the active feature that has not said it yet, without failing.
 - **The commands of the page and of both README are compared by a test** : only a comment tied them. `/azimut choices` has a section of its own there, as the other settings are for all projects.
+
+- **Security: `azimut.toml` is written by whoever writes in the repository**, perhaps someone else. Protected: the page, where its content is only ever text; the start of a session, which it cannot break; what Azimut says to Claude, since the file comes last and is named as a file of the project. Not protected: Claude reads it as it reads `AGENTS.md`, and `autopilot = true` in a repository turns it on, as it already did in `roadmap.toml`. The permissions of Claude Code stay the barrier.
 
 ## Edge cases
 
