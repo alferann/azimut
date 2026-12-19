@@ -158,7 +158,9 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    and **merge `dev` into the branch once more**: without that, git brings the question back after the user has answered it. Then the next feature. During a discussion there is no branch yet: write the question straight on `dev`, with a
    `Decisions` section, even if all it says is why it waits, and `status = "idea"`, so that the discussion is finished before anything is built. `--next` skips the feature until the point is gone; `To decide` goes when it is empty.
    A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and write the question directly in the sheet of `dev`: copying the one of the branch would erase an answer.
-7. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
+7. **Wait for every agent in the foreground** (`run_in_background: false`, several in one message when they do not depend on each other), and leave no command running behind you. Without a terminal (`claude -p`, a server), Claude Code
+   stops everything ten minutes after your last turn, and the work of the agents still running is lost.
+8. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
 
 **At the end** : what was delivered and how to try it, in one command; what is protected, how, and what is not; how many choices wait for the user, the three that matter most; what needs them; what is on `dev` and not released. Not the whole
 list: it is gone through in the review.
