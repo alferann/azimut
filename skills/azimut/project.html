@@ -495,7 +495,11 @@ q("#tree .legend").append(el("span", say("● commits in production", "● commi
 const scrollers = [...document.querySelectorAll(".scroll")];
 // What sits at 60 % of the chart: days before today, or pixels after it. It stays there when the width changes.
 let place = 0;
-const keepPlace = () => { scrollers[1].scrollLeft = now + place * (place < 0 ? perDay : 1) - scrollers[1].clientWidth * 0.6; };
+// Both boxes at once: the late echo of one would take the other back to where it was.
+const keepPlace = () => {
+  const left = now + place * (place < 0 ? perDay : 1) - scrollers[1].clientWidth * 0.6;
+  scrollers.forEach((box) => { box.scrollLeft = left; });
+};
 scrollers.forEach((box) => box.addEventListener("scroll", () => {
   const at = box.scrollLeft + box.clientWidth * 0.6 - now;
   place = at < 0 ? at / perDay : at;
