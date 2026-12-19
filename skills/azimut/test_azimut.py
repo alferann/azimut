@@ -598,6 +598,49 @@ def check_choices(repo: Repo) -> None:
     assert "Autopilot: on, for this project" in run("--progress"), "still read there"
 
 
+# Delivered before project_choices, which made the rule: a closed list, nothing is added to it.
+BEFORE_THE_RULE = {
+    "git_rules", "pages", "commands", "language", "progress", "agents", "themes",
+    "command_list", "autopilot", "autopilot_mvp", "agents_md", "paseo",
+}  # fmt: skip
+
+
+def check_older_projects(_: Repo) -> None:
+    """Each feature of Azimut itself says what it asks of the projects older than it."""
+    folder = Path(__file__).parent
+    roadmap = tomllib.loads((folder / "../../roadmap.toml").read_text(encoding="utf-8"))
+    shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
+    status = {feature["id"]: feature["status"] for feature in roadmap["feature"]}
+    asking = {choice["feature"] for choice in shipped["choice"]}
+    silent = set(shipped["asks_nothing"])
+    unknown = (asking | silent) - set(status)
+    assert not unknown, f"choices.toml: no such feature in roadmap.toml, {unknown}"
+    both = asking & silent
+    assert not both, f"choices.toml: in asks_nothing, yet it has a choice, {both}"
+    todo = (
+        "say in skills/azimut/choices.toml what it asks of older projects: a [[choice]]"
+        ' with this "feature", or its id in asks_nothing'
+    )
+    for name in status.keys() - asking - silent - BEFORE_THE_RULE:
+        assert status[name] != "done", f"{name} is delivered: {todo}"
+        if status[name] == "active":  # in time: it is delivered after the tests
+            print(f"{name}, before it is delivered: {todo}")
+
+
+def check_command_list(_: Repo) -> None:
+    """The pages and both README list the same commands."""
+    folder = Path(__file__).parent
+    page = (folder / "common.js").read_text(encoding="utf-8")
+    listed = {name.strip() for name in re.findall(r'\["(/azimut[^"<]*)', page)}
+    for readme in ("README.md", "README.fr.md"):
+        text = (folder / "../.." / readme).read_text(encoding="utf-8")
+        cells = re.findall(r"^\| (`/azimut.*?) \| ", text, re.M)
+        names = re.findall(r"`([^`<[]+)[^`]*`", " ".join(cells))
+        # `release <x.y>` shares the line of `/azimut deliver <feature>`
+        told = {("" if name[0] == "/" else "/azimut ") + name.strip() for name in names}
+        assert told == listed, (readme, told ^ listed)
+
+
 def check_session(repo: Repo) -> None:
     """Claude is given azimut.toml whenever a conversation begins or is compacted."""
     root, plugin = repo.root, Path(__file__).parents[2]
@@ -909,6 +952,8 @@ if __name__ == "__main__":
         check_commands,
         check_autopilot,
         check_choices,
+        check_older_projects,
+        check_command_list,
         check_session,
         check_mark,
         check_instructions,

@@ -17,6 +17,14 @@
 #
 # A change that leaves no choice has no question and no option: "title" is its line in the box,
 # "unanswered" says what changed, and <id> = "seen" settles it.
+#
+# For whoever delivers a feature of Azimut: before its status is "done", say here what it asks of the projects that were
+# there before it, a [[choice]] with its "feature", or its id below when it asks nothing. test_azimut.py checks it.
+
+# The features that ask nothing of older projects. Above the first [[choice]], or TOML puts it in that choice.
+asks_nothing = [
+  "project_choices", # no answer is needed to go on as before, and autopilot is still read in roadmap.toml
+]
 
 [[choice]]
 id = "autopilot"

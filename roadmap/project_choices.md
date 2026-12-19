@@ -56,6 +56,12 @@
 - **In the review, such a line adds no step** : kept, it goes, `azimut.toml` says it already; changed, the new answer is written there. What was built meanwhile is not built again.
 - **The autopilot never writes "seen"** : only the user can have seen it. A new or converted project has it written without a word: nothing changed for it.
 
+- **`project_choices` asks nothing of older projects** : no answer is needed to go on as before, and `autopilot` is still read in `roadmap.toml`. `asks_nothing`, at the top of `choices.toml`, says so; nothing but the test reads it.
+- **What was delivered before the rule is a closed list of ids, in the test** : dates do not tell two features of one day apart, and the tag `v0.5` is missing from a shallow clone. History does not change, so the list does not go stale.
+- **Only `done` is held to the rule** : a retired feature has nothing left to ask. It may stay in either place, to say that it is gone. An id that is not in `roadmap.toml`, or that is in both places, is refused.
+- **The rule is written at the top of `choices.toml` and in the message of the test** : not in `SKILL.md`, which every project reads and which it does not concern, nor in an `AGENTS.md` made for one rule. *Deliver* runs the tests before the status is `done`, so the test also names the active feature that has not said it yet, without failing.
+- **The commands of the page and of both README are compared by a test** : only a comment tied them. `/azimut choices` has a section of its own there, as the other settings are for all projects.
+
 ## Edge cases
 
 - `azimut.toml` is broken: the page says where, and the project works with the defaults.
@@ -68,7 +74,7 @@
 - [x] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
 - [x] The box and the section of the settings on the page, in the browser and in Paseo
 - [x] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
-- [ ] The test that guards the rule, README in both languages
+- [x] The test that guards the rule, README in both languages
 
 ## Out of scope
 
@@ -82,6 +88,6 @@
 - `skills/azimut/project.html` : `#news` (the box) and `#settings`, as text only, never HTML ; `list_settings` in `azimut.py` gives the settings, in `choices` of the data of the page ; `paseo/client/look.ts` : the title of the box in the Paseo theme
 - `skills/azimut/test_widths.py` : `ANSWERS`, what the box and the settings say for each `azimut.toml`, one with HTML in it ; the command pressed in Paseo
 - `skills/azimut/SKILL.md` : the line for `AGENTS.md` at the top, the settings in the brief of agents under *Agents* and *Start*
-- `skills/azimut/test_azimut.py` : `check_choices`, `check_session` (runs the commands of `hooks.json`)
+- `skills/azimut/test_azimut.py` : `check_choices`, `check_session` (runs the commands of `hooks.json`), `check_older_projects` (the rule), `check_command_list` (`COMMANDS` of `common.js` against both README)
 - `skills/azimut/SKILL.md` : *Choices* (`/azimut choices`), rule 2 of *Autopilot* and its review ; `skills/new/SKILL.md` (step 5, *In autopilot*) and `skills/convert/SKILL.md` (step 6): asked at once
 - `skills/progress/SKILL.md` : what is said of them in `/azimut:progress`
