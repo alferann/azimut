@@ -29,8 +29,8 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
 - What you chose for the whole project (name, base, storage, hosting, protection) goes in `Decided alone` of the first sheet. Each feature has, in its own sheet, a line there that says why it exists.
 - The last feature is always `security_review`, on the whole project and not on a diff, since a hole often lies between two features. Its sheet begins with one unticked step, "read the whole project", and says how it goes, for whoever takes it up after an interruption:
   1. an `azimut:reviewer`, not a builder, reads the whole project for security;
-  2. each finding becomes an unticked step of this sheet, on `dev`, in the commit that ticks "read the whole project" there and not on the branch (`docs(roadmap): findings of security_review`), then `dev` is merged into the branch, before the first one is settled. With a remote, `dev` is pushed: in the sheet, the step names the place, never how to exploit it. The details go in
-     `.git/security_findings.md`, which git never publishes, until they are fixed; the brief of the builder and of the reviewer gives that file;
+  2. each finding becomes an unticked step of this sheet, on `dev`, in the commit that ticks "read the whole project" there and not on the branch (`docs(roadmap): findings of security_review`), then `dev` is merged into the branch, before the first one is settled. With a remote, `dev` is pushed: until every fix is merged into `dev`, the whole sheet, decisions included, names the place, never how to exploit it.
+     The details are written before that commit in `security_findings.md`, at the root of the project, once `git check-ignore` says that git ignores it (a line of `.gitignore`); the brief of the builder and of the reviewer gives that file;
   3. a builder for each, then the reviewer once more on the findings.
 - Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left.
 

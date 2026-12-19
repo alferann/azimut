@@ -58,7 +58,7 @@ commande suivante. `/azimut:progress` reprend ensuite le travail là où il s'es
 `/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, discute seul celles qui ne sont pas prêtes, et te laisse
 une question dans la fiche quand il a vraiment besoin de toi, avant de passer à la suivante. Il fusionne dans `dev` et pousse `dev`, rien d'autre : `main`, les tags et les déploiements t'attendent.
 
-**D'une description à un MVP.** `/azimut auto une liste de courses partagée entre deux téléphones` crée le projet, choisit sa base, dessine la plus petite roadmap qui tient la description, et la construit. Ce qui va au-delà est listé, pas construit.
+**D'une description à un MVP.** `/azimut auto une liste de courses triée par rayon` crée le projet, choisit sa base, dessine la plus petite roadmap qui tient la description, et la construit. Ce qui va au-delà est listé, pas construit.
 
 À ton retour, `/azimut:progress` t'y emmène une feature à la fois : ce qu'elle fait, ce qui a été décidé sans toi et pourquoi, ce qui a été écarté, et tu gardes, changes ou retires. Après une interruption, la même commande reprend le travail.
 
