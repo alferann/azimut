@@ -173,7 +173,9 @@ def example(repo: Repo) -> dict[str, object]:
     )  # fmt: skip
 
     def commit(day: str, subject: str) -> None:
-        os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = f"{day}T12:00"
+        os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = (
+            f"{day}T12:00"
+        )
         assert repo.commit(subject), subject
 
     repo.git("add", ".")
@@ -211,12 +213,12 @@ def run(chrome: str, folder: Path, pages: dict[str, str], touch: bool) -> list[s
     class Handler(BaseHTTPRequestHandler):
         """Give the probe to Chrome, and take back what it found."""
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             self.send_response(200)
             self.end_headers()
             self.wfile.write(html.encode())
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             size = int(self.headers["Content-Length"])
             found.append(json.loads(self.rfile.read(size)))
             self.send_response(204)
