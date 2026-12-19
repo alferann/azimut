@@ -39,9 +39,9 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-if sys.version_info < (3, 11):  # a session must start without a word about it
+if sys.version_info < (3, 11):  # noqa: UP036 (a session must start without a word)
     sys.exit(0 if "--session" in sys.argv else "Azimut needs Python 3.11 or later")
-import tomllib  # noqa: E402
+import tomllib
 
 THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
@@ -318,7 +318,7 @@ def unread(root: Path, folder: Path) -> tuple[str, str] | None:
     try:
         shown = subprocess.run(
             [shutil.which("claude") or local, "--version"],
-            capture_output=True, text=True, timeout=20,
+            check=False, capture_output=True, text=True, timeout=20,
         ).stdout  # fmt: skip
         numbers = re.match(r"(\d+)\.(\d+)\.(\d+)", shown)
     except (OSError, subprocess.TimeoutExpired):
