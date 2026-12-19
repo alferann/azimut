@@ -64,7 +64,7 @@
 - [x] Paseo's colors, light and dark, and the choice of the theme
 - [x] Commands to the prompt, next command in the search, refresh that keeps the place
 - [x] `/azimut-pane` removed, `pane` marked as retired, README in both languages with the installation
-- [ ] Installed on the PC and the VPS, tried on a real phone
+- [x] Installed on the PC and the VPS, tried on a real phone
 
 ## Out of scope
 
