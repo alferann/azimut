@@ -95,7 +95,8 @@ parent = "pages"
 id = "autopilot"
 title = "Steps in a row, and an autopilot"
 area = "work"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "Type one command and have a feature built, tried and merged, or the whole roadmap while you are away."
 parent = "agents"
 

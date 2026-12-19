@@ -30,10 +30,16 @@
 - **`status = "active"` is written on `dev` before the branch is created** : it was only on the branch, so from `dev` the same feature looked as if it had not started.
 - **Azimut does not touch the permissions of Claude Code** : a setting in a repository must not be able to lift them. Who wants no question at all chooses the mode of the session.
 
+- **`dev` is merged into the branch when it is taken up again, and before its delivery** : the answer to a question is written on `dev`, and two branches that pass alone may fail together. Once more right
+  after a feature is parked: otherwise git, which sees no common ancestor for the question, brings it back once answered.
+- **A branch on a delivered feature is left alone** : it is a fix the user began, and nobody asked for it to be merged.
+
 ## Edge cases
 
+- A question written as a paragraph or a numbered list counts as open all the same; otherwise the same command would come back for ever.
+- A step interrupted with files not committed: the next builder finishes them. Files not committed anywhere else are the user's: it stops.
 - Interrupted halfway (limit reached, machine off): the same command goes on at the first unticked step.
-- `dev` moved on GitHub meanwhile: brought in with `--ff-only` at the start; a refused push is never forced, it is noted.
+- `dev` moved on GitHub meanwhile: brought in at the start, merged if both sides moved; a refused push is never forced, it is said.
 - A feature that waits stays on the disk of the machine that built it: only `dev` is pushed.
 
 ## Out of scope

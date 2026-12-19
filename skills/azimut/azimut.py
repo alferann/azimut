@@ -10,10 +10,15 @@ The pages and messages speak the reader's language, English or French: the one s
 with --lang, else the one of the system. --theme sets the look of the pages. The page
 also has a switch for both.
 
+In autopilot, Claude goes on without asking. --autopilot turns it on for this machine,
+``autopilot = true`` in roadmap.toml for a project, and --next says what comes next.
+
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
+       azimut.py [project] --next
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
+       azimut.py --autopilot on|off
 """
 
 from __future__ import annotations
@@ -46,8 +51,11 @@ IMAGES = {
     ".svg": "image/svg+xml",
 }
 STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
-DECIDED = re.compile(r"^## (Decisions|Décisions)", re.MULTILINE)
+DECIDED = re.compile(r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
+ALONE = re.compile(
+    r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
+)
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
@@ -80,6 +88,15 @@ def read_theme() -> str:
     path = setting("theme")
     theme = path.read_text(encoding="utf-8").strip() if path.exists() else ""
     return theme if theme in THEMES else THEMES[0]
+
+
+def read_autopilot(roadmap: dict[str, Any]) -> str | None:
+    """Return where the autopilot was turned on, "project" or "machine", if it is."""
+    if "autopilot" in roadmap:  # false protects a project on a machine that is on
+        return "project" if roadmap["autopilot"] is True else None
+    path = setting("autopilot")
+    on = path.exists() and path.read_text(encoding="utf-8").strip() == "on"
+    return "machine" if on else None
 
 
 def speak(lang: str) -> Say:
@@ -316,13 +333,22 @@ def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
     return problems
 
 
+def read_points(section: re.Pattern[str], text: str) -> list[str]:
+    """Return the points of a section, each as one line of plain text."""
+    found = section.search(text)
+    inside = re.sub(r"^#.*", "", found[1], flags=re.MULTILINE).strip() if found else ""
+    before, *points = re.split(r"^(?:[-*]|\d+\.) ", inside, flags=re.MULTILINE)
+    if before and not points:  # a question in plain words is still a question
+        points = [before]
+    return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
+
+
 def read_sheet(root: Path, name: str) -> dict[str, Any]:
     """Read a feature's sheet, what it says is next or undecided, and its pictures."""
     folder = root / "roadmap"
     path = folder / f"{name}.md"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     steps = STEP.findall(text)
-    undecided = OPEN.search(text)
     pictures = [
         {
             "caption": image.stem.removeprefix(name).strip("_").replace("_", " "),
@@ -338,7 +364,8 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
         "steps": [sum(tick != " " for tick, _ in steps), len(steps)],
         "next": next((step for tick, step in steps if tick == " "), None),
         "ready": bool(DECIDED.search(text)),
-        "open": len(re.findall(r"^- ", undecided[1], re.MULTILINE)) if undecided else 0,
+        "open": len(read_points(OPEN, text)),
+        "alone": read_points(ALONE, text),
         "pictures": pictures,
     }
 
@@ -513,6 +540,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "lang": read_lang(),
         "project": roadmap.get("project", root.name),
         "summary": roadmap.get("summary", ""),
+        "autopilot": read_autopilot(roadmap),
         "today": dt.date.today(),
         "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
         "features": features,
@@ -549,8 +577,8 @@ def command(feature: dict[str, Any]) -> str | None:
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the pane and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
-            "ready", "here", "unmerged", "command")  # fmt: skip
-    copied = ("lang", "project", "summary", "areas", "to_release", "unpushed",
+            "alone", "ready", "here", "unmerged", "command")  # fmt: skip
+    copied = ("lang", "project", "summary", "autopilot", "areas", "to_release", "unpushed",
               "uncommitted", "branch", "last")  # fmt: skip
     return {
         **{key: data[key] for key in copied},
@@ -586,6 +614,26 @@ def suggest(summary: dict[str, Any]) -> str:
     return ideas[0]["command"] if ideas else "/azimut idea <text>"
 
 
+def waits(feature: dict[str, Any]) -> bool:
+    """Tell whether a feature needs the user: a point left open once it was discussed."""
+    discussed = feature["ready"] or feature["status"] in ("active", "done")
+    return bool(feature["open"]) and discussed
+
+
+def upcoming(summary: dict[str, Any]) -> str | None:
+    """Return the next command in autopilot, if something can move without the user."""
+    by_status = [
+        [feature for feature in summary["features"] if feature["status"] == status]
+        for status in ("planned", "idea")
+    ]
+    # a branch left on a delivered feature is a fix the user began: theirs to finish
+    active = [f for f in in_progress(summary) if f["status"] == "active"]
+    for feature in (*active, *by_status[0], *by_status[1]):
+        if not waits(feature):
+            return feature["command"]
+    return None
+
+
 def progress(summary: dict[str, Any], say: Say) -> str:
     """Tell in a few lines where the project stands and what to type next."""
     by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
@@ -596,6 +644,10 @@ def progress(summary: dict[str, Any], say: Say) -> str:
     delivered = f"{len(done)}/{total} {say('delivered', 'livrées')}"
     branch = f"{say('branch', 'branche')} {summary['branch'] or '?'}"
     lines = [f"{summary['project']} · {delivered} · {branch}"]
+    if summary["autopilot"]:
+        project = summary["autopilot"] == "project"
+        where = ("project", "ce projet") if project else ("machine", "cette machine")
+        lines.append(say(f"Autopilot: on, for this {where[0]}", f"Autopilote : allumé, pour {where[1]}"))  # fmt: skip
 
     def block(title: str, features: list[dict[str, Any]]) -> None:
         if features:
@@ -620,6 +672,12 @@ def progress(summary: dict[str, Any], say: Say) -> str:
     review = [feature["id"] for feature in summary["features"] if feature["review"]]
     if review:
         lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")
+    alone = [feature for feature in summary["features"] if feature["alone"]]
+    if alone:
+        lines.append(f"\n{say('Decided without you', 'Décidé sans toi')}")
+    for feature in alone:
+        lines.append(f"  {feature['id']:16} {feature['title']}")
+        lines += [f"    - {point}" for point in feature["alone"]]
     ideas = [feature["id"] for feature in by_status["idea"]]
     if ideas:
         lines.append(f"\n{say('Ideas:', 'Idées :')} {', '.join(ideas)}")
@@ -713,6 +771,7 @@ def main() -> int:
     parser.add_argument("project", nargs="?", default=".", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--progress", action="store_true", help="where things stand")
+    mode.add_argument("--next", action="store_true", help="next command in autopilot")
     mode.add_argument("--list", action="store_true", help="print the feature ids")
     mode.add_argument("--check", action="store_true", help="only report problems")
     mode.add_argument("--hook", action="store_true", help="install the git rules")
@@ -722,9 +781,11 @@ def main() -> int:
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
+    mode.add_argument("--autopilot", choices=("on", "off"), help="on this machine")
     args = parser.parse_args()
 
-    for name, choice in (("lang", args.lang), ("theme", args.theme)):
+    for name in ("lang", "theme", "autopilot"):
+        choice = getattr(args, name)
         if choice:
             setting(name).parent.mkdir(parents=True, exist_ok=True)
             setting(name).write_text(choice + "\n", encoding="utf-8")
@@ -749,6 +810,11 @@ def main() -> int:
         return 0
     if args.progress:
         print(progress(summarize(data), speak(data["lang"])))
+        return 0
+    if args.next:
+        say = speak(data["lang"])
+        nothing = say("Nothing left that can move without you", "Plus rien ne peut avancer sans toi")  # fmt: skip
+        print(upcoming(summarize(data)) or nothing)
         return 0
     if args.json:
         json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)

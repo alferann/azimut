@@ -182,7 +182,7 @@ data.areas.forEach((area) => {
     Object.assign(f, {
       depth,
       waiting: f.commits.filter((c) => !c.production).length,
-      points: [f.review ?? []].flat(),
+      points: [f.review ?? [], f.alone.map((text) => `${say("Decided without you:", "Décidé sans toi :")} ${text}`)].flat(),
     });
     rows.push(f); features.push(f); area.features.push(f);
     walk(own.filter((child) => child.parent === f.id), depth + 1);
@@ -496,7 +496,8 @@ const commandFor = (f) => f.command ?? f.id;
 function openFeature(f) {
   const body = [], side = [], last = f.commits.at(-1);
   if (f.goal) body.push(el("p", f.goal, { className: "lead" }));
-  if (f.points.length) body.push(el("div", "", { className: "warn" }, el("strong", say("To review", "À revoir")), el("ul", "", {}, ...f.points.map((text) => el("li", text)))));
+  const review = [f.review ?? []].flat(); // what was decided alone is in the sheet, below
+  if (review.length) body.push(el("div", "", { className: "warn" }, el("strong", say("To review", "À revoir")), el("ul", "", {}, ...review.map((text) => el("li", text)))));
   f.pictures.forEach(({ src, caption }) => body.push(el("figure", "", {}, el("img", "", { src, alt: caption || f.title }), el("figcaption", caption))));
   if (f.sheet) body.push(...markdown(f.sheet));
   if (f.commits.length) body.push(el("details", "", {}, el("summary", plural(f.commits.length, "commit"), { className: "mono muted" }), commitList([...f.commits].reverse())));
