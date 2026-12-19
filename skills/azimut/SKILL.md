@@ -100,8 +100,9 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
-**Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it first** (an
-answer may have been written there), and go on at the first unticked step. Files not committed on that branch are a step that stopped halfway: give them to the builder, who finishes them. One command goes to the end, with no `/clear` and no question between two steps:
+**Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it** (an
+answer may have been written there), and go on at the first unticked step. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else**, before any merge
+or change of branch, or those files end up in another feature. One command goes to the end, with no `/clear` and no question between two steps:
 
 1. For each unticked step, however small, launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on. Without `Steps`, build it yourself.
 2. When it returns, do not take its word: `git log` and `git status`, the suite run by you, the step ticked, its decisions in the sheet. Say one line to the user, then go on with the next step.
@@ -123,8 +124,8 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start` and `/azimut del
 
 Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
 
-1. `git fetch`, then `dev` brought up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests; a conflict there: `git merge --abort`, stop and say so. Files not committed on the branch of an
-   active feature are an interrupted step, see *Start*. Anywhere else they belong to the user: stop and say so.
+1. `git fetch`, then `dev` brought up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests; a conflict there: `git merge --abort`, stop and say so. Before that, files not committed on the
+   branch of an active feature are an interrupted step: finish it first, see *Start*. Anywhere else they belong to the user: stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, **run from `dev`**, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.
 3. **Delivered** : merge into `dev`, then `git push origin dev`. Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
@@ -133,8 +134,10 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
 5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
    Details nobody would ask about stay in `Decisions`.
 6. **Park** what needs the user (a choice missing while building, a real device, an account, a secret, money, something that cannot be undone, a check failing a third time): write the question in `To decide`, as a `- ` point with the
-   option you recommend, and commit it on the branch with what works. Merge `dev` into the branch, then bring the sheet to `dev` (`git checkout dev`, `git checkout <branch> -- roadmap/<id>.md`), commit `docs(roadmap): park <id>`, push `dev`, and go
-   on with the next feature. During a discussion there is no branch yet: write it straight on `dev`, with a `Decisions` section, even if all it says is why it waits. `--next` skips the feature until the point is gone.
+   option you recommend, and commit it on the branch with what works. Merge `dev` into the branch, then bring the sheet to `dev` (`git checkout dev`, `git checkout <branch> -- roadmap/<id>.md`), commit `docs(roadmap): park <id>`, push `dev`,
+   and **merge `dev` into the branch once more**: without that, git brings the question back after the user has answered it. Then the next feature. During a discussion there is no branch yet: write the question straight on `dev`, with a
+   `Decisions` section, even if all it says is why it waits, and `status = "idea"`, so that the discussion is finished before anything is built. `--next` skips the feature until the point is gone; `To decide` goes when it is empty.
+   A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and park without that merge.
 7. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
 
 **At the end, or when the user comes back** : what was delivered; the choices made alone, feature by feature, each with its reason and what was set aside; what waits for them; what is on `dev` and not released.

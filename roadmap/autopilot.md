@@ -30,7 +30,8 @@
 - **`status = "active"` is written on `dev` before the branch is created** : it was only on the branch, so from `dev` the same feature looked as if it had not started.
 - **Azimut does not touch the permissions of Claude Code** : a setting in a repository must not be able to lift them. Who wants no question at all chooses the mode of the session.
 
-- **`dev` is merged into the branch when it is taken up again, and before its delivery** : the answer to a question is written on `dev`, and two branches that pass alone may fail together.
+- **`dev` is merged into the branch when it is taken up again, and before its delivery** : the answer to a question is written on `dev`, and two branches that pass alone may fail together. Once more right
+  after a feature is parked: otherwise git, which sees no common ancestor for the question, brings it back once answered.
 - **A branch on a delivered feature is left alone** : it is a fix the user began, and nobody asked for it to be merged.
 
 ## Edge cases

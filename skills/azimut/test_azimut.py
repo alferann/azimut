@@ -380,6 +380,9 @@ def check_autopilot(repo: Repo) -> None:
     expect("/azimut start empty", empty="active")
     (sheets / "alone.md").write_text("## Decided alone\n- one\n")
     expect("/azimut start alone", alone="planned")
+    # parked during its discussion: it waits, then the discussion goes on, not the build
+    expect(None, stuck="idea")
+    expect("/azimut:discuss ready", ready="idea")
     # a fix the user began on a delivered feature is theirs to finish
     repo.git("checkout", "-b", "fix/ready_zoom")
     repo.commit("fix(ready): a try")
