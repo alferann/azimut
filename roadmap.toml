@@ -131,7 +131,8 @@ parent = "pages"
 id = "project_choices"
 title = "What an update asks of each project"
 area = "work"
-status = "active"
+status = "done"
+delivered = 2026-12-19
 goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
 parent = "agents_md"
 
