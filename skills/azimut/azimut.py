@@ -540,10 +540,16 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
 
 def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found."""
-    roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    try:
+        roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
+    except UnicodeDecodeError as error:
+        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
-    if isinstance(features, dict) or isinstance(areas, dict):
+    if not all(
+        isinstance(tables, list) and all(isinstance(table, dict) for table in tables)
+        for tables in (features, areas)
+    ):
         raise tomllib.TOMLDecodeError("write [[feature]] and [[area]], in double [[ ]]")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root)

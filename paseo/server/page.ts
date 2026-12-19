@@ -31,7 +31,7 @@ async function azimut(script: string, project: string, option: string): Promise<
   } catch (error) {
     const { code, stderr = '', message } = error as { code?: unknown; stderr?: string; message: string }
     const detail = stderr.trim().split('\n').at(-1) || message
-    if (code === 'ENOENT' || /No module named 'tomllib'/.test(stderr)) return { problem: 'python', detail: '' }
+    if (code === 'ENOENT' || /needs Python 3\.11/.test(stderr)) return { problem: 'python', detail: '' }
     if (/^No roadmap\.toml in |not a git repository/m.test(stderr)) return { problem: 'missing', detail: '' }
     return { problem: /^roadmap\.toml: /.test(detail) ? 'broken' : 'other', detail }
   }

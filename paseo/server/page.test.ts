@@ -56,6 +56,12 @@ test('says that the roadmap is broken, and where', async () => {
   const reading = await readPage(script, project)
   assert.ok('problem' in reading && reading.problem === 'broken')
   assert.match(reading.detail, /line 1/)
+  for (const [text, hint] of [[Buffer.from('project = "caf\xe9"\n', 'latin1'), /UTF-8/], ['feature = ["a"]\n', /\[\[feature\]\]/]] as const) {
+    await writeFile(join(project, 'roadmap.toml'), text)
+    const reading = await readPage(script, project)
+    assert.ok('problem' in reading && reading.problem === 'broken', JSON.stringify(reading))
+    assert.match(reading.detail, hint)
+  }
 })
 
 test('says that there is no roadmap, with git in any language', async () => {
@@ -66,10 +72,13 @@ test('says that there is no roadmap, with git in any language', async () => {
 })
 
 test('says that Python is missing or too old', async () => {
+  const python = execFileSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim()
   const bin = join(root, 'bin')
   await mkdir(bin)
   process.env.PATH = bin
   assert.deepEqual(await readPage(script, project), { problem: 'python', detail: '' })
-  await writeFile(join(bin, 'python3'), `#!/bin/sh\necho "ModuleNotFoundError: No module named 'tomllib'" >&2\nexit 1\n`, { mode: 0o755 })
+  // The real azimut.py, which believes it runs on 3.10: what it says then is what has to be recognized
+  const old = 'import runpy, sys; sys.version_info = (3, 10); sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")'
+  await writeFile(join(bin, 'python3'), `#!/bin/sh\nexec '${python}' -c '${old}' "$@"\n`, { mode: 0o755 })
   assert.deepEqual(await readPage(script, project), { problem: 'python', detail: '' })
 })
