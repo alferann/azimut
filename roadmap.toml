@@ -126,6 +126,22 @@ goal = "Follow and steer a project without leaving Paseo, on a wide screen, a si
 parent = "pages"
 
 [[feature]]
+id = "project_choices"
+title = "What an update asks of each project"
+area = "work"
+status = "planned"
+goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
+parent = "agents_md"
+
+[[feature]]
+id = "model_roles"
+title = "A model for each role"
+area = "work"
+status = "planned"
+goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+parent = "project_choices"
+
+[[feature]]
 id = "paseo_projects"
 title = "All projects in Paseo"
 area = "see"
@@ -140,11 +156,3 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
-
-[[feature]]
-id = "model_roles"
-title = "A model for each role"
-area = "work"
-status = "planned"
-goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
-parent = "paseo_worktree"
