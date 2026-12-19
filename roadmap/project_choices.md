@@ -11,6 +11,8 @@
 - Until it is settled, the project works exactly as before the update.
 - The settings of a project are in one file, which Claude knows from the first message of a session, after a `/clear` and after a compaction too.
 - A new or converted project is asked everything at once: it starts with nothing pending.
+- Under each choice, two lines: what happens if I do nothing, what changes if I take the recommended option.
+- The page always has a small section with the settings of the project, even when nothing is pending.
 - A feature of Azimut that affects projects cannot be delivered without saying what it asks of the older ones.
 
 ## Decisions
@@ -27,6 +29,8 @@
 - **The autopilot takes the recommended option** and writes it in `Decided alone`, like any choice it makes. Without the autopilot, nothing changes until the user answers.
 - **`/azimut choices`** settles what is pending, and shows or changes what was settled.
 - **`autopilot` moves to `azimut.toml`** ; in `roadmap.toml` it is still read, so that no project breaks.
+- **Nothing can be put off** : a choice leaves the box when it is settled, "stay as before" included. Setting it aside was proposed, and not kept: it would be forgotten.
+- **The setting of the autopilot by machine stays** : the project's own wins over it.
 - **A test guards the rule** : every feature of Azimut delivered from this one on is either in `choices.toml` or in its list of those that ask nothing.
 
 ## Edge cases
@@ -39,7 +43,7 @@
 
 - [ ] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
 - [ ] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
-- [ ] The box on the page, in the browser and in Paseo
+- [ ] The box and the section of the settings on the page, in the browser and in Paseo
 - [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
 - [ ] The test that guards the rule, README in both languages
 
