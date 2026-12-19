@@ -137,7 +137,7 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    option you recommend, and commit it on the branch with what works. Merge `dev` into the branch, then bring the sheet to `dev` (`git checkout dev`, `git checkout <branch> -- roadmap/<id>.md`), commit `docs(roadmap): park <id>`, push `dev`,
    and **merge `dev` into the branch once more**: without that, git brings the question back after the user has answered it. Then the next feature. During a discussion there is no branch yet: write the question straight on `dev`, with a
    `Decisions` section, even if all it says is why it waits, and `status = "idea"`, so that the discussion is finished before anything is built. `--next` skips the feature until the point is gone; `To decide` goes when it is empty.
-   A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and park without that merge.
+   A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and write the question directly in the sheet of `dev`: copying the one of the branch would erase an answer.
 7. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
 
 **At the end, or when the user comes back** : what was delivered; the choices made alone, feature by feature, each with its reason and what was set aside; what waits for them; what is on `dev` and not released.
