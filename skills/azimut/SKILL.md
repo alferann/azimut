@@ -9,6 +9,7 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 - `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
   brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.
+- `azimut.toml` : how Azimut works on this project, one key per choice, committed like the roadmap. What there is to choose is in `${CLAUDE_SKILL_DIR}/choices.toml`.
 - git : when. Dates, versions and what is in production are read from it, never written by hand.
 
 Nothing else is written: no phase folder, no state file, no report.
@@ -26,7 +27,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
 - `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot* below. In any other project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
-- `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
+- `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) in its `azimut.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
 - `/azimut lang <en|fr>` : run `azimut.py --lang <en|fr>`, the language of the pages and the messages. It belongs to the user, not to the project;
@@ -37,7 +38,7 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## roadmap.toml
 
-At the top: `project`, `summary`, and `autopilot` if the project has its own choice.
+At the top: `project`, `summary`.
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 

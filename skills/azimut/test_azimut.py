@@ -458,6 +458,127 @@ def check_autopilot(repo: Repo) -> None:
     assert "Autopilot" not in run("--progress"), "only true turns it on"
 
 
+NEWS = """
+[[choice]]
+id = "models"
+feature = "model_roles"
+open = true
+title = ["Who does what", "Qui fait quoi"]
+question = ["Which model?", "Quel modèle ?"]
+unanswered = ["As before.", "Comme avant."]
+[[choice.option]]
+value = { review = "other" }
+label = ["Another for the review", "Un autre pour la revue"]
+changes = ["A fresh eye.", "Un regard neuf."]
+[[choice.option]]
+value = "same"
+label = ["Stay as before", "Rester comme avant"]
+changes = ["Nothing.", "Rien."]
+[[choice]]
+id = "moved"
+feature = "pages"
+title = ["The page moved", "La page a changé de place"]
+unanswered = ["It is elsewhere.", "Elle est ailleurs."]
+"""
+
+
+def check_choices(repo: Repo) -> None:
+    """What a project has not settled is told, without a word of it being a mistake."""
+    folder = Path(__file__).parent
+    copy = repo.root / ".git" / "azimut"  # an Azimut with more to choose
+    shutil.copytree(folder, copy)
+    file = repo.root / "azimut.toml"
+
+    def run(*args: str, status: int = 0, script: Path = copy) -> str:
+        command = [sys.executable, "-B", str(script / "azimut.py"), str(repo.root)]
+        result = subprocess.run(
+            [*command, *args], check=False, capture_output=True, encoding="utf-8"
+        )
+        assert result.returncode == status, (args, result)
+        return result.stdout + result.stderr
+
+    def pending() -> list[str]:
+        return [choice["id"] for choice in json.loads(run("--json"))["pending"]]
+
+    (repo.root / "roadmap.toml").write_text('project = "demo"\n')
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    run("--hook")
+    # what is shipped: a setting nobody has to choose, and every text in both languages
+    before = run("--progress")
+    assert "New in Azimut" not in before and run("--check") == ""
+    shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
+    for choice in shipped["choice"]:
+        options = choice.get("option", [])
+        texts = [choice["title"], choice["unanswered"]]
+        texts += [choice["question"]] if options else []
+        texts += [option[key] for option in options for key in ("label", "changes")]
+        assert all(len(text) == 2 and all(text) for text in texts), choice
+        assert choice["feature"] and all("value" in option for option in options)
+    ids = [choice["id"] for choice in shipped["choice"]]
+    assert "autopilot" in ids and len(set(ids)) == len(ids), ids
+
+    with (copy / "choices.toml").open("a", encoding="utf-8") as choices:
+        choices.write(NEWS)
+    assert pending() == ["models", "moved"]
+    models, moved = json.loads(run("--json"))["pending"]
+    assert models["option"][0] == {
+        "value": {"review": "other"},
+        "label": "Another for the review",
+        "changes": "A fresh eye.",
+    }
+    assert "option" not in moved, "nothing to answer but seen"
+    assert run("--check") == (
+        "New in Azimut: Who does what (/azimut choices)\n"
+        "New in Azimut: The page moved (/azimut choices)\n"
+    )
+    news = (
+        "\nNew in Azimut\n  models           Who does what\n"
+        "    if you do nothing: As before.\n"
+        "    recommended: Another for the review. A fresh eye.\n"
+        "  moved            The page moved\n    if you do nothing: It is elsewhere.\n"
+        "  to settle: /azimut choices\n"
+    )
+    text = run("--progress")
+    assert news in text and text.replace(news, "") == before, text
+    os.environ["LC_ALL"] = "fr_FR.UTF-8"
+    assert "Un regard neuf." in run("--progress")
+    assert json.loads(run("--json"))["pending"][0]["option"][1]["label"] == "Rester comme avant"  # fmt: skip
+    os.environ["LC_ALL"] = "C"
+    # any value where the choice is open, "seen" where there is none
+    file.write_text('moved = "seen"\n[models]\nreview = "born yesterday"\n')
+    assert pending() == [] and run("--check") == ""
+    assert "New in Azimut" not in run("--progress")
+    assert json.loads(run("--json"))["settings"]["models"] == {"review": "born yesterday"}  # fmt: skip
+    # an older Azimut does not know them yet: it says so and leaves the file alone
+    text = run("--check", status=1, script=folder)
+    assert "! azimut.toml: models is not a setting of this version" in text, text
+    assert "born yesterday" in file.read_text()
+
+    # the autopilot: azimut.toml, then roadmap.toml where it was, then the machine
+    file.write_text("autopilot = true\n")
+    assert "Autopilot: on, for this project" in run("--progress")
+    (repo.root / "roadmap.toml").write_text('project = "demo"\nautopilot = true\n')
+    file.write_text("autopilot = false\n")
+    run("--autopilot", "on")
+    assert "Autopilot" not in run("--progress"), "azimut.toml beats the others"
+    file.write_text('autopilot = "true"\n')
+    text = run("--check", status=1)
+    assert "! azimut.toml: autopilot must be one of false, true" in text, text
+    # broken: it may protect the project from the autopilot, and settled may be anything
+    for broken in (b"autopilot = false\nmodels = \n", b'models = "\xe9"\n'):
+        file.write_bytes(broken)
+        text = run("--progress")
+        assert "! azimut.toml: " in text and "Autopilot" not in text, text
+        assert "New in Azimut" not in text, text
+        assert json.loads(run("--json"))["settings"] is None
+    file.write_text("models = \n")
+    assert "azimut.toml: Invalid value (at line 1" in run("--check", status=1)
+    assert "azimut.toml: Invalid value (at line 1" in run("--stdout")
+    file.unlink()
+    assert "Autopilot: on, for this project" in run("--progress"), "still read there"
+
+
 def check_mark(repo: Repo) -> None:
     """The command of azimut:new finds a project again from its description."""
     skill = Path(__file__).parents[1] / "new" / "SKILL.md"
@@ -688,6 +809,7 @@ if __name__ == "__main__":
         check_progress_unmerged,
         check_commands,
         check_autopilot,
+        check_choices,
         check_mark,
         check_instructions,
         check_mistakes,

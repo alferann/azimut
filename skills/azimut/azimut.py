@@ -11,7 +11,10 @@ with --lang, else the one of the system. --theme sets the look of the pages. The
 also has a switch for both.
 
 In autopilot, Claude goes on without asking. --autopilot turns it on for this machine,
-``autopilot = true`` in roadmap.toml for a project, and --next says what comes next.
+``autopilot = true`` in azimut.toml for a project, and --next says what comes next.
+
+azimut.toml, next to roadmap.toml, holds what the project chose about the way Azimut
+works on it. choices.toml lists what there is to choose: a missing key is pending.
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
@@ -68,6 +71,7 @@ ALONE = re.compile(
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 HOOK = Path(__file__).with_name("commit-msg")
+CHOICES = Path(__file__).with_name("choices.toml")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
 # commits that change nothing for the people who use the project
 IDLE = re.compile(r"(docs|test|ci|style)\b")
@@ -98,10 +102,64 @@ def read_theme() -> str:
     return theme if theme in THEMES else THEMES[0]
 
 
-def read_autopilot(roadmap: dict[str, Any]) -> str | None:
+def read_toml(path: Path) -> dict[str, Any]:
+    """Read a TOML file; one that is not in UTF-8 is a mistake like any other."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as error:
+        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
+
+
+def read_settings(
+    root: Path,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[tuple[str, str]]]:
+    """Return what the project chose, what it has not chosen yet, and the mistakes.
+
+    The settings are None when azimut.toml cannot be read. Nothing is pending then: what
+    was settled is not known, and would be asked again.
+    """
+    path = root / "azimut.toml"
+    try:
+        settings = read_toml(path) if path.exists() else {}
+    except tomllib.TOMLDecodeError as error:
+        return None, [], [both(f"azimut.toml: {error}", f"azimut.toml : {error}")]
+    choices = {choice["id"]: choice for choice in read_toml(CHOICES)["choice"]}
+    problems = []
+    for name, value in settings.items():
+        if name not in choices:
+            problems.append(
+                both(
+                    f"azimut.toml: {name} is not a setting of this version of Azimut, ignored",
+                    f"azimut.toml : {name} n'est pas un réglage de cette version d'Azimut, ignoré",
+                )
+            )
+            continue
+        offered = [option["value"] for option in choices[name].get("option", [])]
+        if offered and value not in offered and not choices[name].get("open"):
+            values = ", ".join(json.dumps(v, ensure_ascii=False) for v in offered)
+            problems.append(
+                both(
+                    f"azimut.toml: {name} must be one of {values}",
+                    f"azimut.toml : {name} doit valoir {values}",
+                )
+            )
+    pending = [
+        choice
+        for name, choice in choices.items()
+        if name not in settings and not choice.get("optional")
+    ]
+    return settings, pending, problems
+
+
+def read_autopilot(
+    settings: dict[str, Any] | None, roadmap: dict[str, Any]
+) -> str | None:
     """Return where the autopilot was turned on, "project" or "machine", if it is."""
-    if "autopilot" in roadmap:  # false protects a project on a machine that is on
-        return "project" if roadmap["autopilot"] is True else None
+    if settings is None:  # it may say false: do not go on alone against it
+        return None
+    for chosen in (settings, roadmap):  # roadmap.toml: where it was before azimut.toml
+        if "autopilot" in chosen:  # false protects a project on a machine that is on
+            return "project" if chosen["autopilot"] is True else None
     path = setting("autopilot")
     on = path.exists() and path.read_text(encoding="utf-8").strip() == "on"
     return "machine" if on else None
@@ -540,10 +598,7 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
 
 def build(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found."""
-    try:
-        roadmap = tomllib.loads((root / "roadmap.toml").read_text(encoding="utf-8"))
-    except UnicodeDecodeError as error:
-        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
+    roadmap = read_toml(root / "roadmap.toml")
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
     if not all(
@@ -557,7 +612,8 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root)
-    problems = check_git(root, history["branches"])
+    settings, pending, mistakes = read_settings(root)
+    problems = [*mistakes, *check_git(root, history["branches"])]
     by_id: dict[str, dict[str, Any]] = {}
     for feature in features:
         unnamed = not feature.get("id") or not feature.get("title")
@@ -721,7 +777,9 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "lang": read_lang(),
         "project": roadmap.get("project", root.name),
         "summary": roadmap.get("summary", ""),
-        "autopilot": read_autopilot(roadmap),
+        "autopilot": read_autopilot(settings, roadmap),
+        "settings": settings,
+        "pending": pending,
         "today": dt.date.today(),
         "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
         "features": features,
@@ -755,16 +813,27 @@ def command(feature: dict[str, Any]) -> str | None:
     return None
 
 
+def translate(choice: dict[str, Any], say: Say) -> dict[str, Any]:
+    """Return a choice, or one of its options, with its texts in one language."""
+    texts = ("title", "question", "unanswered", "label", "changes")
+    told = choice | {key: say(*choice[key]) for key in texts if key in choice}
+    if "option" in choice:
+        told["option"] = [translate(option, say) for option in choice["option"]]
+    return told
+
+
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "alone", "ready", "here", "unmerged", "command")  # fmt: skip
-    copied = ("lang", "project", "summary", "autopilot", "areas", "to_release", "unpushed",
-              "uncommitted", "branch", "last", "command")  # fmt: skip
+    copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "to_release",
+              "unpushed", "uncommitted", "branch", "last", "command")  # fmt: skip
+    say = speak(data["lang"])
     return {
         **{key: data[key] for key in copied},
+        "pending": [translate(choice, say) for choice in data["pending"]],
         "features": [{key: f.get(key) for key in kept} for f in data["features"]],
-        "problems": [speak(data["lang"])(*problem) for problem in data["problems"]],
+        "problems": [say(*problem) for problem in data["problems"]],
         "version": next(
             (r["tag"] for r in reversed(data["releases"]) if r["tag"]), None
         ),
@@ -829,6 +898,19 @@ def progress(summary: dict[str, Any], say: Say) -> str:
         project = summary["autopilot"] == "project"
         where = ("project", "ce projet") if project else ("machine", "cette machine")
         lines.append(say(f"Autopilot: on, for this {where[0]}", f"Autopilote : allumé, pour {where[1]}"))  # fmt: skip
+
+    if summary["pending"]:
+        lines.append(f"\n{say('New in Azimut', 'Nouveau dans Azimut')}")
+    for choice in summary["pending"]:
+        lines.append(f"  {choice['id']:16} {choice['title']}")
+        unanswered = say("if you do nothing:", "si tu ne fais rien :")
+        lines.append(f"    {unanswered} {choice['unanswered']}")
+        if "option" in choice:
+            best = choice["option"][0]
+            label = say("recommended:", "recommandé :")
+            lines.append(f"    {label} {best['label']}. {best['changes']}")
+    if summary["pending"]:
+        lines.append(f"  {say('to settle:', 'pour régler :')} /azimut choices")
 
     def block(title: str, features: list[dict[str, Any]]) -> None:
         if features:
@@ -1007,6 +1089,10 @@ def main() -> int:
     for problem in problems:
         print(f"! {problem}", file=sys.stderr)
     if args.check:
+        # not a mistake: a project that has not chosen yet works as before
+        for choice in summarize(data)["pending"]:
+            label = speak(data["lang"])("New in Azimut:", "Nouveau dans Azimut :")
+            print(f"{label} {choice['title']} (/azimut choices)")
         return 1 if problems else 0
     if args.stdout:
         sys.stdout.write(render(data))

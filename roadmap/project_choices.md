@@ -32,6 +32,12 @@
 - **Nothing can be put off** : a choice leaves the box when it is settled, "stay as before" included. Setting it aside was proposed, and not kept: it would be forgotten.
 - **The setting of the autopilot by machine stays** : the project's own wins over it.
 - **A test guards the rule** : every feature of Azimut delivered from this one on is either in `choices.toml` or in its list of those that ask nothing.
+- **`autopilot` is in `choices.toml` but never pending** (`optional = true`) : otherwise every project would have a box for a setting most do without, and `model_roles` is the first real choice. Not answering means that the setting of the machine applies, as before.
+- **The first option is the recommended one**, and "stay as before" is one of the options: no field to keep in step.
+- **An answer may be any value**, a table too, and `open = true` accepts one that is not in the list: `model_roles` needs both. Elsewhere, a value that is not offered is reported by `--check`.
+- **What is pending is not a mistake** : `--check` says it without the `!` and without failing, and it is not in `problems`, which the page of all projects counts.
+- **`azimut.toml` broken: the autopilot is off**, even on a machine where it is on, and nothing is pending. The file may say `autopilot = false`, and what was settled would be asked again.
+- **`azimut.toml` wins over `roadmap.toml`** for `autopilot` ; the old place is not reported, nothing is wrong with it.
 
 ## Edge cases
 
@@ -41,7 +47,7 @@
 
 ## Steps
 
-- [ ] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
+- [x] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
 - [ ] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
 - [ ] The box and the section of the settings on the page, in the browser and in Paseo
 - [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
@@ -50,3 +56,10 @@
 ## Out of scope
 
 - The models themselves: `model_roles`, the first real choice to go through this.
+
+## Where in the code
+
+- `skills/azimut/choices.toml` : the choices, with their format at the top
+- `skills/azimut/azimut.py` : `read_settings` (what is settled, pending, mistaken), `read_autopilot`, `translate` ; `settings` and `pending` in the data of the page (texts in both languages) and in `--json` (one language)
+- `skills/azimut/test_azimut.py` : `check_choices`
+- `skills/progress/SKILL.md` : what is said of them in `/azimut:progress`
