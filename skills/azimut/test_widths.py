@@ -13,6 +13,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+import azimut
 from azimut import build, render, setting
 from test_azimut import Repo
 
@@ -24,10 +25,48 @@ TOUCH = (
 )
 LONG = "Un titre de feature vraiment long, comme on en écrit quand on note une idée"
 WORD = "un_identifiant_beaucoup_trop_long_pour_une_colonne_etroite"
+# What is written in azimut.toml is shown, never run
+TRAP = "<img src=x onerror=parent.trapped=1></script><script>parent.trapped=1</script>"
+CHOICES = f"""
+[[choice]]
+id = "models"
+feature = "models"
+open = true
+title = ["Models", "Modèles"]
+question = ["Which model for what?", "{LONG} ?"]
+unanswered = ["One does all.", "{LONG}."]
+[[choice.option]]
+value = {{ build = "fast", review = "other" }}
+label = ["Two models", "{WORD}"]
+changes = ["One builds, another reviews.", "{LONG}."]
+[[choice]]
+id = "moved"
+feature = "moved"
+title = ["The page moved", "{LONG}"]
+unanswered = ["It is elsewhere.", "{WORD}"]
+"""
+MACHINE = "Autopilot|The setting of each machine applies."
+NEWS = "New in Azimut: 1 choice to make, 1 change to read|/azimut choices|Which model for what?|If you do nothing: One does all.|Recommended: Two models. One builds, another reviews.|The page moved|It is elsewhere."
+# azimut.toml, then the box and the settings on the page, in English
+ANSWERS = [
+    (None, NEWS, f"{MACHINE}|Models|to choose"),
+    ("autopilot = false", NEWS, "Autopilot|Never|Models|to choose"),
+    ('models = { review = "other", build = "fast" }',
+     "New in Azimut: 1 change to read|/azimut choices|The page moved|It is elsewhere.",
+     f"{MACHINE}|Models|Two models"),
+    (f"moved = 'seen'\n[models]\n'{TRAP}' = '{TRAP}'\nlist = [1, '<b>']\nday = 2026-01-02\non = true",
+     None, f"""{MACHINE}|Models|{TRAP}: {TRAP}|list: [1,"<b>"]|day: 2026-01-02|on: true"""),
+    (f"moved = 'seen'\nmodels = '{TRAP}'", None, f"{MACHINE}|Models|{TRAP}"),
+    ("moved = 'seen'\nmodels = inf", None, f"{MACHINE}|Models|Infinity"),
+    ("moved = 'seen'\n[models]\na = nan\nb = { c = [2026-01-02] }", None, f'{MACHINE}|Models|a: NaN|b: {{"c":["2026-01-02"]}}'),
+    ("moved = 'seen'\nmodels = ''", None, f'{MACHINE}|Models|""'),
+    ("moved = 'seen'\nmodels = {}", None, f"{MACHINE}|Models|{{}}"),
+    (f"models = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
+]  # fmt: skip
 
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -80,6 +119,19 @@ async function probe() {
     measure(doc, at("commands"));
     node.remove();
   }
+  // New in Azimut and the settings: each azimut.toml gives the box and the section it should
+  for (const [file, page, box, settings] of answers) {
+    window.trapped = 0;
+    const node = await frame(page, 390), doc = node.contentDocument;
+    const read = (selector) => [...doc.querySelectorAll(selector)].filter((found) => found.checkVisibility()).map((found) => found.textContent).join("|") || null;
+    const news = read("#news :is(h2, h3, p, button)"), told = read("#settings :is(dt, dd > div, p)");
+    if (news !== box) bad.add(`${file}: the box says ${news}`);
+    if (told !== settings) bad.add(`${file}: the settings say ${told}`);
+    if (settings.startsWith("The file") && !/azimut.toml: .*line 1/.test(doc.getElementById("problems").textContent)) bad.add(`${file}: where it is broken is not said`);
+    await frames(doc);
+    if (window.trapped || doc.querySelector("main img")) bad.add(`${file}: what it says was run`);
+    node.remove();
+  }
   // The divider moves: same page, redrawn, at the place where it was
   const html = Object.values(pages)[0], node = await frame(html, 1120), doc = node.contentDocument;
   doc.querySelector("[data-view=timeline]").click();
@@ -106,6 +158,10 @@ async function probe() {
     folds: [...page.querySelectorAll("details")].map((box) => Number(box.open)).join("") });
   const first = await frame(paseo(), 390), page = first.contentDocument;
   await frames(page);
+  page.querySelector("#news .button").click();
+  await wait(50);
+  if (said.find((message) => message.command)?.command !== "/azimut choices") bad.add(`in Paseo: the choices are not handed over, ${JSON.stringify(said)}`);
+  said.length = 0;
   page.querySelector("[data-view=timeline]").click();
   for (const name of page.querySelectorAll("#tree button.name")) { name.click(); if (page.querySelector("#key .button").textContent.startsWith("/azimut")) break; }
   page.querySelector("#key .button").click();
@@ -212,6 +268,17 @@ def example(repo: Repo) -> dict[str, object]:
     return data
 
 
+def answered(root: Path, data: dict[str, object]) -> list[list[str | None]]:
+    """Return the page for each azimut.toml, and what it should say."""
+    cases = []
+    for file, box, settings in ANSWERS:
+        if file:
+            (root / "azimut.toml").write_text(file)
+        told = build(root)[0] if file else data
+        cases.append([file, render(told | {"lang": "en"}), box, settings])
+    return cases
+
+
 def looks(data: dict[str, object]) -> dict[str, str]:
     """Return the page in each theme, in the language with the longest words."""
     pages = {}
@@ -222,11 +289,18 @@ def looks(data: dict[str, object]) -> dict[str, str]:
     return pages
 
 
-def run(chrome: str, folder: Path, pages: dict[str, str], touch: bool) -> list[str]:
+def run(
+    chrome: str,
+    folder: Path,
+    pages: dict[str, str],
+    answers: list[list[str | None]],
+    touch: bool,
+) -> list[str]:
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    html = html.replace("__PAGES__", json.dumps(pages).replace("<", "\\u003c"))
+    for mark, value in (("__PAGES__", pages), ("__ANSWERS__", answers)):
+        html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -273,8 +347,13 @@ def main() -> int:
         folder = Path(temporary)
         os.environ |= {"LC_ALL": "C", "XDG_CONFIG_HOME": str(folder / "config")}
         (folder / "repo").mkdir()
-        pages = looks(example(Repo(str(folder / "repo"))))
-        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, touch)]  # fmt: skip
+        choices = azimut.CHOICES.read_text(encoding="utf-8")
+        azimut.CHOICES = folder / "choices.toml"  # an Azimut with more to choose
+        azimut.CHOICES.write_text(choices + CHOICES, encoding="utf-8")
+        data = example(Repo(str(folder / "repo")))
+        pages = looks(data)
+        answers = answered(folder / "repo", data)
+        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, answers, touch)]  # fmt: skip
     print("\n".join(bad) or "ok")
     return 1 if bad else 0
 

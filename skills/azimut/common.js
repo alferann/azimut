@@ -72,6 +72,8 @@ const COMMANDS = [
     ["/azimut:new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
     ["/azimut auto <description>", say("Creates a project and builds its first version alone.", "Crée un projet et construit seul sa première version.")],
     ["/azimut:convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
+  [say("Settings of one project", "Réglages d'un projet"), [
+    ["/azimut choices", say("What is new in Azimut to settle, and what was chosen.", "Ce qui est nouveau dans Azimut et reste à régler, et ce qui a été choisi.")]]],
   [say("Settings, for all your projects", "Réglages, pour tous tes projets"), [
     ["/azimut theme <neon|graphite>", say("The look of the pages.", "L'apparence des pages.")],
     ["/azimut autopilot <on|off>", say("On this machine, never ask before going on.", "Sur cette machine, continuer sans jamais demander.")],

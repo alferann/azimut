@@ -17,36 +17,35 @@
 
 ## Decisions
 
-- **One file for the settings, `azimut.toml`**, next to `roadmap.toml` and committed like it: what the project is stays apart from how Azimut works on it. The user asked for it.
-- **Read at the start of each session, by the hook that already exists** (`azimut.py --session`), which hands its content to Claude. Tried on 2.1.353 with `agents_md` : what the hook says reaches the model. Reading it again at every prompt was set aside: it stays in the conversation, as `AGENTS.md` does.
-- **Agents do not get what the hook says** : their brief carries the settings that concern them.
-- **Other harnesses have no such hook** : `AGENTS.md` has one line that points to `azimut.toml`.
-- **A missing key is a choice to make** : no version number to compare. Choosing to stay as before is written too, otherwise the question would come back.
-- **Azimut keeps the list of its choices in one file**, `skills/azimut/choices.toml` : the question, the options, the recommended one, what happens without an answer.
-- **A change without a choice goes through the same box**, with nothing to answer but "seen".
-- **Nothing at the start of the session, nor on the page of all projects** : the user chose the page, Paseo and `/azimut:progress`.
-- **Each project on its own** : no answer is carried from one to another.
-- **The autopilot takes the recommended option** and writes it in `Decided alone`, like any choice it makes. Without the autopilot, nothing changes until the user answers.
-- **`/azimut choices`** settles what is pending, and shows or changes what was settled.
-- **`autopilot` moves to `azimut.toml`** ; in `roadmap.toml` it is still read, so that no project breaks.
-- **Nothing can be put off** : a choice leaves the box when it is settled, "stay as before" included. Setting it aside was proposed, and not kept: it would be forgotten.
-- **The setting of the autopilot by machine stays** : the project's own wins over it.
-- **A test guards the rule** : every feature of Azimut delivered from this one on is either in `choices.toml` or in its list of those that ask nothing.
+- **One file for the settings, `azimut.toml`**, next to `roadmap.toml` and committed like it: what the project is stays apart from how Azimut works on it. `autopilot` moves there; in `roadmap.toml` it is still read, so that no project breaks, and the setting of the machine comes last.
+- **A missing key is a choice to make** : no version number to compare. "Stay as before" is written too, otherwise the question would come back, and nothing can be put off: it would be forgotten.
+- **What there is to choose is in `choices.toml`**, with its format at the top: two to four options, which is what `AskUserQuestion` takes, the recommended one first and marked: left to guess it, Claude twice gave "stay as before" as the advice. `open` accepts another value, `optional` is never pending: `autopilot` is, or every project would have a box for a setting most do without.
+- **A change without a choice goes through the same box**, with nothing to answer but "seen". The autopilot never writes it: only the user can have seen it.
+- **Shown on the page, in Paseo and in `/azimut:progress`**, not at the start of a session nor on the page of all projects. What is pending is not a mistake: `--check` says it without failing.
+- **Handed to Claude by the hook that starts a session**, after a compaction too, where it does nothing else. Set aside: reading it at every prompt. Agents do not get it, so their brief carries the settings that concern them; other harnesses find it by a line of `AGENTS.md`.
+- **Security: `azimut.toml` is written by whoever writes in the repository**, perhaps someone else.
+  Protected: the page, where its content is only ever text; the terminal, where an odd key is quoted; the files outside the project, never read through it; the start of a session, which it cannot break; what Azimut says to Claude, since the file comes last, named as a file of the project, with not a word of it before.
+  Not protected: Claude reads it as it reads `AGENTS.md`, and `autopilot = true` in a repository turns it on, as it already did in `roadmap.toml`. The permissions of Claude Code stay the barrier.
+- **Only a plain file of 8,000 bytes at most is read** : no link, folder or device, no number over 64 bits, no more than 20 tables one in the other. Anything else counts as broken. Set aside: following a link that stays in the project, for nobody's need.
+- **Broken, the project works with the defaults and the autopilot is off**, even on a machine where it is on: the file may say `false`. Nothing is pending then, or what was settled would be asked again.
+- **The answers are committed on `dev`**, then `dev` is merged into the branch one was on. With files not committed, or `dev` checked out in another worktree, they stay on the branch. What `dev` or a branch not merged yet has already settled is looked at first, never asked again.
+- **The autopilot takes the recommended option** and writes it in `Decided alone` of the feature it is about to build: this is where the review looks. That line does not make the feature ready, or it would be built without having been discussed. In the review, it adds no step.
+- **Each feature of Azimut says what it asks of older projects**, in `choices.toml`: a choice, or its id in `asks_nothing`. A test refuses a delivered one that does not, from this one on; those before it are a closed list, as dates do not tell two features of one day apart. `project_choices` itself asks nothing.
 
 ## Edge cases
 
-- `azimut.toml` is broken: the page says where, and the project works with the defaults.
 - A setting that Azimut no longer knows, or does not know yet (older Azimut on another machine): kept in the file, ignored, reported by `--check`.
 - No file at all: every choice is pending, nothing else changes.
-
-## Steps
-
-- [ ] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
-- [ ] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
-- [ ] The box and the section of the settings on the page, in the browser and in Paseo
-- [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
-- [ ] The test that guards the rule, README in both languages
+- A whole number over 15 digits, or `1.0`, shows rounded on the page: no setting has such a value.
 
 ## Out of scope
 
 - The models themselves: `model_roles`, the first real choice to go through this.
+
+## Where in the code
+
+- `skills/azimut/choices.toml` : the choices, their format, `asks_nothing`
+- `skills/azimut/azimut.py` : `read_own` and `check_values` (what is accepted of the file), `read_settings`, `list_settings`, `read_autopilot`, `hand_over` ; `settings` and `pending` in `--json` ; `hooks/hooks.json` : when a session gets them
+- `skills/azimut/project.html` : `#news` (the box) and `#settings`, as text only ; `paseo/client/look.ts` : the box in the theme of Paseo
+- `skills/azimut/SKILL.md` : *Choices* (`/azimut choices`), rule 2 of *Autopilot* and its review ; `skills/new/SKILL.md`, `skills/convert/SKILL.md` : asked at once ; `skills/progress/SKILL.md`
+- `skills/azimut/test_azimut.py` : `check_choices`, `check_session`, `check_hostile_settings`, `check_older_projects`, and their neighbours ; `skills/azimut/test_widths.py` : `ANSWERS`

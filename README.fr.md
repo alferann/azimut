@@ -43,6 +43,7 @@ Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci 
 | `/azimut auto [feature]` | Pareil sans rien te demander, puis continue avec les features suivantes |
 | `/azimut auto <description>` | Là où il n'y a pas encore de projet : le crée et construit seul sa première version |
 | `/azimut autopilot <on\|off>` | En fait la règle sur cette machine |
+| `/azimut choices` | Règle ce qu'une mise à jour d'Azimut te laisse choisir pour ce projet, et montre ou change ses réglages |
 | `/azimut deliver <feature>`, `release <x.y>` | Livre une feature déjà construite, puis une version, dans git |
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut:new` | Crée un projet à partir de zéro |
@@ -65,11 +66,14 @@ une question dans la fiche quand il a vraiment besoin de toi, avant de passer à
 Petit en features, jamais en protection : connexion, secrets, données personnelles, argent et chiffrement suivent les mêmes règles dans tous les modes (pas de cryptographie maison, un test par protection, un relecteur pour la sécurité), et les
 vraies clés ou le vrai argent t'attendent toujours. C'est une première version soignée, pas un audit : fais-en faire un avant de lui confier quelque chose de sérieux.
 
-Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` en haut de `roadmap.toml` pour un projet (`false` en protège un). Azimut ne change pas les
+Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` dans `azimut.toml` pour un projet (`false` en protège un ; en haut de `roadmap.toml`, son ancienne place, il marche toujours). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
 **Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
 avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
+
+**Nouveau dans Azimut.** Quand une mise à jour apporte un choix à faire, la page de chaque projet qui n'a pas répondu le dit dans un encadré : ce qui se passe si tu ne fais rien, ce que change l'option conseillée. `/azimut choices` te pose les questions et
+écrit les réponses dans l'`azimut.toml` du projet, que Claude reçoit au début de chaque session. Chaque projet répond pour lui-même, et marche comme avant d'ici là. En autopilote, Claude prend l'option conseillée et tu la revois à la relecture.
 
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
 
@@ -102,6 +106,7 @@ faire perdre ta place. Après un `/clear`, *Azimut : commande suivante*, dans la
 roadmap.toml          les parties du projet et ses features, dans l'ordre
 roadmap/<id>.md       la fiche d'une feature
 roadmap/<id>.webp     son image, si elle en a une
+azimut.toml           comment Azimut travaille sur ce projet, si tu as choisi quelque chose
 ```
 
 ```toml

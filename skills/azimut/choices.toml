@@ -1,0 +1,47 @@
+# What a project chooses about the way Azimut works on it. The answers are in its azimut.toml: <id> = <value>.
+# A choice whose key is missing there is pending: the project is told, and works as before until it answers.
+#
+# [[choice]]
+# id = "..."               the key in azimut.toml, never renamed: every project would be asked again
+# feature = "..."          the feature of Azimut that brought it
+# title = [en, fr]         a few words, its name among the settings. Every text is a pair: English, French
+# question = [en, fr]      what the user is asked, and its line in the box of the page
+# unanswered = [en, fr]    what happens as long as nothing is answered: exactly what happened before the update
+# open = true              any other value is accepted too (the name of a model, a table)
+# optional = true          never pending: a setting most projects do without
+#
+# [[choice.option]]        two to four, the recommended one first. "Stay as before" is one of them
+# recommended = true       on the first one, and on no other: whoever asks the question must not have to guess
+# value = ...              what is written in azimut.toml, of any type
+# label = [en, fr]
+# changes = [en, fr]       what changes with it
+#
+# A change that leaves no choice has no question and no option: "title" is its line in the box,
+# "unanswered" says what changed, and <id> = "seen" settles it.
+#
+# For whoever delivers a feature of Azimut: before its status is "done", say here what it asks of the projects that were
+# there before it, a [[choice]] with its "feature", or its id below when it asks nothing. test_azimut.py checks it.
+
+# The features that ask nothing of older projects. Above the first [[choice]], or TOML puts it in that choice.
+asks_nothing = [
+  "project_choices", # no answer is needed to go on as before, and autopilot is still read in roadmap.toml
+]
+
+[[choice]]
+id = "autopilot"
+feature = "autopilot"
+optional = true
+title = ["Autopilot", "Autopilote"]
+question = ["May Claude go on without asking, on this project?", "Claude peut-il continuer sans rien demander, sur ce projet ?"]
+unanswered = ["The setting of each machine applies.", "Le réglage de chaque machine s'applique."]
+
+[[choice.option]]
+recommended = true
+value = false
+label = ["Never", "Jamais"]
+changes = ["Claude asks, even on a machine where the autopilot is on.", "Claude demande, même sur une machine où l'autopilote est allumé."]
+
+[[choice.option]]
+value = true
+label = ["Always", "Toujours"]
+changes = ["Claude goes from feature to feature alone, on every machine.", "Claude passe seul d'une feature à l'autre, sur toutes les machines."]
