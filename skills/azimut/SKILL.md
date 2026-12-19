@@ -10,6 +10,8 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
   brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.
 - `azimut.toml` : how Azimut works on this project, one key per choice, committed like the roadmap. What there is to choose is in `${CLAUDE_SKILL_DIR}/choices.toml`.
+  The plugin gives it to Claude when a session starts and after a compaction. Other harnesses find it by one line of `AGENTS.md`, to add when it is missing there and you write `azimut.toml` (no `AGENTS.md`: do not create one for it):
+  `Settings of the Azimut method for this project: azimut.toml, if it exists. Read it before working with the method.`
 - git : when. Dates, versions and what is in production are read from it, never written by hand.
 
 Nothing else is written: no phase folder, no state file, no report.
@@ -80,7 +82,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature |
 | Deliver | a second `azimut:reviewer`, for security | what *Security* lists, whatever the size of the feature |
 
-- **Brief** : the sheet, the files that matter, what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
+- **Brief** : the sheet, the files that matter, the settings of `azimut.toml` that concern this agent (it is not given them as you are), what to return, in ten lines. What the sheet does not say, the agent does not know: a brief
   that needs more means the sheet is not ready.
 - **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
   how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
@@ -109,7 +111,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 answer may have been written there), and go on at the first unticked step. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else**, before any merge
 or change of branch, or those files end up in another feature. One command goes to the end, with no `/clear` and no question between two steps:
 
-1. For each unticked step, however small, launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on. Without `Steps`, build it yourself.
+1. For each unticked step, however small, launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on, the settings that concern it. Without `Steps`, build it yourself.
 2. When it returns, do not take its word: `git log` and `git status`, the suite run by you, the step ticked, its decisions in the sheet. Say one line to the user, then go on with the next step.
 3. `BLOCKED` : ask the user with AskUserQuestion, write the answer in `Decisions`, launch a new builder. A step that only the user can do (a real device, an account) waits: do the others first.
 4. All steps ticked : go on with **Deliver**. A step still waits for the user : stop there and say exactly what to do.

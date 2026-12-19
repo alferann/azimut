@@ -38,6 +38,12 @@
 - **What is pending is not a mistake** : `--check` says it without the `!` and without failing, and it is not in `problems`, which the page of all projects counts.
 - **`azimut.toml` broken: the autopilot is off**, even on a machine where it is on, and nothing is pending. The file may say `autopilot = false`, and what was settled would be asked again.
 - **`azimut.toml` wins over `roadmap.toml`** for `autopilot` ; the old place is not reported, nothing is wrong with it.
+- **After a compaction, the settings and nothing else** : the hook runs then with `--session compact`, and does not touch `CLAUDE.md`. A rename in the middle of a conversation would land in work in progress.
+- **The file is handed over as it is, last in the message**, after one sentence that says what it is and which file it comes from: nothing written in it can pass for a word of Azimut. Its mistakes are said before it.
+- **The user sees nothing of it** : only Claude is told, even when the file is broken; the page and `/azimut:progress` say it to the user. No file, or no setting in it: not a word to Claude either.
+- **A very long file is not cut by Azimut** : above 10,000 characters, Claude Code itself gives the beginning, which names the file, and the path of the rest.
+- **Not handed again when a session is forked** : its conversation already holds it.
+- **The line of `AGENTS.md` is written once, in `/azimut`** ; `/azimut:new` and `/azimut:convert` refer to it. An older project gets it when its `azimut.toml` is written, never an `AGENTS.md` made for it: next to a `CLAUDE.md`, it would ask for a merge at each session.
 
 ## Edge cases
 
@@ -48,7 +54,7 @@
 ## Steps
 
 - [x] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
-- [ ] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
+- [x] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
 - [ ] The box and the section of the settings on the page, in the browser and in Paseo
 - [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
 - [ ] The test that guards the rule, README in both languages
@@ -61,5 +67,7 @@
 
 - `skills/azimut/choices.toml` : the choices, with their format at the top
 - `skills/azimut/azimut.py` : `read_settings` (what is settled, pending, mistaken), `read_autopilot`, `translate` ; `settings` and `pending` in the data of the page (texts in both languages) and in `--json` (one language)
-- `skills/azimut/test_azimut.py` : `check_choices`
+- `skills/azimut/azimut.py` : `hand_over` (what Claude is told of `azimut.toml`), `start_session` ; `hooks/hooks.json` : when, with a compaction apart
+- `skills/azimut/SKILL.md` : the line for `AGENTS.md` at the top, the settings in the brief of agents under *Agents* and *Start*
+- `skills/azimut/test_azimut.py` : `check_choices`, `check_session` (runs the commands of `hooks.json`)
 - `skills/progress/SKILL.md` : what is said of them in `/azimut:progress`

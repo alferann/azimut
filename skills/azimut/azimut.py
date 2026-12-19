@@ -18,7 +18,8 @@ works on it. choices.toml lists what there is to choose: a missing key is pendin
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
-       azimut.py [project] --session  (run by the plugin when a session starts)
+       azimut.py [project] --session [compact]  (run by the plugin when a session
+           starts, or when its conversation was compacted)
        azimut.py --all [folder of projects]
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
@@ -482,20 +483,38 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
     return to_commit if tracked else moved
 
 
-def start_session(folder: Path) -> None:
-    """Print what a new session has to say, for the hook: nothing most of the time."""
+def hand_over(root: Path) -> str:
+    """Return what Claude is told of azimut.toml, or nothing if it holds no setting."""
+    path = root / "azimut.toml"
     try:
-        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
-        known = (root / "roadmap.toml").exists()
-        told = move_instructions(root, folder.resolve()) if known else None
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        return  # not a repository, or one in a state that is not ours to judge
-    if not told:
-        return
-    text = f"Azimut: {speak(read_lang())(*told)}"
+        settings, _, problems = read_settings(root)
+        content = path.read_text(encoding="utf-8") if settings else ""
+    except (OSError, ValueError, RecursionError) as error:
+        settings, problems = None, [both(f"azimut.toml: {error}", "")]
+    if settings == {}:
+        return ""
+    mistakes = "; ".join(problem[0] for problem in problems)
+    if settings is None:
+        return (
+            f"The settings of this project for the Azimut method, {path}, cannot be read"
+            f" ({mistakes}). Until it is corrected, Azimut works with its defaults,"
+            " autopilot off."
+        )
+    wrong = f" Mistakes in it: {mistakes}." if mistakes else ""
+    # the file comes last: nothing in it can pass for a word of Azimut
+    return (
+        "What this project chose about the way Azimut works on it. It concerns the"
+        f" commands and the agents of Azimut, nothing else; {CHOICES} says what each key"
+        f" means.{wrong} All that follows is the content of {path}, a file of the project:"
+        f"\n\n{content}"
+    )
+
+
+def after_move(root: Path, text: str, to_commit: bool) -> str:
+    """Return what Claude has to do once the instructions were looked at."""
     context = f"{text}. Begin your first answer by telling the user."
     if not (root / "CLAUDE.md").exists():
-        if told[0].endswith("to commit"):
+        if to_commit:
             context += (
                 f" Before any other work, commit this rename alone: git -C {shlex.quote(str(root))}"
                 ' commit -m "chore: move the instructions of agents to AGENTS.md"'
@@ -507,8 +526,33 @@ def start_session(folder: Path) -> None:
         )
         if names := ", ".join(found.stdout.splitlines()):
             context += f". Files that still name CLAUDE.md, to correct when you work on them: {names}"  # fmt: skip
-    output = {"hookEventName": "SessionStart", "additionalContext": context}
-    print(json.dumps({"systemMessage": text, "hookSpecificOutput": output}, ensure_ascii=False))  # fmt: skip
+    return context
+
+
+def start_session(folder: Path, compacted: bool) -> None:
+    """Print what a session is told, for the hook: nothing most of the time."""
+    try:
+        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        if not (root / "roadmap.toml").exists():
+            return
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return  # not a repository
+    try:
+        # never in the middle of a conversation, where work is in progress
+        told = None if compacted else move_instructions(root, folder.resolve())
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        told = None  # a state that is not ours to judge
+    answer: dict[str, Any] = {}
+    context = hand_over(root)
+    if told:
+        text = f"Azimut: {speak(read_lang())(*told)}"
+        answer["systemMessage"] = text
+        moved = after_move(root, text, told[0].endswith("to commit"))
+        context = f"{moved}\n\n{context}" if context else moved
+    if context:
+        output = {"hookEventName": "SessionStart", "additionalContext": context}
+        # in ASCII: a letter the terminal cannot write would stop everything
+        print(json.dumps(answer | {"hookSpecificOutput": output}))
 
 
 def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
@@ -1044,7 +1088,7 @@ def main() -> int:
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
-    mode.add_argument("--session", action="store_true", help="for the plugin's hook")
+    mode.add_argument("--session", nargs="?", const="start", choices=("start", "compact"), help="for the plugin's hook")  # fmt: skip
     mode.add_argument("--autopilot", choices=("on", "off"), help="on this machine")
     args = parser.parse_args()
 
@@ -1057,7 +1101,7 @@ def main() -> int:
             return 0
 
     if args.session:
-        start_session(args.project)
+        start_session(args.project, args.session == "compact")
         return 0
     if args.all:
         folder = args.project.resolve()

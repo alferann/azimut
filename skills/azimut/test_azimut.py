@@ -579,6 +579,86 @@ def check_choices(repo: Repo) -> None:
     assert "Autopilot: on, for this project" in run("--progress"), "still read there"
 
 
+def check_session(repo: Repo) -> None:
+    """Claude is given azimut.toml whenever a conversation begins or is compacted."""
+    root, plugin = repo.root, Path(__file__).parents[2]
+    file, old = root / "azimut.toml", root / "CLAUDE.md"
+    hooks = json.loads((plugin / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    config = root / ".git" / "claude"
+    config.mkdir()
+    environment = os.environ | {
+        "CLAUDE_PLUGIN_ROOT": str(plugin),
+        "CLAUDE_CONFIG_DIR": str(config),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+    def start(source: str = "startup", folder: Path = root) -> dict[str, str]:
+        """Run what hooks.json says for this source, as Claude Code does."""
+        (command,) = [
+            hook["command"]
+            for entry in hooks["hooks"]["SessionStart"]
+            if source in entry["matcher"].split("|")
+            for hook in entry["hooks"]
+        ]
+        result = subprocess.run(
+            command, shell=True, check=False, cwd=folder, capture_output=True,
+            text=True, env=environment,
+        )  # fmt: skip
+        assert result.returncode == 0 and not result.stderr, result
+        if not result.stdout:
+            return {}
+        answer = json.loads(result.stdout)
+        output = answer.pop("hookSpecificOutput")
+        assert output.pop("hookEventName") == "SessionStart"
+        return answer | output
+
+    sources = ("startup", "resume", "clear", "compact")
+    file.write_text("autopilot = true\n")
+    assert not any(start(source) for source in sources), "not a project of Azimut"
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    file.unlink()
+    assert not any(start(source) for source in sources), "nothing was chosen"
+    file.write_text("# nothing yet\n")
+    assert start() == {}
+
+    chosen = "# décidé → ensemble\nautopilot = false\n"
+    file.write_text(chosen, encoding="utf-8")
+    (root / "sub").mkdir()
+    environment["LC_ALL"] = "fr_FR.ISO-8859-1"
+    environment["PYTHONIOENCODING"] = "latin-1"  # what such a terminal writes
+    for source in sources:
+        told = start(source, root / "sub")
+        assert list(told) == ["additionalContext"], "the user is told nothing"
+        before, content = told["additionalContext"].split("\n\n", 1)
+        assert content == chosen and str(file.resolve()) in before, told
+        assert "a file of the project" in before and "Mistakes" not in before
+    file.write_text('autopilot = "yes"\nlater = 1\n')
+    told = start()["additionalContext"]
+    assert "autopilot must be one of false, true; azimut.toml: later is not" in told
+
+    # a file that cannot be read is said so, and stops nothing
+    for broken in (b"autopilot = false\nx = \n", b'x = "\xe9"\n', b"x = " + b"[" * 9999):
+        file.write_bytes(broken)
+        for source in sources:
+            told = start(source)["additionalContext"]
+            assert "cannot be read (azimut.toml: " in told, told
+            assert "autopilot off" in told and "autopilot = " not in told, told
+    file.unlink()
+    file.mkdir()
+    assert "cannot be read" in start()["additionalContext"]
+    file.rmdir()
+
+    # with a CLAUDE.md to rename: said first, never in the middle of a conversation
+    file.write_text(chosen, encoding="utf-8")
+    old.write_text("Tests: make test\n")
+    (root / "AGENTS.md").write_text("others\n")
+    assert "systemMessage" not in start("compact")
+    told = start()
+    assert "both" in told["systemMessage"] or "tous les deux" in told["systemMessage"]
+    assert told["additionalContext"].startswith(told["systemMessage"])
+    assert told["additionalContext"].endswith(f"\n\n{chosen}")
+
+
 def check_mark(repo: Repo) -> None:
     """The command of azimut:new finds a project again from its description."""
     skill = Path(__file__).parents[1] / "new" / "SKILL.md"
@@ -810,6 +890,7 @@ if __name__ == "__main__":
         check_commands,
         check_autopilot,
         check_choices,
+        check_session,
         check_mark,
         check_instructions,
         check_mistakes,

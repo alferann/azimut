@@ -19,7 +19,7 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 4. **Write** `roadmap.toml`, old commit scopes or phase numbers in `scopes`, and a sheet for what is active, planned, or carries decisions worth keeping. A few lines
    each. Concerns go to `review` only after checking in the code that they are still true.
 5. **Pictures** for the visible features, from a throwaway copy with fake data.
-6. **Switch** : `azimut.py --hook`, and the method's section in `AGENTS.md` in place of the old ones (keep a copy of the old file). Instructions still in
+6. **Switch** : `azimut.py --hook`, and the method's section in `AGENTS.md` in place of the old ones (keep a copy of the old file), with the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`. Instructions still in
    `CLAUDE.md` : propose to move them to `AGENTS.md`, which every harness reads; if git ignores `CLAUDE.md`, it may hold something private: say so first, and never move it into a file that git follows without the user's go. If the user keeps both, write `@AGENTS.md` in `CLAUDE.md`: without it, Claude Code would not read the method. Planning files stay untouched until the user
    validates, then are archived.
 7. **Check** : `azimut.py --check` clean, test suite green, commit. Open the page and report what the conversion turned up : unpushed work, stale branches, open
