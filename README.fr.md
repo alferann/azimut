@@ -1,4 +1,4 @@
-<img src="docs/logo.svg" alt="Logo d'Azimut : une branche qui quitte la ligne principale, et l'angle entre les deux" width="96">
+<img src="assets/logo.svg" alt="Logo d'Azimut : une branche qui quitte la ligne principale, et l'angle entre les deux" width="96">
 
 # Azimut
 
