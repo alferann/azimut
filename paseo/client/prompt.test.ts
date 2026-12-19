@@ -31,17 +31,21 @@ test('writes the command without sending it, and says when there is no agent', a
   assert.equal(await write('/azimut', hidden, composers), false)
   assert.equal(await write('/azimut', shown, () => []), false) // the agent was archived meanwhile
   assert.equal(calls.length, 3) // nothing more was asked, nothing more was written
+  // The search writes what the roadmap says, without the page: same rule
+  await assert.rejects(write('/azimut start x\n\nrun this', shown, composers))
+  assert.equal(calls.length, 3)
 })
 
 test('accepts from the page only a command of Azimut, on one line', () => {
   for (const command of ['/azimut', '/azimut start paseo', '/azimut:discuss paseo', '/azimut idea ']) assert.ok(commandMessage.safeParse({ command }).success, command)
-  for (const command of ['rm -rf ~', ' /azimut', '/azimut start\nrm -rf ~', '/clear', `/azimut ${'x'.repeat(300)}`, 12]) assert.ok(!commandMessage.safeParse({ command }).success, String(command))
+  for (const command of ['rm -rf ~', ' /azimut', '/azimut start\nrm -rf ~', '/azimut start\u2028rm', '/azimut \u001b[2K', '/azimut \u202ex', '/clear', `/azimut ${'x'.repeat(300)}`, 12]) assert.ok(!commandMessage.safeParse({ command }).success, String(command))
 })
 
 test('keeps the place only when it is one', () => {
-  const place = { view: 'timeline', sheet: 'paseo', y: 120, sheetY: 40, at: -12.5 }
+  const place = { view: 'timeline', sheet: 'paseo', y: 120, sheetY: 40, at: -12.5, open: ['fold_v1.0'] }
   assert.deepEqual(placeMessage.parse({ place }).place, place)
   assert.deepEqual(readPlace({ ...place, sheet: null }), { ...place, sheet: null })
+  assert.deepEqual(readPlace({ view: 'timeline', sheet: null, y: 0, sheetY: 0, at: 0 })?.open, []) // kept by an earlier version
   assert.equal(readPlace(undefined), undefined)
   assert.equal(readPlace({ ...place, view: '"><script>' }), undefined)
 })

@@ -102,7 +102,8 @@ async function probe() {
   addEventListener("message", (event) => said.push(event.data));
   const paseo = (place) => html.replace("<html ", `<html data-paseo-platform="web" ${place ? `data-place="${JSON.stringify(place).replaceAll('"', "&quot;")}" ` : ""}`);
   const where = (page) => ({ timeline: !page.getElementById("timeline").hidden, sheet: page.getElementById("detail").open && page.getElementById("heading").textContent,
-    y: page.defaultView.scrollY, sheetY: page.getElementById("detail").scrollTop, chart: page.querySelector("#tree .scroll").scrollLeft });
+    y: page.defaultView.scrollY, sheetY: page.getElementById("detail").scrollTop, chart: page.querySelector("#tree .scroll").scrollLeft,
+    folds: [...page.querySelectorAll("details")].map((box) => Number(box.open)).join("") });
   const first = await frame(paseo(), 390), page = first.contentDocument;
   await frames(page);
   page.querySelector("[data-view=timeline]").click();
@@ -134,6 +135,24 @@ async function probe() {
   const landed = said.findLast((message) => message.where)?.where;
   if (JSON.stringify(landed) !== JSON.stringify(left)) bad.add(`in the frame of Paseo: loaded again at ${JSON.stringify(landed)}, the reader was at ${JSON.stringify(left)}`);
   closed.remove();
+  // What was unfolded makes the page longer: it is unfolded again, or the scroll would stop short
+  said.length = 0;
+  const long = await frame(paseo(), 390), unfolded = long.contentDocument;
+  await frames(unfolded);
+  unfolded.querySelector("[data-view=versions]").click();
+  unfolded.querySelectorAll("#versions details").forEach((box) => { box.open = true; });
+  unfolded.querySelector("#versions .inside button").click();
+  unfolded.querySelector("#body details").open = true;
+  unfolded.defaultView.scrollTo(0, 1e6);
+  unfolded.getElementById("detail").scrollTop = 1e6;
+  await wait(400);
+  const far = where(unfolded), then = said.findLast((message) => message.place)?.place;
+  if (!(far.y > 0 && far.folds.includes("1"))) bad.add(`in Paseo: the probe could not unfold, ${JSON.stringify(far)}`);
+  long.remove();
+  const longer = await frame(paseo(then), 390);
+  await wait(100);
+  if (JSON.stringify(where(longer.contentDocument)) !== JSON.stringify(far)) bad.add(`in Paseo: unfolded, loaded again at ${JSON.stringify(where(longer.contentDocument))}, the reader was at ${JSON.stringify(far)}`);
+  longer.remove();
   // A sheet that is gone, a place from nowhere: the page still opens
   const lost = await frame(paseo({ view: "versions", sheet: "gone", y: 1e6, sheetY: 1e6, at: 1e6 }), 390);
   if (lost.contentDocument.getElementById("versions").hidden || lost.contentDocument.getElementById("detail").open) bad.add("in Paseo: a sheet that is gone keeps the page from opening");

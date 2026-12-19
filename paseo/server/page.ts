@@ -21,7 +21,9 @@ export async function findScript(): Promise<string> {
 async function azimut(script: string, project: string, option: string): Promise<{ out: string } | Trouble> {
   try {
     const { stdout } = await run('python3', [script, project, option], {
-      env: { ...process.env, LANGUAGE: 'en' }, // git's messages, recognized below; not the language of the page
+      // LANGUAGE: git's messages, recognized below; not the language of the page.
+      // GIT_OPTIONAL_LOCKS: git status would lock the index, and the agent may be committing
+      env: { ...process.env, LANGUAGE: 'en', GIT_OPTIONAL_LOCKS: '0' },
       maxBuffer: 64 * 1024 * 1024, // the pictures of the sheets are in the page
       timeout: 30_000,
     })

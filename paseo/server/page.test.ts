@@ -1,7 +1,7 @@
 // The page and each thing that can keep it from showing: npm test
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -33,6 +33,16 @@ test('shows the page of the project', async () => {
   await writeFile(join(project, 'roadmap.toml'), ROADMAP)
   const reading = await readPage(script, project)
   assert.ok('html' in reading && reading.html.includes('"Agenda"'))
+})
+
+test('only reads: the index is not written while the agent may be committing', async () => {
+  const file = join(project, 'kept.txt'), index = join(project, '.git', 'index')
+  await writeFile(file, 'kept')
+  execFileSync('git', ['-C', project, 'add', 'kept.txt'])
+  await utimes(file, 1, 1) // git status would note this new date in the index
+  const before = await readFile(index)
+  assert.ok('html' in await readPage(script, project))
+  assert.ok(before.equals(await readFile(index)))
 })
 
 test('gives the next command, or what keeps it from being known', async () => {

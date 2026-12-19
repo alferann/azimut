@@ -272,7 +272,7 @@ data.areas.forEach((area) => {
   COLUMNS.forEach(([status, label]) => {
     const list = inOrder(status).filter((f) => area.features.includes(f)).map(chip);
     const cell = el("div", "", { className: list.length ? "list" : "list empty" }, cap(label), ...list.slice(0, 6));
-    if (list.length > 6) cell.append(el("details", "", {}, el("summary", say(`and ${list.length - 6} more`, `et ${plural(list.length - 6, "autre")}`), { className: "mono" }), ...list.slice(6)));
+    if (list.length > 6) cell.append(el("details", "", { id: `fold_${area.id ?? ""}_${status}` }, el("summary", say(`and ${list.length - 6} more`, `et ${plural(list.length - 6, "autre")}`), { className: "mono" }), ...list.slice(6)));
     part.append(cell);
   });
 });
@@ -324,7 +324,7 @@ const versionRow = (v) => {
   const entries = [...v.brought.values()].flat();
   const what = [...v.brought.keys()].map((f) => el("span", "", {}, mark(f),
     v.next || v.delivers(f) ? f.title : f.status === "done" && f.delivered <= v.date ? `${f.title}, ${say("touch-ups", "retouches")}` : `${f.title}, ${say("in part", "en partie")}`));
-  v.row = el("details", "", { className: v.next ? "version next" : "version" }, el("summary", "", {},
+  v.row = el("details", "", { id: `fold_${v.next ? "next" : v.tag ?? v.date}`, className: v.next ? "version next" : "version" }, el("summary", "", {},
     el("time", v.next ? say("coming", "à venir") : v.tag ?? show(v.date, { day: "numeric", month: "short" }), { className: "mono" }),
     el("div", "", { className: "what" }, ...(v.note ? [el("span", v.note.split("\n")[0])] : []), ...what,
       ...(v.note || what.length ? [] : [el("span", say("Outside the features", "Hors des features"), { className: "muted" })])),
@@ -564,9 +564,10 @@ let view, sheet = null, telling, back = false;
 const tell = () => {
   if (!inPaseo || !back) return;
   clearTimeout(telling);
-  telling = setTimeout(() => parent.postMessage({ place: { view, sheet, y: scrollY, sheetY: $("detail").scrollTop, at: place } }, "*"), 150);
+  telling = setTimeout(() => parent.postMessage({ place: { view, sheet, y: scrollY, sheetY: $("detail").scrollTop, at: place,
+    open: [...document.querySelectorAll("details[open]")].slice(0, 100).map((box) => box.id) } }, "*"), 150);
 };
-addEventListener("scroll", tell, true); // on the way down: a scroll does not bubble up from the sheet or the timeline
+for (const event of ["scroll", "toggle"]) addEventListener(event, tell, true); // on the way down: they do not bubble up
 
 // Sheet
 const commandFor = (f) => f.command ?? f.id;
@@ -577,7 +578,7 @@ function openFeature(f) {
   if (review.length) body.push(el("div", "", { className: "warn" }, el("strong", say("To review", "À revoir")), el("ul", "", {}, ...review.map((text) => el("li", text)))));
   f.pictures.forEach(({ src, caption }) => body.push(el("figure", "", {}, el("img", "", { src, alt: caption || f.title }), el("figcaption", caption))));
   if (f.sheet) body.push(...markdown(f.sheet));
-  if (f.commits.length) body.push(el("details", "", {}, el("summary", plural(f.commits.length, "commit"), { className: "mono muted" }), commitList([...f.commits].reverse())));
+  if (f.commits.length) body.push(el("details", "", { id: "fold_commits" }, el("summary", plural(f.commits.length, "commit"), { className: "mono muted" }), commitList([...f.commits].reverse())));
 
   const part = (title, ...nodes) => el("div", "", {}, el("h3", title), ...nodes);
   const block = (...content) => side.push(part(...content));
@@ -626,6 +627,7 @@ if (all.has(start.sheet)) openFeature(all.get(start.sheet));
 const comeBack = () => {
   if (!innerHeight) return requestAnimationFrame(comeBack);
   if (start.at) { place = start.at; keepPlace(); }
+  for (const id of start.open ?? []) if ($(id)) $(id).open = true; // before the scroll: they make the page longer
   scrollTo(0, start.y ?? 0);
   $("detail").scrollTop = start.sheetY ?? 0;
   back = true;
