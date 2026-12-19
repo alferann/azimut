@@ -16,6 +16,7 @@
   :is(.panel, #now > div, #parts > section, #rows a) { border: 1px solid var(--line); border-radius: 12px; overflow: clip;
     background: radial-gradient(90% 260px at 0 0, color-mix(in srgb, var(--tint) 17%, transparent), transparent) var(--panel); }
   .panel::before, .panel::after { display: none; }
+  #news.panel { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
   #problems { --tint: var(--review); border-color: color-mix(in srgb, var(--review) 45%, transparent); }
   .panel:has(> :is(#now, #parts, #rows)) { border: 0; border-radius: 0; background: none; overflow: visible; }
   .panel:has(> :is(#now, #parts)) > header { padding: 0 2px 12px; border: 0; }

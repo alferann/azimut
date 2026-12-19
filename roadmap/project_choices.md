@@ -44,6 +44,11 @@
 - **A very long file is not cut by Azimut** : above 10,000 characters, Claude Code itself gives the beginning, which names the file, and the path of the rest.
 - **Not handed again when a session is forked** : its conversation already holds it.
 - **The line of `AGENTS.md` is written once, in `/azimut`** ; `/azimut:new` and `/azimut:convert` refer to it. An older project gets it when its `azimut.toml` is written, never an `AGENTS.md` made for it: next to a `CLAUDE.md`, it would ask for a merge at each session.
+- **The line of the box is the question, the name among the settings is the title**, as on the picture. A change without a choice has its title, then what changed, with neither "if you do nothing" nor "recommended".
+- **The box is above the tabs, the settings are at the bottom of the overview** : what is pending is seen from every tab, what is settled only where one looks for it.
+- **The settings list what can be set, answered or not**. An unanswered one says "to choose", or what applies meanwhile if it is optional. A change that was only to read is not in it, nor is a key this Azimut does not know: "To put right" already says it.
+- **An answer shows the name of its option** ; any other value shows as it is written, a table with one line per key.
+- **`autopilot` still in `roadmap.toml` shows as settled**, since it applies.
 
 ## Edge cases
 
@@ -55,7 +60,7 @@
 
 - [x] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
 - [x] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
-- [ ] The box and the section of the settings on the page, in the browser and in Paseo
+- [x] The box and the section of the settings on the page, in the browser and in Paseo
 - [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
 - [ ] The test that guards the rule, README in both languages
 
@@ -68,6 +73,8 @@
 - `skills/azimut/choices.toml` : the choices, with their format at the top
 - `skills/azimut/azimut.py` : `read_settings` (what is settled, pending, mistaken), `read_autopilot`, `translate` ; `settings` and `pending` in the data of the page (texts in both languages) and in `--json` (one language)
 - `skills/azimut/azimut.py` : `hand_over` (what Claude is told of `azimut.toml`), `start_session` ; `hooks/hooks.json` : when, with a compaction apart
+- `skills/azimut/project.html` : `#news` (the box) and `#settings`, as text only, never HTML ; `list_settings` in `azimut.py` gives the settings, in `choices` of the data of the page ; `paseo/client/look.ts` : the title of the box in the Paseo theme
+- `skills/azimut/test_widths.py` : `ANSWERS`, what the box and the settings say for each `azimut.toml`, one with HTML in it ; the command pressed in Paseo
 - `skills/azimut/SKILL.md` : the line for `AGENTS.md` at the top, the settings in the brief of agents under *Agents* and *Start*
 - `skills/azimut/test_azimut.py` : `check_choices`, `check_session` (runs the commands of `hooks.json`)
 - `skills/progress/SKILL.md` : what is said of them in `/azimut:progress`

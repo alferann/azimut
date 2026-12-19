@@ -152,6 +152,32 @@ def read_settings(
     return settings, pending, problems
 
 
+def list_settings(
+    settings: dict[str, Any] | None, roadmap: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Return what there is to choose and what was answered, for the page."""
+    # roadmap.toml: where the autopilot was before azimut.toml, still read
+    answers = {key: roadmap[key] for key in ("autopilot",) if key in roadmap}
+    answers |= settings or {}
+
+    def same(one: Any, other: Any) -> bool:
+        """Compare as written: for Python, 1 is True."""
+        one, other = (json.dumps(v, sort_keys=True, default=str) for v in (one, other))
+        return one == other
+
+    listed = []
+    for choice in read_toml(CHOICES)["choice"]:
+        if "option" not in choice:  # a change to read, nothing to set
+            continue
+        row = {key: choice.get(key) for key in ("title", "unanswered", "optional")}
+        if choice["id"] in answers:
+            row["value"] = answers[choice["id"]]
+            labels = (o["label"] for o in choice["option"] if same(o["value"], row["value"]))  # fmt: skip
+            row["label"] = next(labels, None)
+        listed.append(row)
+    return listed
+
+
 def read_autopilot(
     settings: dict[str, Any] | None, roadmap: dict[str, Any]
 ) -> str | None:
@@ -824,6 +850,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         "autopilot": read_autopilot(settings, roadmap),
         "settings": settings,
         "pending": pending,
+        "choices": list_settings(settings, roadmap),
         "today": dt.date.today(),
         "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
         "features": features,

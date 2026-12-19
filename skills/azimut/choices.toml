@@ -4,8 +4,8 @@
 # [[choice]]
 # id = "..."               the key in azimut.toml, never renamed: every project would be asked again
 # feature = "..."          the feature of Azimut that brought it
-# title = [en, fr]         a few words, the line of the box. Every text is a pair: English, French
-# question = [en, fr]      what the user is asked
+# title = [en, fr]         a few words, its name among the settings. Every text is a pair: English, French
+# question = [en, fr]      what the user is asked, and its line in the box of the page
 # unanswered = [en, fr]    what happens as long as nothing is answered: exactly what happened before the update
 # open = true              any other value is accepted too (the name of a model, a table)
 # optional = true          never pending: a setting most projects do without
@@ -15,7 +15,8 @@
 # label = [en, fr]
 # changes = [en, fr]       what changes with it
 #
-# A change that leaves no choice has no question and no option: "unanswered" says what changed, and <id> = "seen" settles it.
+# A change that leaves no choice has no question and no option: "title" is its line in the box,
+# "unanswered" says what changed, and <id> = "seen" settles it.
 
 [[choice]]
 id = "autopilot"

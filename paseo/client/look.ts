@@ -50,7 +50,7 @@ function paseoStyle(colors: Colors): string {
   :is(.task, .chip) { border-radius: 6px; }
   dialog { border-radius: 12px; box-shadow: 0 12px 48px #0005; }
   dialog::backdrop { background: #0008; }
-  #body h3 { color: var(--ink); }
+  :is(#body h3, #news h2) { color: var(--ink); }
   @media (max-width: 520px) { dialog { border-radius: 0; } }
 }</style>`
 }

@@ -500,6 +500,11 @@ def check_choices(repo: Repo) -> None:
     def pending() -> list[str]:
         return [choice["id"] for choice in json.loads(run("--json"))["pending"]]
 
+    def listed() -> dict[str, dict[str, object]]:
+        """The settings as the page gets them, by their English title."""
+        data = re.search(r"^const data = (.*);$", run("--stdout"), re.M)
+        return {row["title"][0]: row for row in json.loads(data[1])["choices"]}
+
     (repo.root / "roadmap.toml").write_text('project = "demo"\n')
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
@@ -528,6 +533,9 @@ def check_choices(repo: Repo) -> None:
         "changes": "A fresh eye.",
     }
     assert "option" not in moved, "nothing to answer but seen"
+    # on the page, every setting without a single file, and not what is only to read
+    assert list(listed()) == ["Autopilot", "Who does what"]
+    assert not any("value" in row for row in listed().values())
     assert run("--check") == (
         "New in Azimut: Who does what (/azimut choices)\n"
         "New in Azimut: The page moved (/azimut choices)\n"
@@ -550,6 +558,11 @@ def check_choices(repo: Repo) -> None:
     assert pending() == [] and run("--check") == ""
     assert "New in Azimut" not in run("--progress")
     assert json.loads(run("--json"))["settings"]["models"] == {"review": "born yesterday"}  # fmt: skip
+    assert listed()["Who does what"]["value"] == {"review": "born yesterday"}
+    assert listed()["Who does what"]["label"] is None
+    file.write_text('[models]\nreview = "other"\n')
+    assert listed()["Who does what"]["label"][0] == "Another for the review"
+    file.write_text('moved = "seen"\n[models]\nreview = "born yesterday"\n')
     # an older Azimut does not know them yet: it says so and leaves the file alone
     text = run("--check", status=1, script=folder)
     assert "! azimut.toml: models is not a setting of this version" in text, text
@@ -559,9 +572,14 @@ def check_choices(repo: Repo) -> None:
     file.write_text("autopilot = true\n")
     assert "Autopilot: on, for this project" in run("--progress")
     (repo.root / "roadmap.toml").write_text('project = "demo"\nautopilot = true\n')
+    file.unlink()
+    assert listed()["Autopilot"]["label"][0] == "Always", "still read there"
     file.write_text("autopilot = false\n")
+    assert listed()["Autopilot"]["label"][0] == "Never"
     run("--autopilot", "on")
     assert "Autopilot" not in run("--progress"), "azimut.toml beats the others"
+    file.write_text("autopilot = 1\n")
+    assert listed()["Autopilot"]["label"] is None, "1 does not turn it on"
     file.write_text('autopilot = "true"\n')
     text = run("--check", status=1)
     assert "! azimut.toml: autopilot must be one of false, true" in text, text
