@@ -58,6 +58,7 @@ ANSWERS = [
      None, f"""{MACHINE}|Models|{TRAP}: {TRAP}|list: [1,"<b>"]|day: 2026-01-02|on: true"""),
     (f"moved = 'seen'\nmodels = '{TRAP}'", None, f"{MACHINE}|Models|{TRAP}"),
     ("moved = 'seen'\nmodels = inf", None, f"{MACHINE}|Models|Infinity"),
+    ("moved = 'seen'\n[models]\na = nan\nb = { c = [2026-01-02] }", None, f'{MACHINE}|Models|a: NaN|b: {{"c":["2026-01-02"]}}'),
     ("moved = 'seen'\nmodels = ''", None, f'{MACHINE}|Models|""'),
     ("moved = 'seen'\nmodels = {}", None, f"{MACHINE}|Models|{{}}"),
     (f"models = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
