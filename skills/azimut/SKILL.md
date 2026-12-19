@@ -114,8 +114,9 @@ or change of branch, or those files end up in another feature. One command goes 
 **Deliver** : merge `dev` into the branch, so that what is tested is what `dev` will be. Check every line of `Done when` by using the feature yourself, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface): the user is
 not the tester, ask them only for what no tool reaches, and say what that is. Full test suite green, tester and reviewer passed, sheet shortened with a real picture (fake
 data only), `status = "done"` and `delivered`, `review` removed if settled, `Decided alone` kept until the user has seen it, commit, merge `--no-ff` into `dev`, delete the branch.
-A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`. If *Security* concerns the feature delivered and **another** one, `security_review`, is already `done`, that one goes back to `planned`, without `delivered`
-and with the unticked step "read the project again, with <id>": the whole was never read with it. `planned`, so that it comes once, after the others.
+A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`.
+If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, in the same commit, before the merge, the sheet of `security_review` gets the unticked step
+"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; each finding becomes a step". If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, so that it comes once, after the others.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,

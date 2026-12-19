@@ -491,7 +491,10 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
                     f"{name} : livrée sans date « delivered »",
                 )
             )
-        if status in ("idea", "planned") and started:
+        # planned again after a delivery: the branch is gone, steps were added
+        done, total = feature["steps"]
+        again = status == "planned" and not feature["branches"] and done < total
+        if status in ("idea", "planned") and started and not again:
             problems.append(
                 both(
                     f"{name}: work started but status = {status}",

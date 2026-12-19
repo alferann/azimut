@@ -119,6 +119,13 @@ def check_page(repo: Repo) -> None:
     assert text.endswith("Next command: /azimut:discuss couleurs")
     assert data["command"] == "/azimut:discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
+    # delivered, then planned again with a new step: nothing to report, its branch is gone
+    roadmap = repo.root / "roadmap.toml"
+    assert ROADMAP.count('status = "done"') == 1
+    roadmap.write_text(ROADMAP.replace('status = "done"', 'status = "planned"'))
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert len(started) == 1 and started[0].startswith("couleurs"), started
+    roadmap.write_text(ROADMAP)
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
     assert any(p.startswith("agenda : livrée avec 1") for p in build(repo.root)[1])

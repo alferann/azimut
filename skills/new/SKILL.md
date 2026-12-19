@@ -15,11 +15,11 @@ With `/azimut auto <description>`, nobody answers and the description is the bri
 
 - **Begin with a mark** , drawn from the words of the description, whatever its spaces, quotes and capitals. Always with this command:
 
-  ```bash
-  python3 -c 'import hashlib,re,sys; print("azimut-mvp-" + hashlib.sha256(" ".join(re.findall(r"\w+", sys.stdin.read().lower())).encode()).hexdigest()[:12])' <<'END'
-  <description>
-  END
-  ```
+```bash
+python3 -c 'import hashlib,re,sys; print("azimut-mvp-" + hashlib.sha256(" ".join(re.findall(r"[\w+#]+", sys.stdin.read().lower())).encode()).hexdigest()[:12])' <<'END'
+<description>
+END
+```
 
   Look for it in the `AGENTS.md` of this folder, then of the folders where projects live. Found: go on there; while its MVP is not finished, what is not committed in it is yours. Otherwise create the folder now, never one that already
   holds something, with `git init` and an `AGENTS.md` whose last line is the mark, committed on `main` before anything else, then `dev`. That line stays for good. No remote repository.
