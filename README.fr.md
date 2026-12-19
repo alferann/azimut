@@ -115,10 +115,10 @@ le bouton en haut à droite d'une page en change le temps de la visite. Ce que t
 
 ## Thèmes
 
-**Neon**, celui par défaut, est celui des images ci-dessus. **Graphite** est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. `/azimut theme graphite` le
-fixe pour tous tes projets ; le bouton en haut à droite d'une page l'essaie le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
+**Graphite**, celui des images ci-dessus, est un tableau de bord : des cartes séparées, teintées selon leur état, des étiquettes encadrées et de fines barres de progression. **Neon**, ci-dessous, est celui par défaut.
+`/azimut theme graphite` choisit Graphite pour tous tes projets ; le bouton en haut à droite d'une page essaie l'autre le temps de la visite. Les couleurs d'état sont les mêmes dans les deux.
 
-![Le même projet avec le thème Graphite](docs/graphite.webp)
+![Le même projet avec le thème Neon](docs/neon.webp)
 
 ## Git
 
