@@ -433,7 +433,7 @@ def check_instructions(repo: Repo) -> None:
         "PATH": f"{tools}:{os.environ['PATH']}",
         "CLAUDE_CONFIG_DIR": str(config),
     }
-    environment.pop("CLAUDE_CODE_EXECPATH", None)  # the tests run inside Claude Code
+    environment["HOME"] = str(config)  # no Claude Code installed there
 
     def version(number: str) -> None:
         claude.write_text(f"#!/bin/sh\necho '{number} (Claude Code)'\n")
@@ -460,6 +460,7 @@ def check_instructions(repo: Repo) -> None:
         """Go back to a committed CLAUDE.md on dev."""
         git("reset", "-q", "--hard", "start")
         git("clean", "-fdq")
+        (root / ".git" / "info" / "exclude").write_text("")
 
     version("2.1.353")
     choose("claude-md-and-agents-md")
@@ -478,11 +479,13 @@ def check_instructions(repo: Repo) -> None:
     (root / "README.md").write_text("See CLAUDE.md, half written\n")
     (root / "staged.txt").write_text("staged")
     repo.git("add", "staged.txt")
-    assert start() == "Azimut: the instructions of this project are now in AGENTS.md (was CLAUDE.md), committed"  # fmt: skip
+    assert start() == "Azimut: the instructions of this project are now in AGENTS.md (was CLAUDE.md), to commit"  # fmt: skip
     assert new.read_text() == "Tests: make test\n" and not old.exists()
+    assert git("status", "--porcelain") == "R  CLAUDE.md -> AGENTS.md\n M README.md\nA  staged.txt\n"  # fmt: skip
+    assert start() == "", "said once"
+    repo.git("commit", "-m", "chore: move", "--", "CLAUDE.md", "AGENTS.md")
     assert git("show", "--format=", "--name-status", "-M", "HEAD") == "R100\tCLAUDE.md\tAGENTS.md\n"  # fmt: skip
     assert git("status", "--porcelain") == " M README.md\nA  staged.txt\n"
-    assert start() == "", "said once"
 
     again()
     version("2.1.200")
@@ -495,7 +498,7 @@ def check_instructions(repo: Repo) -> None:
     claude.write_text("#!/bin/sh\necho '3.0.0 (Claude Code)'\n")
     environment["PATH"] = f"{tools}:{os.environ['PATH']}"
     choose("claude-md")
-    assert "/config" in start() and old.exists()
+    assert start() == "" and old.exists(), "the user chose CLAUDE.md alone"
     (config / "settings.json").write_text("{ broken")
     (root / "CLAUDE.local.md").write_text("mine")
     assert "CLAUDE.local.md" in start() and old.exists(), "it would hide AGENTS.md"
@@ -515,18 +518,14 @@ def check_instructions(repo: Repo) -> None:
     assert start() == "", "the import older versions need"
     again()
 
-    # a hook that refuses the commit: everything goes back as it was
-    hook = root / ".git" / "hooks" / "pre-commit"
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text("#!/bin/sh\necho 'no today' >&2\nexit 1\n")
-    hook.chmod(0o755)
-    assert start().endswith("not turned into AGENTS.md: no today")
-    assert git("status", "--porcelain") == "" and old.exists() and not new.exists()
-    hook.unlink()
-
-    # undone by the user: not done again
-    assert "AGENTS.md" in start()
-    git("revert", "--no-edit", "HEAD")
+    # git refuses: everything stays as it was, and the next session tries again
+    lock = root / ".git" / "index.lock"
+    lock.write_text("")
+    assert "index.lock" in start() and old.exists() and not new.exists()
+    lock.unlink()
+    assert "to commit" in start() and new.exists()
+    # undone by the user, whatever the way: not done again
+    git("reset", "-q", "--hard", "start")
     assert start() == "" and old.exists(), "the user took it back"
     again()
 
@@ -547,19 +546,24 @@ def check_instructions(repo: Repo) -> None:
     (root / "sub" / "CLAUDE.md").write_text("here")
     (config / "settings.json").write_text("{}")
     assert "sub/CLAUDE.md" in start(root / "sub") and old.exists()
-    git("add", "sub")
     assert "sub/CLAUDE.md" in start() and old.exists(), "for a later session there"
+    with (root / ".git" / "info" / "exclude").open("a") as file:
+        file.write("sub/CLAUDE.md\n")
+    assert "sub/CLAUDE.md" in start() and old.exists(), "ignored, but read"
+    (root / ".claude").mkdir()
+    both_files = (
+        '{"pluginConfigs": {"cc-plugin-agents-md@builtin":'
+        ' {"options": {"instructionFiles": "claude-md-and-agents-md"}}}}'
+    )
+    (root / ".claude" / "settings.json").write_text(both_files)
+    assert "sub/CLAUDE.md" in start() and old.exists(), "not read from a project"
     (config / "settings.json").write_text(
         '{"enabledPlugins": {"cc-plugin-agents-md@builtin": false}}'
     )
-    assert "/config" in start() and old.exists(), "nothing reads AGENTS.md"
+    assert start() == "" and old.exists(), "nothing reads AGENTS.md"
     choose("claude-md-and-agents-md")
     again()
 
-    # the version asked is the one that is running
-    environment["CLAUDE_CODE_EXECPATH"] = str(root / "gone")
-    assert "2.1.277" in start() and old.exists()
-    del environment["CLAUDE_CODE_EXECPATH"]
     new.symlink_to("CLAUDE.md")
     assert start() == "", "one file under two names"
     new.unlink()
@@ -579,7 +583,7 @@ def check_instructions(repo: Repo) -> None:
     # a file the repository does not know and does not ignore is only renamed
     (root / ".git" / "info" / "exclude").write_text("")
     (root / ".gitignore").write_text("")
-    assert not start().endswith("committed") and new.exists()
+    assert not start().endswith("to commit") and new.exists()
     assert "?? AGENTS.md" in git("status", "--porcelain")
 
 

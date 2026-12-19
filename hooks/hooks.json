@@ -5,7 +5,7 @@
       {
         "matcher": "startup|resume|clear",
         "hooks": [
-          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/azimut/azimut.py\" --session", "timeout": 120 }
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/azimut/azimut.py\" --session", "timeout": 30 }
         ]
       }
     ]
