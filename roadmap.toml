@@ -142,6 +142,14 @@ goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
 
 [[feature]]
+id = "project_choices"
+title = "What an update asks of each project"
+area = "work"
+status = "planned"
+goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
+parent = "agents_md"
+
+[[feature]]
 id = "model_roles"
 title = "A model for each role"
 area = "work"

@@ -1,0 +1,48 @@
+## Flow
+
+1. Azimut is updated. I open a project that dates from before.
+2. Its page, in the browser and in Paseo, has a box "New in Azimut": one line for each choice to make, and the command that settles them.
+3. I press it. Claude asks me each question with its options, the recommended one first, and writes my answers in the settings of this project.
+4. The box is gone. My other projects still show theirs: each one is asked on its own.
+
+## Done when
+
+- A new choice shows on the page, in the Azimut tab of Paseo and in `/azimut:progress`, in every project that has not settled it, and nowhere else.
+- Until it is settled, the project works exactly as before the update.
+- The settings of a project are in one file, which Claude knows from the first message of a session, after a `/clear` and after a compaction too.
+- A new or converted project is asked everything at once: it starts with nothing pending.
+- A feature of Azimut that affects projects cannot be delivered without saying what it asks of the older ones.
+
+## Decisions
+
+- **One file for the settings, `azimut.toml`**, next to `roadmap.toml` and committed like it: what the project is stays apart from how Azimut works on it. The user asked for it.
+- **Read at the start of each session, by the hook that already exists** (`azimut.py --session`), which hands its content to Claude. Tried on 2.1.353 with `agents_md` : what the hook says reaches the model. Reading it again at every prompt was set aside: it stays in the conversation, as `AGENTS.md` does.
+- **Agents do not get what the hook says** : their brief carries the settings that concern them.
+- **Other harnesses have no such hook** : `AGENTS.md` has one line that points to `azimut.toml`.
+- **A missing key is a choice to make** : no version number to compare. Choosing to stay as before is written too, otherwise the question would come back.
+- **Azimut keeps the list of its choices in one file**, `skills/azimut/choices.toml` : the question, the options, the recommended one, what happens without an answer.
+- **A change without a choice goes through the same box**, with nothing to answer but "seen".
+- **Nothing at the start of the session, nor on the page of all projects** : the user chose the page, Paseo and `/azimut:progress`.
+- **Each project on its own** : no answer is carried from one to another.
+- **The autopilot takes the recommended option** and writes it in `Decided alone`, like any choice it makes. Without the autopilot, nothing changes until the user answers.
+- **`/azimut choices`** settles what is pending, and shows or changes what was settled.
+- **`autopilot` moves to `azimut.toml`** ; in `roadmap.toml` it is still read, so that no project breaks.
+- **A test guards the rule** : every feature of Azimut delivered from this one on is either in `choices.toml` or in its list of those that ask nothing.
+
+## Edge cases
+
+- `azimut.toml` is broken: the page says where, and the project works with the defaults.
+- A setting that Azimut no longer knows, or does not know yet (older Azimut on another machine): kept in the file, ignored, reported by `--check`.
+- No file at all: every choice is pending, nothing else changes.
+
+## Steps
+
+- [ ] `azimut.toml` and `choices.toml` read by `azimut.py`: what is pending, in `--progress`, `--json` and `--check`, with `autopilot` moved
+- [ ] The content handed over at the start of a session, after a compaction too, and the line in `AGENTS.md`
+- [ ] The box on the page, in the browser and in Paseo
+- [ ] `/azimut choices`, asked at once by `/azimut:new` and `/azimut:convert`, taken alone by the autopilot
+- [ ] The test that guards the rule, README in both languages
+
+## Out of scope
+
+- The models themselves: `model_roles`, the first real choice to go through this.
