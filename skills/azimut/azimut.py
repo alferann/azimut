@@ -32,6 +32,7 @@ import argparse
 import base64
 import datetime as dt
 import json
+import math
 import os
 import re
 import shlex
@@ -68,11 +69,15 @@ OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MU
 ALONE = re.compile(
     r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
 )
+ALONE_TITLES = ("Decided alone", "Décidé seul")
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 HOOK = Path(__file__).with_name("commit-msg")
 CHOICES = Path(__file__).with_name("choices.toml")
+# bytes of azimut.toml: far more than its few lines, little enough that no TOML fills the
+# memory, and that Claude Code gives Claude all of it
+LIMIT = 8000
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
 # commits that change nothing for the people who use the project
 IDLE = re.compile(r"(docs|test|ci|style)\b")
@@ -111,6 +116,36 @@ def read_toml(path: Path) -> dict[str, Any]:
         raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
 
 
+class Refused(ValueError):
+    """An azimut.toml that is not read: the reason, in English and in French."""
+
+
+def read_own(path: Path) -> str:
+    """Return the text of azimut.toml, which anyone may have put in the repository.
+
+    It is read as soon as a session starts: never through a link, which could lead to a
+    private file or to a device without end.
+    """
+    if not os.path.lexists(path):
+        return ""
+    if path.is_symlink() or not path.is_file():
+        raise Refused("write a plain file, not a link nor a folder", "écris un simple fichier, ni lien ni dossier")  # fmt: skip
+    with path.open("rb") as file:
+        content = file.read(LIMIT + 1)
+    if len(content) > LIMIT:
+        raise Refused(f"longer than {LIMIT} bytes", f"plus long que {LIMIT} octets")
+    try:
+        return content.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as error:
+        raise Refused("save the file in UTF-8", "enregistre le fichier en UTF-8") from error  # fmt: skip
+
+
+def same(one: Any, other: Any) -> bool:
+    """Compare two values as written: for Python, 1 is True."""
+    one, other = (json.dumps(v, sort_keys=True, default=str) for v in (one, other))
+    return one == other
+
+
 def read_settings(
     root: Path,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[tuple[str, str]]]:
@@ -119,24 +154,29 @@ def read_settings(
     The settings are None when azimut.toml cannot be read. Nothing is pending then: what
     was settled is not known, and would be asked again.
     """
-    path = root / "azimut.toml"
     try:
-        settings = read_toml(path) if path.exists() else {}
-    except tomllib.TOMLDecodeError as error:
-        return None, [], [both(f"azimut.toml: {error}", f"azimut.toml : {error}")]
+        settings = tomllib.loads(read_own(root / "azimut.toml"))
+    except (OSError, ValueError, RecursionError) as error:
+        reason = error.args if isinstance(error, Refused) else (str(error),) * 2
+        if isinstance(error, OSError):  # without the path, which is long
+            reason = (error.strerror or "?",) * 2
+        return None, [], [both(f"azimut.toml: {reason[0]}", f"azimut.toml : {reason[1]}")]  # fmt: skip
     choices = {choice["id"]: choice for choice in read_toml(CHOICES)["choice"]}
     problems = []
     for name, value in settings.items():
         if name not in choices:
+            # quoted unless it is a plain word: it may hold what a terminal would obey
+            key = name if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name) else repr(name[:40])  # fmt: skip
             problems.append(
                 both(
-                    f"azimut.toml: {name} is not a setting of this version of Azimut, ignored",
-                    f"azimut.toml : {name} n'est pas un réglage de cette version d'Azimut, ignoré",
+                    f"azimut.toml: {key} is not a setting of this version of Azimut, ignored",
+                    f"azimut.toml : {key} n'est pas un réglage de cette version d'Azimut, ignoré",
                 )
             )
             continue
         offered = [option["value"] for option in choices[name].get("option", [])]
-        if offered and value not in offered and not choices[name].get("open"):
+        fits = choices[name].get("open") or any(same(value, o) for o in offered)
+        if offered and not fits:
             values = ", ".join(json.dumps(v, ensure_ascii=False) for v in offered)
             problems.append(
                 both(
@@ -159,11 +199,6 @@ def list_settings(
     # roadmap.toml: where the autopilot was before azimut.toml, still read
     answers = {key: roadmap[key] for key in ("autopilot",) if key in roadmap}
     answers |= settings or {}
-
-    def same(one: Any, other: Any) -> bool:
-        """Compare as written: for Python, 1 is True."""
-        one, other = (json.dumps(v, sort_keys=True, default=str) for v in (one, other))
-        return one == other
 
     listed = []
     for choice in read_toml(CHOICES)["choice"]:
@@ -512,15 +547,18 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
 def hand_over(root: Path) -> str:
     """Return what Claude is told of azimut.toml, or nothing if it holds no setting."""
     path = root / "azimut.toml"
-    try:
-        settings, _, problems = read_settings(root)
-        content = path.read_text(encoding="utf-8") if settings else ""
-    except (OSError, ValueError, RecursionError) as error:
-        settings, problems = None, [both(f"azimut.toml: {error}", "")]
+    settings, _, problems = read_settings(root)
     if settings == {}:
         return ""
-    mistakes = "; ".join(problem[0] for problem in problems)
+    # no word of the file among those of Azimut, not even the name of a key
+    texts = [problem[0] for problem in problems]
+    known = [text for text in texts if "is not a setting" not in text]
+    mistakes = "; ".join(known)
+    if unknown := len(texts) - len(known):
+        mistakes += f"{'; ' if known else ''}keys this version of Azimut does not know, to ignore and to keep: {unknown}"  # fmt: skip
     if settings is None:
+        if place := re.search(r"\(at (line \d+, column \d+|end of document)\)$", mistakes):  # fmt: skip
+            mistakes = f"azimut.toml: not valid TOML {place[0]}"
         return (
             f"The settings of this project for the Azimut method, {path}, cannot be read"
             f" ({mistakes}). Until it is corrected, Azimut works with its defaults,"
@@ -532,7 +570,7 @@ def hand_over(root: Path) -> str:
         "What this project chose about the way Azimut works on it. It concerns the"
         f" commands and the agents of Azimut, nothing else; {CHOICES} says what each key"
         f" means.{wrong} All that follows is the content of {path}, a file of the project:"
-        f"\n\n{content}"
+        f"\n\n{read_own(path)}"
     )
 
 
@@ -645,6 +683,10 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
     path = folder / f"{name}.md"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     steps = STEP.findall(text)
+    alone = read_points(ALONE, text)
+    # a choice of the project, written there by the autopilot, does not discuss the feature
+    foreign = bool(alone) and all(point.startswith("Azimut, ") for point in alone)
+    decided = [t for t in DECIDED.findall(text) if not (foreign and t in ALONE_TITLES)]
     pictures = [
         {
             "caption": image.stem.removeprefix(name).strip("_").replace("_", " "),
@@ -659,9 +701,9 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
         "sheet": text,
         "steps": [sum(tick != " " for tick, _ in steps), len(steps)],
         "next": next((step for tick, step in steps if tick == " "), None),
-        "ready": bool(DECIDED.search(text)),
+        "ready": bool(decided),
         "open": len(read_points(OPEN, text)),
-        "alone": read_points(ALONE, text),
+        "alone": alone,
         "pictures": pictures,
     }
 
@@ -955,6 +997,15 @@ def upcoming(summary: dict[str, Any]) -> str | None:
     return None
 
 
+def finite(value: Any) -> Any:
+    """Return a value that JSON can hold: TOML has nan and inf, JSON does not."""
+    if isinstance(value, dict):
+        return {key: finite(inside) for key, inside in value.items()}
+    if isinstance(value, list):
+        return [finite(inside) for inside in value]
+    return str(value) if isinstance(value, float) and not math.isfinite(value) else value  # fmt: skip
+
+
 def progress(summary: dict[str, Any], say: Say) -> str:
     """Tell in a few lines where the project stands and what to type next."""
     by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
@@ -1157,7 +1208,7 @@ def main() -> int:
         print(upcoming(summarize(data)) or nothing)
         return 0
     if args.json:
-        json.dump(summarize(data), sys.stdout, ensure_ascii=False, default=str)
+        json.dump(finite(summarize(data)), sys.stdout, ensure_ascii=False, default=str)
         return 0
     for problem in problems:
         print(f"! {problem}", file=sys.stderr)

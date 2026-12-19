@@ -48,7 +48,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
    the list, adjust, then write `roadmap.toml` and the first feature's sheet.
 5. **Lay the ground**, after the user's go : the folder, `git init` with `main` and `dev`, `.gitignore` (secrets, `security_findings.md`, and Claude's files if the user keeps them out), a short
    `AGENTS.md` (context, constraints, how to run and test, what is sensitive, "Method: Azimut, see /azimut", and the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`), the skeleton with one passing test and one command that runs everything.
-   `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says; those without options are `"seen"` without a word, nothing changed for a new project. Nothing to write: no file.
+   `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says; those without options are `"seen"` without a word, nothing changed for a new project. The answers come before the first commit, and a go on the rest is not one of them. Nothing to write: no file.
    Never a `CLAUDE.md`: every harness reads `AGENTS.md`, Claude Code from 2.1.277. But it ignores it when a `CLAUDE.md` exists in a folder above: in that case tell the user, once, to choose
    "CLAUDE.md and AGENTS.md" in `/config`, *Project instructions*.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
