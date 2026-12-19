@@ -24,7 +24,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
-- `/azimut auto <description>` : where there is no project yet (no `roadmap.toml` here or above), creates it and builds its MVP. Code but no `roadmap.toml` : say that `/azimut:convert` comes first, and stop. Otherwise follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
+- `/azimut auto <description>` : where there is no project yet (no `roadmap.toml` here or above, or the one this same description began), creates it and builds its MVP. Code but no `roadmap.toml` : say that `/azimut:convert` comes first, and stop. Otherwise follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
@@ -128,7 +128,7 @@ It holds in every mode. A first version is small in features, never in protectio
 - **Cryptography** : never home-made. A maintained library, checked in its current docs, and first its ready-made recipes, which handle the nonce themselves (libsodium, age, Fernet); failing that AES-GCM or XChaCha20-Poly1305, with a nonce never
   used twice. Argon2id (scrypt failing that) for passwords and for keys drawn from them, with a random salt for each. The system's secure random generator, secrets compared in constant time, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
 - **Keys and secrets** : never in the code, git, logs, messages, command-line arguments or the sheets. The sheet says where a key lives, who can read it, and **what is lost with it**: that one is always told to the user.
-- **Exposure** : listen on `127.0.0.1`, unless the feature needs another device: then a private network (Tailscale, VPN) or HTTPS, a login in every case, and it is told to the user. Nothing is opened to the Internet in autopilot. Smallest permissions, inputs checked
+- **Exposure** : listen on `127.0.0.1`, unless the feature needs another device: then HTTPS, on a private network too (Tailscale gives certificates), a login in every case, tried from another address than `localhost`, and it is told to the user. Nothing is opened to the Internet in autopilot. Smallest permissions, inputs checked
   where they come in, few dependencies, at a version with no known hole.
 - **Web** : rights checked by the server at every request, for this very object; session cookies `HttpOnly`, `Secure`, `SameSite`; protection against CSRF; text of users escaped where it is shown; login attempts limited.
 - **Proof** : a test for each protection (wrong password, altered data, someone else's data), and a second `azimut:reviewer` for security at each delivery.
@@ -145,7 +145,8 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    branch of an active feature are an interrupted step: finish it first, see *Start*. Anywhere else they belong to the user: stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, **run from `dev`**, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.
-3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
+3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). If `security_review` is already `done` and *Security* concerns this feature, it goes back to `active`
+   with the step "read the project again, since <id>": the whole was never read with it. Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so.
 4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend. A small feature gets a sheet too, of a few lines: without one, it would be discussed for ever.
    Ideas of your own are not added to the roadmap. Going from `idea`, set `status = "planned"`.
 5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
@@ -163,7 +164,7 @@ list: it is gone through in the review.
 **Review**, when the user comes back (`/azimut:progress`) : one feature at a time, in the order of the roadmap, those with `Decided alone`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
 their reason and what was set aside, security first. Ask with AskUserQuestion what they keep, change or drop, and listen: this is where the project becomes theirs.
 Kept: the line moves to `Decisions`. Changed, or a choice taken out: the new decision is written in `Decisions`, what is to be done becomes an unticked step, and the feature goes back to `active` without `delivered`, otherwise nothing would build it; a large
-change is a feature of its own. The whole feature dropped: the same, with the step "take its code out", and it ends `retired` instead of `done`. In every case the line leaves `Decided alone`.
+change is a feature of its own. The whole feature dropped: the same, with the step "take its code out, then `status = "retired"`, not `done`". In every case the line leaves `Decided alone`.
 Commit `docs(roadmap): review <id>` on `dev` before the next one, so that a review stopped halfway goes on where it was. At the end: what lies in `Out of scope` of the first sheet, what the user wants next, then `/azimut auto` or `start` builds it.
 
 ## End of a cycle

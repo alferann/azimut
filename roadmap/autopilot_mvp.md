@@ -27,7 +27,8 @@
 
 ## Edge cases
 
-- Interrupted during the creation: the description is quoted in `AGENTS.md`, committed first. The same command finds the project again instead of creating a second one.
+- Interrupted during the creation: a mark drawn from the description is in `AGENTS.md`, committed first. The same command finds the project again instead of creating a second one. Not the description itself: it may hold something private, and a short one
+  could be found in another project.
 - No remote repository: nothing is pushed, and it is said. Creating one is the user's choice.
 - The folder already exists and is not empty: another name is taken, nothing is overwritten.
 
