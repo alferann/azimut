@@ -372,6 +372,19 @@ def check_autopilot(repo: Repo) -> None:
     expect("/azimut start ready", stuck="active", idea="idea", ready="planned")
     expect("/azimut:discuss idea", stuck="active", idea="idea")
     expect(None, stuck="active", open="done", ready="retired")
+    # however the question is written, it waits: the same command again would never end
+    for text in ("1. which one?", "* which one?", "Which one?\nThis or that."):
+        (sheets / "asked.md").write_text(f"## To decide\n\n{text}\n\n## Steps\n- [ ] a\n")
+        expect(None, asked="active")
+    (sheets / "empty.md").write_text("## To decide\n\n## Steps\n- [ ] one\n")
+    expect("/azimut start empty", empty="active")
+    (sheets / "alone.md").write_text("## Decided alone\n- one\n")
+    expect("/azimut start alone", alone="planned")
+    # a fix the user began on a delivered feature is theirs to finish
+    repo.git("checkout", "-b", "fix/ready_zoom")
+    repo.commit("fix(ready): a try")
+    repo.git("checkout", "dev")
+    expect(None, ready="done")
     expect(None)
 
     script = Path(__file__).with_name("azimut.py")

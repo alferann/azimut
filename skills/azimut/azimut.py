@@ -51,7 +51,7 @@ IMAGES = {
     ".svg": "image/svg+xml",
 }
 STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
-DECIDED = re.compile(r"^## (Decisions|Décisions)", re.MULTILINE)
+DECIDED = re.compile(r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE)
 OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MULTILINE)
 ALONE = re.compile(
     r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
@@ -336,7 +336,10 @@ def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
 def read_points(section: re.Pattern[str], text: str) -> list[str]:
     """Return the points of a section, each as one line of plain text."""
     found = section.search(text)
-    points = re.split(r"^- ", found[1], flags=re.MULTILINE)[1:] if found else []
+    inside = re.sub(r"^#.*", "", found[1], flags=re.MULTILINE).strip() if found else ""
+    before, *points = re.split(r"^(?:[-*]|\d+\.) ", inside, flags=re.MULTILINE)
+    if before and not points:  # a question in plain words is still a question
+        points = [before]
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
@@ -623,7 +626,9 @@ def upcoming(summary: dict[str, Any]) -> str | None:
         [feature for feature in summary["features"] if feature["status"] == status]
         for status in ("planned", "idea")
     ]
-    for feature in (*in_progress(summary), *by_status[0], *by_status[1]):
+    # a branch left on a delivered feature is a fix the user began: theirs to finish
+    active = [f for f in in_progress(summary) if f["status"] == "active"]
+    for feature in (*active, *by_status[0], *by_status[1]):
         if not waits(feature):
             return feature["command"]
     return None
