@@ -13,13 +13,14 @@ From an idea to a repository where the first feature can start, in one conversat
 
 With `/azimut auto <description>`, nobody answers and the description is the brief. The same steps, without their questions, for an MVP: the fewest features that make the description true from one end to the other.
 
+- **Begin with a trace** : look first, where projects live, for an `AGENTS.md` that holds this very description (`grep -lF`). Found: that project was interrupted, go on there, whatever is not committed is yours. Otherwise create the folder now,
+  never one that already holds something, with `git init` and an `AGENTS.md` that quotes the description word for word, committed on `main` before anything else, then `dev`. Commit each of the next steps as it ends. No remote repository.
 - Step 2 : answer yourself, as the person who wrote the description would. Name who it is for, and what is sensitive (*Security* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`). Skip the ideas they did not mention.
 - Step 3 : the base you would recommend, the one with the fewest pieces.
 - Step 4 : two to six features, all `planned`, in order, each with a sheet. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each.
-- Step 5 : a new folder, never one that already holds something. No remote repository.
-- What you chose for the whole project (name, base, storage, hosting, protection) goes in `Decided alone` of the first sheet, and each feature has a line there that says why it exists.
-- Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left. Then one `azimut:reviewer` for security on the whole project, from its first commit, since a hole often lies between two features.
-  Settle what it finds, in a `fix/` branch.
+- What you chose for the whole project (name, base, storage, hosting, protection) goes in `Decided alone` of the first sheet. Each feature has, in its own sheet, a line there that says why it exists.
+- The last feature is always `security_review` : an `azimut:reviewer` for security on the whole project, not on a diff, since a hole often lies between two features, then what it finds is settled on that branch. As a feature, it cannot be forgotten after an interruption.
+- Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left.
 
 ## Steps
 

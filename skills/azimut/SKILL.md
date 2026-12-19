@@ -24,7 +24,7 @@ Nothing else is written: no phase folder, no state file, no report.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
 - `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
-- `/azimut auto <description>` : where there is no project yet, creates it and builds its MVP. Follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
+- `/azimut auto <description>` : where there is no project yet (no `roadmap.toml` here or above), creates it and builds its MVP. Code but no `roadmap.toml` : say that `/azimut:convert` comes first, and stop. Otherwise follow *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, then *Autopilot*. In a project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) at the top of its `roadmap.toml`.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
@@ -83,7 +83,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
   that needs more means the sheet is not ready.
 - **Tester and reviewer** : neither has seen the conversation, and neither fixes anything. Launch them together once the steps are ticked and your own tests pass, with the sheet, the branch and
   how to run the project. Both answer PASS or FAIL. Check a finding before fixing it, fix it yourself, keep the tester's tests and commit them as `test(<id>): ...`, then send back only the one that failed.
-  Small features do without them: you write the test yourself, with the code.
+  Small features do without them: you write the test yourself, with the code. Except the reviewer for security, whenever *Security* is concerned.
 - **Builder** : alone on the feature's branch, it ticks its step and writes its decisions in the sheet. In a worktree, it leaves the sheet alone: the main conversation merges one branch at a
   time, runs the tests after each and ticks.
 - **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user (in autopilot, park the feature).
@@ -125,10 +125,12 @@ yourself: did the method slow this release down or let something through? If so,
 It holds in every mode. A first version is small in features, never in protection.
 
 - **As soon as a feature touches** login, permissions, secrets, personal data, money, encryption, the network, or files and commands built from input, its sheet says: what is protected, from whom, how, and what is not.
-- **Cryptography** : never home-made. A maintained library and its high-level functions, checked in its current docs: authenticated encryption (AES-GCM, XChaCha20-Poly1305) with a nonce never used twice, Argon2id (scrypt failing that) for passwords
-  and for keys drawn from them, the system's secure random generator, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
+- **Cryptography** : never home-made. A maintained library, checked in its current docs, and first its ready-made recipes, which handle the nonce themselves (libsodium, age, Fernet); failing that AES-GCM or XChaCha20-Poly1305, with a nonce never
+  used twice. Argon2id (scrypt failing that) for passwords and for keys drawn from them, with a random salt for each. The system's secure random generator, secrets compared in constant time, TLS with its checks on. A format that says its version and its parameters, so that they can change. A wrong key or an altered file gives an error, never half a result.
 - **Keys and secrets** : never in the code, git, logs, messages, command-line arguments or the sheets. The sheet says where a key lives, who can read it, and **what is lost with it**: that one is always told to the user.
-- **Exposure** : listen on `127.0.0.1`, smallest permissions, inputs checked where they come in, few dependencies, at a version with no known hole.
+- **Exposure** : listen on `127.0.0.1`, unless the feature needs another device: then a private network (Tailscale, VPN) or HTTPS, a login in every case, and it is told to the user. Nothing is opened to the Internet in autopilot. Smallest permissions, inputs checked
+  where they come in, few dependencies, at a version with no known hole.
+- **Web** : rights checked by the server at every request, for this very object; session cookies `HttpOnly`, `Secure`, `SameSite`; protection against CSRF; text of users escaped where it is shown; login attempts limited.
 - **Proof** : a test for each protection (wrong password, altered data, someone else's data), and a second `azimut:reviewer` for security at each delivery.
 
 ## Autopilot
@@ -160,7 +162,8 @@ list: it is gone through in the review.
 
 **Review**, when the user comes back (`/azimut:progress`) : one feature at a time, in the order of the roadmap, those with `Decided alone`. For each: what it does in two sentences, how to see it (start it, or show a picture), then its choices with
 their reason and what was set aside, security first. Ask with AskUserQuestion what they keep, change or drop, and listen: this is where the project becomes theirs.
-Kept: the line moves to `Decisions`. Changed: the new decision is written in `Decisions`, with what is to be done as an unticked step, or as a feature if it is large. Dropped: the feature is `retired`, and a feature removes its code.
+Kept: the line moves to `Decisions`. Changed, or a choice taken out: the new decision is written in `Decisions`, what is to be done becomes an unticked step, and the feature goes back to `active` without `delivered`, otherwise nothing would build it; a large
+change is a feature of its own. The whole feature dropped: the same, with the step "take its code out", and it ends `retired` instead of `done`. In every case the line leaves `Decided alone`.
 Commit `docs(roadmap): review <id>` on `dev` before the next one, so that a review stopped halfway goes on where it was. At the end: what lies in `Out of scope` of the first sheet, what the user wants next, then `/azimut auto` or `start` builds it.
 
 ## End of a cycle

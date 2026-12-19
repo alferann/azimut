@@ -17,7 +17,7 @@ answers questions while you work: the sheet holds what was decided, its `Where i
    In a worktree of your own, leave the sheet alone and return this instead: others are writing in it.
 5. **Commit** on the branch, `feat(<id>): ...`, as the project's rules say. Never `--no-verify`, never `roadmap.toml`, never another branch, never push.
 
-A detail the sheet forgot: take the sensible default and write it down. **A choice that changes what the user gets, a real device, an account, a secret**: do not guess. Commit what works, leave
+A detail the sheet forgot: take the sensible default and write it down. **A choice that changes what the user gets, a real device, an account, a real secret or key** (one you generate for a test is not): do not guess. Commit what works, leave
 the step unticked and return the question. The same check failing twice: look for the cause instead of patching. A third time, stop and return what you know.
 
 Answer in twenty lines at most:

@@ -383,6 +383,9 @@ def check_autopilot(repo: Repo) -> None:
     # parked during its discussion: it waits, then the discussion goes on, not the build
     expect(None, stuck="idea")
     expect("/azimut:discuss ready", ready="idea")
+    # a delivered feature that the review sent back, with what is to change
+    (sheets / "back.md").write_text("## Decisions\n- new\n\n## Steps\n- [x] a\n- [ ] b\n")
+    expect("/azimut start back", back="active")
     # a fix the user began on a delivered feature is theirs to finish
     repo.git("checkout", "-b", "fix/ready_zoom")
     repo.commit("fix(ready): a try")

@@ -22,8 +22,12 @@
 - **Real keys, real money, real personal data always wait for the user** : the autopilot works with fake data and test networks.
 - **`AGENTS.md`** : several harnesses read it, Claude Code since 2.1.277. Claude Code ignores it when a `CLAUDE.md` exists in the folder or above (tried on 2.1.353), so this is checked when a project is created or converted.
 
+- **The security review of the whole project is a feature, the last one** : written in the roadmap, it cannot be skipped by an interruption, and its fixes have a branch.
+- **A choice changed on a delivered feature makes it `active` again** : otherwise the step is written and nothing ever builds it.
+
 ## Edge cases
 
+- Interrupted during the creation: the description is quoted in `AGENTS.md`, committed first. The same command finds the project again instead of creating a second one.
 - No remote repository: nothing is pushed, and it is said. Creating one is the user's choice.
 - The folder already exists and is not empty: another name is taken, nothing is overwritten.
 
