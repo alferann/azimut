@@ -551,6 +551,10 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
         for tables in (features, areas)
     ):
         raise tomllib.TOMLDecodeError("write [[feature]] and [[area]], in double [[ ]]")
+    for table in (*features, *areas):
+        for key in ("id", "title"):
+            if not isinstance(table.get(key, ""), str):
+                raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root)
     problems = check_git(root, history["branches"])

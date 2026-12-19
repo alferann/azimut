@@ -187,7 +187,11 @@ def check_all(repo: Repo) -> None:
         Repo(str(project)).commit("chore: start")
         if text:
             (project / "roadmap.toml").write_text(text)
-    for name, raw in (("latin", 'project = "café"'), ("shape", 'feature = ["a"]')):
+    for name, raw in (
+        ("latin", 'project = "café"'),
+        ("shape", 'feature = ["a"]'),
+        ("number", "[[feature]]\nid = 3"),
+    ):
         (repo.root / name).mkdir()
         Repo(str(repo.root / name)).commit("chore: start")
         (repo.root / name / "roadmap.toml").write_bytes(raw.encode("latin-1"))
@@ -196,6 +200,7 @@ def check_all(repo: Repo) -> None:
     assert '"page": "good.html"' in page and '"others": ["other"]' in page
     assert '"broken": ["bad:' in page
     assert "latin: save the file in UTF-8" in page and '"shape: write [[' in page
+    assert "number: write id = 3 in quotes" in page
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
 
 
