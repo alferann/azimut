@@ -2,11 +2,13 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
+import unicodedata
 from pathlib import Path
 
 from azimut import (
@@ -120,12 +122,23 @@ def check_page(repo: Repo) -> None:
     assert text.endswith("Next command: /azimut:discuss couleurs")
     assert data["command"] == summary["command"] == "/azimut:discuss couleurs"
     assert data["problems"][0][1].startswith("hook des règles git")
-    # delivered, then planned again with a new step: nothing to report, its branch is gone
+    # planned with work in it: an oversight, except for the review that comes back
     roadmap = repo.root / "roadmap.toml"
     assert ROADMAP.count('status = "done"') == 1
     roadmap.write_text(ROADMAP.replace('status = "done"', 'status = "planned"'))
     started = [p for p in build(repo.root)[1] if "work started" in p]
-    assert len(started) == 1 and started[0].startswith("couleurs"), started
+    assert [p.split(":")[0] for p in started] == ["agenda", "couleurs"], started
+    sheet = repo.root / "roadmap/agenda.md"
+    again = sheet.rename(sheet.with_name("security_review.md"))
+    roadmap.write_text(roadmap.read_text().replace('"agenda"', '"security_review"'))
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert [p.split(":")[0] for p in started] == ["couleurs"], started
+    # its new branch is there: forgotten as planned, it is reported again
+    repo.git("branch", "feature/security_review")
+    started = [p for p in build(repo.root)[1] if "work started" in p]
+    assert started[0].startswith("security_review"), started
+    repo.git("branch", "-D", "feature/security_review")
+    again.rename(sheet)
     roadmap.write_text(ROADMAP)
     setting("lang").parent.mkdir(parents=True)
     setting("lang").write_text("fr\n")
@@ -445,6 +458,34 @@ def check_autopilot(repo: Repo) -> None:
     assert "Autopilot" not in run("--progress"), "only true turns it on"
 
 
+def check_mark(repo: Repo) -> None:
+    """The command of azimut:new finds a project again from its description."""
+    skill = Path(__file__).parents[1] / "new" / "SKILL.md"
+    found = re.search(r"```bash\n(.*?)```", skill.read_text(encoding="utf-8"), re.S)
+    # the description goes through a file: in the command, a line of it could be run
+    assert found and "<description>" not in found[1] and "<<" not in found[1]
+    assert '"<file>"' in found[1]
+    given = repo.root / "the description.txt"
+
+    def mark(description: str) -> str:
+        given.write_text(description, encoding="utf-8")
+        shown = subprocess.run(
+            ["bash", "-c", found[1].replace("<file>", str(given))],
+            check=True, cwd=repo.root, capture_output=True, text=True,
+        )  # fmt: skip
+        assert re.fullmatch(r"azimut-mvp-[0-9a-f]{12}\n", shown.stdout), shown
+        assert not shown.stderr, shown
+        return shown.stdout
+
+    first = mark("L'appli \"notes\" d'Émile, $(touch gone) `touch gone`\nEND\ntouch gone")
+    again = "  l’appli « NOTES »\nd’émile $(touch gone)\n\n`touch gone` end touch gone"
+    assert first == mark(again) == mark(unicodedata.normalize("NFD", again))
+    assert not (repo.root / "gone").exists(), "a description is not run"
+    # close descriptions are other projects
+    texts = ("a C linter", "a C++ linter", "a C# linter", "the END", "the END\nEND: no")
+    assert len({mark(text) for text in texts}) == len(texts)
+
+
 def check_instructions(repo: Repo) -> None:
     """CLAUDE.md becomes AGENTS.md when a session starts, and nothing is lost."""
     root, script = repo.root, Path(__file__).with_name("azimut.py")
@@ -647,6 +688,7 @@ if __name__ == "__main__":
         check_progress_unmerged,
         check_commands,
         check_autopilot,
+        check_mark,
         check_instructions,
         check_mistakes,
     ):
