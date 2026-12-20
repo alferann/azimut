@@ -1058,6 +1058,25 @@ def check_odd_answers(repo: Repo) -> None:
         file.write_text(f"autopilot = {value}\n")
         if "autopilot must be one of" not in ask(copy, repo.root, "--check").stderr:
             wrong.append(f"autopilot = {value}: not offered, yet --check is silent")
+    # up to the limits, then one step further: 20 tables or lists one in the other, 64 bits
+    deep, large = "nested too deep", "number is too large"
+    for text, refused in (
+        ("later" + ".a" * 20 + " = 1", ""),
+        ("later" + ".a" * 21 + " = 1", deep),
+        ("later" + ".a" * 19 + " = {}", ""),
+        ("later" + ".a" * 20 + " = {}", deep),
+        ("later = " + "[" * 20 + "1" + "]" * 20, ""),
+        ("later = " + "[" * 21 + "1" + "]" * 21, deep),
+        ("later" + ".a" * 20 + f" = {2**63}", large),
+        (f"later = {2**63 - 1}", ""),
+        (f"later = {2**63}", large),
+        (f"later = {-(2**63)}", ""),
+        (f"later = {-(2**63) - 1}", large),
+    ):
+        file.write_text(text + "\n")
+        said = ask(copy, repo.root, "--check").stderr
+        if (refused not in said) if refused else (deep in said or large in said):
+            wrong.append(f"{text}: {said.strip()}")
     # read without a mistake, but too long or too deep to be written again
     for case, text in (
         ("a long number", "autopilot = 0x" + "f" * 5000),
