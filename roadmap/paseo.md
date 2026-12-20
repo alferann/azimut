@@ -41,7 +41,9 @@
   a command written where nobody looks would be sent later by mistake.
 - **"Azimut: next command" needs an agent on screen too**, and says so when there is none: from Paseo's search, a plugin can only show an error, not "copied".
 - **Same repository, in `paseo/`**, installed with `paseo plugin install github:alferann/azimut:paseo`. Paseo keeps the whole checkout (tried), so the plugin runs the
-  `azimut.py` next to it: always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
+  `azimut.py` next to it: the tab and its script are always the same version. A plugin does not know its own folder (tried): it reads it from `plugins.azimut.path` in Paseo's `config.json`.
+- **A tab that is behind is said, by the Azimut of Claude Code**: the two copies are updated apart, and an old tab cannot show what an update brought, not even its box "New in Azimut".
+  At the start of a session and in `/azimut:progress`, with the command; the user runs it, since it installs code that runs without a sandbox. Nothing is said of a plugin turned off, or installed from a folder of the user, which Paseo cannot update.
 - **The messages of the tab follow Paseo's language**, not Azimut's: when Python is missing, `azimut.py` is not there to say which one was chosen.
 - **Refresh when an agent starts or ends its turn, and every 20 s while the tab is visible**: cheap, and it also catches a commit made in a terminal.
 - **A page that changed is loaded again, then put back in its place**: the page tells the plugin its view, its sheet, its scroll and what is unfolded, the plugin gives them back
@@ -68,6 +70,7 @@
 - `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`, `tell` and `start` for the place; `common.js` : `copier`, `choose`
 - `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger, then as Paseo would
 - `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab and its refresh; `messages.ts` : its texts
+- `skills/azimut/azimut.py` : `paseo_behind` compares the two copies
 - `paseo/client/prompt.ts` : the agent on screen, the command written, what the page may say; `paseo/index.client.tsx` : the search entry
 - `paseo/client/look.ts` : the Paseo theme, the chosen language; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
 - `paseo/server/page.test.ts` : the page and each problem, `npm install && npm test` in `paseo/`

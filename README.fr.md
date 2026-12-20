@@ -29,6 +29,12 @@ paseo plugin install github:alferann/azimut:paseo
 
 Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci ne fait que lire tes projets. Il lui faut aussi git et Python sur cette machine.
 
+Paseo garde sa propre copie d'Azimut : mettre à jour le plugin de Claude Code ne la change pas. Azimut te prévient quand l'onglet est en retard ; alors, sur cette machine :
+
+```bash
+paseo plugin update azimut
+```
+
 ## Commandes
 
 | Commande | Ce qu'elle fait |

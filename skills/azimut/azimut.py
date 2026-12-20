@@ -632,6 +632,43 @@ def hand_over(root: Path) -> str:
     )
 
 
+def read_version(plugin: Path) -> str:
+    """Return the version of a copy of Azimut, from the folder that holds it all."""
+    manifest = plugin / ".claude-plugin" / "plugin.json"
+    version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    # it is told to Claude: digits and dots, nothing else
+    if not re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,3}", version):
+        raise ValueError(version)
+    return version
+
+
+def paseo_behind() -> tuple[str, str] | None:
+    """Tell that the Azimut tab of Paseo is older than this Azimut, if it is.
+
+    Paseo keeps its own copy, which an update of the plugin of Claude Code leaves as it is.
+    """
+    home = Path(os.environ.get("PASEO_HOME") or Path.home() / ".paseo")
+    try:
+        config = json.loads((home / "config.json").read_text(encoding="utf-8"))
+        plugin = config["plugins"]["azimut"]
+        copy = Path(plugin["path"]).resolve().parent
+        # installed from a folder of the user: theirs to update, Paseo cannot
+        ours = copy.is_relative_to((home / "plugins").resolve())
+        if plugin.get("enabled") is False or not ours:
+            return None
+        theirs, here = read_version(copy), read_version(Path(__file__).parents[2])
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, RecursionError):  # fmt: skip
+        return None  # no Paseo, or not as we know it
+    old, new = ([int(part) for part in text.split(".")] for text in (theirs, here))
+    if old >= new:
+        return None
+    update = "paseo plugin update azimut"
+    return (
+        f"The Azimut tab of Paseo is still at version {theirs}, Azimut is at {here}. To update it, in a terminal: {update}",  # fmt: skip
+        f"L'onglet Azimut de Paseo est resté à la version {theirs}, Azimut est à la {here}. Pour le mettre à jour, dans un terminal : {update}",  # fmt: skip
+    )
+
+
 def after_move(root: Path, text: str, to_commit: bool) -> str:
     """Return what Claude has to do once the instructions were looked at."""
     context = f"{text}. Begin your first answer by telling the user."
@@ -664,14 +701,18 @@ def start_session(folder: Path, compacted: bool) -> None:
         told = None if compacted else move_instructions(root, folder.resolve())
     except (OSError, ValueError, subprocess.CalledProcessError):
         told = None  # a state that is not ours to judge
-    answer: dict[str, Any] = {}
-    context = hand_over(root)
+    say = speak(read_lang())
+    messages, contexts = [], []
     if told:
-        text = f"Azimut: {speak(read_lang())(*told)}"
-        answer["systemMessage"] = text
-        moved = after_move(root, text, told[0].endswith("to commit"))
-        context = f"{moved}\n\n{context}" if context else moved
-    if context:
+        messages.append(f"Azimut: {say(*told)}")
+        contexts.append(after_move(root, messages[0], told[0].endswith("to commit")))
+    if behind := None if compacted else paseo_behind():
+        messages.append(say(*behind))
+        contexts.append(f"{say(*behind)}. Tell the user in your first answer, in one line; the update is theirs to run.")  # fmt: skip
+    if settings := hand_over(root):
+        contexts.append(settings)  # last: it ends with a file of the project
+    answer = {"systemMessage": "\n".join(messages)} if messages else {}
+    if context := "\n\n".join(contexts):
         output = {"hookEventName": "SessionStart", "additionalContext": context}
         # in ASCII: a letter the terminal cannot write would stop everything
         print(json.dumps(answer | {"hookSpecificOutput": output}))
@@ -1094,6 +1135,8 @@ def progress(summary: dict[str, Any], say: Say) -> str:
             lines.append(f"    {label} {best['label']}. {best['changes']}")
     if summary["pending"]:
         lines.append(f"  {say('to settle:', 'pour régler :')} /azimut choices")
+    if behind := paseo_behind():
+        lines.append(f"\n{say(*behind)}")
 
     def block(title: str, features: list[dict[str, Any]]) -> None:
         if features:
