@@ -998,6 +998,9 @@ def check_codex(repo: Repo) -> None:
     text = (folder / "SKILL.md").read_text(encoding="utf-8")
     found = re.search(r"```bash\n(.*?codex exec.*?)```", text, re.S)
     assert found, "the command of Codex is not in SKILL.md"
+    # a word known in advance, in a text from outside, would close the brief: the rest would be run
+    ends = re.findall(r"brief\.md\" <<'(.*?)'`", text)
+    assert ends == ["<name of the folder>"], ends
     tools, work, project = (repo.root / name for name in ("tools", "the brief", "a project"))  # fmt: skip
     for made in (tools, work, project):
         made.mkdir()
