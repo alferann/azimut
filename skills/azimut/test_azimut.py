@@ -307,7 +307,7 @@ def check_hostile_projects(repo: Repo) -> None:
     """A cloned project may hold anything: in Paseo, the others still show, and soon."""
     active = '[[feature]]\nid = "a"\ntitle = "A"\nstatus = "active"\n'
     roots = {}
-    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket"):
+    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space "):
         roots[name] = repo.root / name
         (roots[name] / "roadmap").mkdir(parents=True)
         (roots[name] / "roadmap.toml").write_text(active)
@@ -315,6 +315,7 @@ def check_hostile_projects(repo: Repo) -> None:
     for name, device in (("endless", "/dev/stdin"), ("zero", "/dev/zero")):
         (roots[name] / "roadmap.toml").unlink()
         (roots[name] / "roadmap.toml").symlink_to(device)
+    (roots["long"] / "roadmap" / "a.md").write_text("- [ ] " + "<" * 4_000_000)
     (roots["blank"] / "roadmap" / "a.md").write_text("\n" * 200_000)
     for name, text in (("number", "0x" + "f" * 5000), ("nested", "1")):
         key = "summary" + ".a" * 20_000 if name == "nested" else "summary"
@@ -329,11 +330,11 @@ def check_hostile_projects(repo: Repo) -> None:
         ).stdout  # fmt: skip
         if option == "--json":
             shown = {Path(root).name for root, one in json.loads(told).items() if one}
-            assert shown == {"good", "blank", "bytes", "bracket"}, shown
+            assert shown == {"good", "blank", "bytes", "bracket", "space "}, shown
         else:
             read = json.loads(told.split("const data = ", 1)[1].split(";\n", 1)[0])
             broken = {line.split(":")[0] for line in read["broken"]}
-            assert broken == {"endless", "zero", "number", "nested"}, read["broken"]
+            assert broken == {"endless", "zero", "number", "nested", "long"}, read["broken"]
     for end in kept_open:
         os.close(end)
     # one that takes too long is given up, whatever it does
@@ -342,6 +343,33 @@ def check_hostile_projects(repo: Repo) -> None:
         roots["good"]: {"error": "takes too long to read"}
     }
     azimut.PATIENCE = patience
+    # what git started stops with it, and many slow ones leave time for the last
+    fake, marks = repo.root / ".git" / "bin", repo.root / ".git" / "marks"
+    fake.mkdir()
+    marks.mkdir()
+    (fake / "git").write_text(
+        f"#!/bin/sh\ncase \"$*\" in *slow*status*) echo $$ > {marks}/$$; exec sleep 60;; esac\n"
+        f'exec {shutil.which("git")} "$@"\n'
+    )  # fmt: skip
+    (fake / "git").chmod(0o755)
+    slow = []
+    for number in range(9):
+        slow.append(repo.root / f"slow{number}")
+        slow[-1].mkdir()
+        (slow[-1] / "roadmap.toml").write_text(active)
+        Repo(str(slow[-1])).commit("chore: start")
+    path, os.environ["PATH"] = os.environ["PATH"], f"{fake}:{os.environ['PATH']}"
+    azimut.DEADLINE, deadline = 6, azimut.DEADLINE
+    told = azimut.read_folders([*slow, roots["good"]])
+    azimut.DEADLINE, os.environ["PATH"] = deadline, path
+    assert all("too long" in told[root]["error"] for root in slow), told
+    assert "features" in told[roots["good"]], told[roots["good"]]
+    assert len(list(marks.iterdir())) == 9
+    for mark in marks.iterdir():
+        assert subprocess.run(["ps", "-p", mark.name], check=False, capture_output=True).returncode  # fmt: skip
+    # the end of a line is any of the three, as before
+    (roots["good"] / "roadmap" / "a.md").write_bytes(b"## Steps\r- [x] a\r- [ ] b\r")
+    assert badge(summarize(build(roots["good"])[0]))["steps"] == [1, 2]
     # a pattern is not the name it looks like
     (roots["bracket"] / "roadmap.toml").write_text(active + 'scopes = ["api[12]"]\n')
     bracket = Repo(str(roots["bracket"]))

@@ -9,10 +9,10 @@ const { QueryClient, QueryObserver } = await import('@tanstack/react-query')
 for (const answers of [true, false]) {
   test(`twenty rows that appeared at different times ask once a minute, ${answers ? 'answered' : 'refused'}`, async t => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 })
-    let asked = 0
+    let asked = 0, up = true
     const read = async () => {
       asked++
-      if (!answers) throw new Error('no daemon')
+      if (!answers || !up) throw new Error('no daemon')
       return {}
     }
     const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
@@ -26,6 +26,12 @@ for (const answers of [true, false]) {
     assert.equal(first, 1)
     for (let i = 0; i < 1800; i++) { t.mock.timers.tick(100); await settle() }
     assert.ok(asked - first >= 2 && asked - first <= 4, `${asked - first} in three minutes`)
+    // The machine stops answering: rows that appear then do not ask either
+    up = false
+    for (let i = 0; i < 700; i++) { t.mock.timers.tick(100); await settle() }
+    const down = asked
+    for (let row = 0; row < 5; row++) { stops.push(new QueryObserver(client, shared('badges', 'host', read)).subscribe(() => {})); await settle() }
+    assert.equal(asked, down)
     // Another machine has its own answer
     stops.push(new QueryObserver(client, shared('badges', 'other', read)).subscribe(() => {}))
     const before = asked
