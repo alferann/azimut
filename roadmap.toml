@@ -141,7 +141,7 @@ parent = "agents_md"
 id = "model_roles"
 title = "A model for each role"
 area = "work"
-status = "planned"
+status = "active"
 goal = "Choose, for each project, which model builds, tests and reviews, and with how much effort."
 parent = "project_choices"
 
