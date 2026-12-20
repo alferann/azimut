@@ -25,8 +25,12 @@
 - **The effort is asked role by role**, in a second screen, after the way to share the work. First for `build` and `test`: the one of the session; for `review`: `high`. On the same commit, `medium` reported 3 problems in 31 s, `high` 5 in 72 s, for 2.5 times the tokens.
 - **A Claude model goes through the `Agent` tool**, with its `model` and `effort` parameters. It takes only `sonnet`, `opus`, `haiku` and `fable`, not a full name; the effort needs Claude Code 2.1.292.
 - **Codex is called directly, not through Paseo**: `codex exec` has a true read-only mode. Paseo has none for Codex, ignored the folder it was given, and said "available" when no account was signed in.
-  `codex exec --ephemeral -s read-only -c 'approval_policy="never"' -c 'model_reasoning_effort="<effort>"' -C <project> -`, plus `-m <model>` if one is named. Its brief goes in by the standard input: `agents/reviewer.md` without its header, then the usual brief. The answer is the standard output; the real name of the model is the `model:` line of the log.
-- **`approval_policy="never"` is part of the read-only mode**: without it, and with `approvals_reviewer="auto_review"` in the settings of the user, Codex left its sandbox and created a file in the project. With it, it could not.
+  The command is in *Models* of `SKILL.md`. Its brief goes in by the standard input, after `agents/reviewer.md`. The answer is the standard output; the real name of the model is the `model:` line of the log.
+- **`-s read-only` is not enough**, it only holds the shell commands. Each other option closes a way out that was tried, with a fake model:
+  `--ignore-user-config` and `--ignore-rules`, since an MCP server of the user, or of a project they trust, acts outside the sandbox and wrote in the project; `approval_policy="never"`, since with `auto_review` in the settings of the user Codex was let out of it;
+  `shell_environment_policy.inherit="core"`, since what it runs could read the tokens of the session. `--disable apps` is a precaution, not tried: the connectors of the ChatGPT account.
+  The price: the default model and the provider set by the user for Codex are not used either; a model is named in `review`.
+- **`cat` and not `sed` to read `agents/reviewer.md`**: without permissions bypassed, Claude Code refuses `sed` on a file outside the project, and the review silently went back to Claude. A command refused by the permissions is now a case of *Not answering*, said like the others.
 - **The suite is not run by a reviewer in read-only mode**, which cannot write its temporary files: the brief says that it is green, and to reproduce with short commands.
 - **Codex may build or test too**, with `-s workspace-write`. It has then neither the network nor the right to commit: the main conversation checks, commits and ticks for it, and does in the browser what a tester could not.
 - **Another tool** is called by its own command without a conversation, found in its help, read-only for a review. No such mode: it counts as not answering.
@@ -38,7 +42,7 @@
 - **A review for correctness also looks for what is slow or costly for nothing**, not only for bugs: that is what the user expects of Codex.
 - **Not answering** is: not installed, not signed in, out of quota, an unknown model, an empty answer, ten minutes gone, or a refusal, even under `PASS` or `FAIL`. One try, the brief never reworded to get around it, then the model of the session takes over.
 - **`build` other than `"session"`** : a feature without `Steps` goes to a builder too, or the choice would not reach it. A takeover of `build` or `test` has its line in `Reviews`.
-- **`--json` gives the three roles**, `"session"` for one left out or refused, so that the method reads the result and not the raw file. An unknown role is said like an unknown key: a newer Azimut may add one.
+- **`--json` gives the three roles**, `"session"` for one left out or refused, so that the method reads the result and not the raw file, which may come from someone else. An unknown role is said like an unknown key: a newer Azimut may add one.
 - **What is refused is never repeated** in the message of `--check`, which Claude is told when a session starts: it names the role only.
 - **The autopilot takes the recommended option here too**, as everywhere, so the code of a project may go to OpenAI before its owner has answered. Chosen knowingly; `Decided alone` and the last message say it first.
 - **The sheet of a delivered feature ends with `Reviews`** (`Relectures`), one line per review: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`. The name is the one the tool gives, not the one that was asked for. A takeover is said on that line. What the tester reports has no line: in one trial it had been counted as a review.
@@ -51,8 +55,8 @@
 
 **Security**
 
-- Protected: the project, which a reviewer in read-only mode cannot change; the command line, since a value that is not plain words (`[A-Za-z0-9._:/-]`, no `-` first nor after a `/`, then an effort in lowercase letters) is refused by `--check` and its role goes to the session; secrets, which the brief says not to open.
-- Not protected: the code goes to the company of the model chosen, and the option says it. The sandbox of Codex can read the whole disk, not only the project. `azimut.toml` may come from someone else: only a known coding agent is called, never a command just because it has that name.
+- Protected: the project, which a reviewer in read-only mode cannot change; the command line, since a value that is not plain words (`[A-Za-z0-9._:/-]`, no `-` first nor after a `/`, then an effort in lowercase letters) is refused by `--check` and its role goes to the session; secrets, which the brief says not to open, and the tokens of the session, which the commands of Codex do not get.
+- Not protected: the code goes to the company of the model chosen. The option says it, and so does Claude before the first call of a conversation, since the answer may come with a cloned project. The sandbox of Codex can read the whole disk, not only the project. `azimut.toml` may come from someone else: only a known coding agent is called, never a command just because it has that name.
 - The account of each tool stays in its own folder: Azimut never reads it.
 
 ## Edge cases

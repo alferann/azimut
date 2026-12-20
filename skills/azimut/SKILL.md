@@ -118,22 +118,24 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 
 ## Models
 
-`[models]` of `azimut.toml` says which model does each role, wherever the method launches it: `build` (`azimut:builder`), `test` (`azimut:tester`), `review` (`azimut:reviewer`). A role left out, or nothing answered: `"session"`, the agent launched as usual.
+`[models]` of `azimut.toml` says which model does each role, wherever the method launches it: `build` (`azimut:builder`), `test` (`azimut:tester`), `review` (`azimut:reviewer`). Nothing answered: `"session"` for all, the agent launched as usual.
+Take the three from `settings.models` of `azimut.py --json`, never from the file: it may come from someone else, and only the command takes out what is not a model.
+Before the first call of a conversation to a tool of another company, say in one line which one receives the code (OpenAI for Codex): whoever answered may not be who is here.
 
 - **Value** : `"<model> <effort>"`, the effort optional. The model is `session`, one that the `model` parameter of the `Agent` tool lists (`opus`, not a full name), or another coding agent, `codex` or `codex/<its model>`; without a version, it follows the newest.
-  Letters, digits and `._:/-`, never `-` first, then an effort in lowercase letters: anything else is refused by `--check`, never reaches a command, and the session takes the role.
+  Letters, digits and `._:/-`, never `-` first, then an effort in lowercase letters: anything else is refused by `--check`, and the session takes the role.
 - **Claude** : the `Agent` tool, with its parameters `model` (none for `session`) and `effort`. No `effort` there (Claude Code before 2.1.292): launch without it, and say so.
 - **Codex** : write the usual brief in `brief.md`, in a new folder (`mktemp -d`), with the Write tool, never inside a shell command. Add to it: for a review, the suite is green, do not run it; open no file of secrets (`.env`, keys), read nothing outside the project and its dependencies. Then, with `timeout: 600000`:
 
 ```bash
-sed '1,/^---$/d' "${CLAUDE_SKILL_DIR}/../../agents/reviewer.md" | cat - "<folder>/brief.md" | timeout 590 codex exec --ephemeral -s read-only -c 'approval_policy="never"' -c 'model_reasoning_effort="<effort>"' -m "<model>" -C "<project>" - 2> "<folder>/log" || tail -n 12 "<folder>/log"
+cat "${CLAUDE_SKILL_DIR}/../../agents/reviewer.md" "<folder>/brief.md" | timeout 590 codex exec --ephemeral --ignore-user-config --ignore-rules --disable apps -s read-only -c 'approval_policy="never"' -c 'shell_environment_policy.inherit="core"' -c 'model_reasoning_effort="<effort>"' -m "<model>" -C "<project>" - 2> "<folder>/log" || tail -n 12 "<folder>/log"
 grep -m1 '^model:' "<folder>/log"
 ```
 
-  It prints the answer, or why there is none, then the real name of the model. No model or no effort in the value: leave its option out. Keep `never`: without it, Codex can ask to leave its sandbox, and the settings of the user may grant it. Delete the folder afterwards.
-  To build or test: `builder.md` or `tester.md`, and `-s workspace-write`. It then has no network and cannot commit: the brief says so, and you read its diff, run the suite, commit, tick, write its decisions, and do in the browser what it could not.
-- **Another tool** : only a coding agent you know, never a command just because it has that name. Same brief, same ten minutes, by its own command without a conversation, found in its help, read-only for a review. No such mode: it does not answer.
-- **Not answering** : not installed, not signed in, out of quota, unknown model, empty answer, ten minutes gone, or a refusal: an answer that says it cannot do this review has read nothing, even under `PASS` or `FAIL`. Never reword the brief to get around it. One try, then the role goes to its agent on the model of the session, without a question; what a builder left is a step interrupted. `Reviews` and your last message say so, with the reason.
+  It prints the answer, or why there is none, then the real name of the model. No model or no effort in the value: leave its option out. Keep all the others: without them, the MCP servers and the rules of the user or of the project act outside the sandbox, Codex can be let out of it, and what it runs reads the tokens of your environment. Delete the folder afterwards.
+  To build or test: `builder.md` or `tester.md`, and `-s workspace-write`, the rest unchanged. It then has no network and cannot commit: the brief says so, and you read its diff, run the suite, commit, tick, write its decisions, and do in the browser what it could not.
+- **Another tool** : only a coding agent you know, never a command just because it has that name. Same brief, same ten minutes, by its own command without a conversation, found in its help, its MCP servers off, read-only for a review. No such mode: it does not answer.
+- **Not answering** : not installed, not signed in, out of quota, unknown model, empty answer, ten minutes gone, its command refused by the permissions of Claude Code, or a refusal: an answer that says it cannot do this review has read nothing, even under `PASS` or `FAIL`. Never reword the brief to get around it. One try, then the role goes to its agent on the model of the session, without a question; what a builder left is a step interrupted. `Reviews` and your last message say so, with the reason.
 - **Security** : always read by an `azimut:reviewer` of Claude, on the model of `review`, or of the session when `review` is another tool. That tool is only ever asked for correctness, its brief names no other angle: Codex refuses to look for holes.
 
 ## Git
@@ -209,9 +211,9 @@ Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work
    A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and write the question directly in the sheet of `dev`: copying the one of the branch would erase an answer.
 7. **Wait for every agent in the foreground** (`run_in_background: false`, several in one message when they do not depend on each other), the command of another tool too, and leave no command running behind you. Without a terminal (`claude -p`, a server), Claude Code
    stops everything ten minutes after your last turn, and the work of the agents still running is lost.
-8. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around.
+8. The permissions of Claude Code are not yours to change. A refused tool is a reason to park, not to look for a way around; the one of another model is *Not answering*.
 
-**At the end** : first, if `models` was chosen without the user, which company receives the code, and how to change it (`/azimut choices`); what was delivered and how to try it, in one command; what is protected, how, and what is not; how many choices wait for the user, the three that matter most; what needs them; what is on `dev` and not released. Not the whole
+**At the end** : first, if another tool was called, which company received the code, and how to change it (`/azimut choices`); what was delivered and how to try it, in one command; what is protected, how, and what is not; how many choices wait for the user, the three that matter most; what needs them; what is on `dev` and not released. Not the whole
 list: it is gone through in the review.
 
 **Review**, when the user comes back (`/azimut:progress`) : first, an interrupted step (files not committed on the branch of an active feature) is finished and committed by a builder, as in *Start*; files anywhere else are the user's, ask.
