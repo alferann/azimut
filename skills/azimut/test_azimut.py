@@ -992,6 +992,62 @@ def check_mark(repo: Repo) -> None:
     assert len({mark(text) for text in texts}) == len(texts)
 
 
+def check_codex(repo: Repo) -> None:
+    """The command of the method has Codex review without a right to write, or says why not."""
+    folder = Path(__file__).parent
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    found = re.search(r"```bash\n(.*?codex exec.*?)```", text, re.S)
+    assert found, "the command of Codex is not in SKILL.md"
+    tools, work, project = (repo.root / name for name in ("tools", "the brief", "a project"))  # fmt: skip
+    for made in (tools, work, project):
+        made.mkdir()
+    # a Codex that notes what it is given, then answers as told
+    fake = tools / "codex"
+    fake.write_text(
+        f"#!{sys.executable}\nimport json, os, sys\n"
+        "json.dump([sys.argv[1:], sys.stdin.read()], open(os.environ['GIVEN'], 'w'))\n"
+        "print(os.environ['SAID'], file=sys.stderr)\n"
+        "print(os.environ['ANSWER'], end='')\nsys.exit(int(os.environ['STATUS']))\n"
+    )
+    fake.chmod(0o755)
+    brief = "Sheet: roadmap/a.md, $(touch gone) `touch gone`\n"
+    (work / "brief.md").write_text(brief)
+    command = found[1]
+    for mark, value in (("folder", work), ("project", project), ("effort", "high"), ("model", "gpt-9")):  # fmt: skip
+        assert f"<{mark}>" in command, mark
+        command = command.replace(f"<{mark}>", str(value))
+
+    def call(answer: str, said: str, status: int) -> str:
+        """Return what Claude reads once the command has run."""
+        environment = os.environ | {
+            "PATH": f"{tools}:{os.environ['PATH']}", "CLAUDE_SKILL_DIR": str(folder),
+            "GIVEN": str(work / "given"), "ANSWER": answer, "SAID": said, "STATUS": str(status),
+        }  # fmt: skip
+        return subprocess.run(
+            ["bash", "-c", command], check=False, cwd=project, env=environment,
+            capture_output=True, text=True,
+        ).stdout  # fmt: skip
+
+    assert call("PASS : fine\n", "model: gpt-9-x", 0) == "PASS : fine\nmodel: gpt-9-x\n"
+    args, given = json.loads((work / "given").read_text())
+    pairs = list(zip(args, args[1:]))
+    for pair in (
+        ("-s", "read-only"), ("-c", 'approval_policy="never"'), ("-m", "gpt-9"),
+        ("-c", 'model_reasoning_effort="high"'), ("-C", str(project)),
+        # no connector of the account, no token of the session in what it runs
+        ("--disable", "apps"), ("-c", 'shell_environment_policy.inherit="core"'),
+    ):  # fmt: skip
+        assert pair in pairs, (pair, args)
+    assert args[0] == "exec" and args.count("-s") == 1, args
+    # MCP servers and rules, of the user or of the project, act outside the sandbox
+    assert {"--ignore-user-config", "--ignore-rules"} <= set(args), args
+    # the agent, then the brief, of which nothing is run
+    assert "\nYou review code you did not write." in given, given[:80]
+    assert given.endswith(brief) and not list(repo.root.rglob("gone")), given[-80:]
+    # no answer: the reason is read, and the model if there is one
+    assert "Not logged in" in call("", "Error: Not logged in", 1)
+
+
 def check_instructions(repo: Repo) -> None:
     """CLAUDE.md becomes AGENTS.md when a session starts, and nothing is lost."""
     root, script = repo.root, Path(__file__).with_name("azimut.py")
@@ -1200,6 +1256,7 @@ if __name__ == "__main__":
         check_session,
         check_each_project,
         check_mark,
+        check_codex,
         check_instructions,
         check_mistakes,
         check_odd_answers,
