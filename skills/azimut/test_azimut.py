@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -294,8 +295,8 @@ def check_folders(repo: Repo) -> None:
     data = page.split("const data = ", 1)[1].split(";\n", 1)[0]
     read = json.loads(data)
     assert [project["folder"] for project in read["projects"]] == [str(good)]
-    assert read["others"] == ["none"], "a folder that is gone is not a project"
-    broken = [line.split(": ", 1) for line in read["broken"]]
+    assert read["others"] == [["none", str(repo.root / "none")]], "a folder that is gone is not a project"
+    broken = [line.split(": ", 1) for line, _ in read["broken"]]
     assert [name for name, _ in broken] == ["bad", "odd", Path(plain).name]
     assert "not a git repository" in broken[2][1]
     assert "</script>" not in data
@@ -307,7 +308,7 @@ def check_hostile_projects(repo: Repo) -> None:
     """A cloned project may hold anything: in Paseo, the others still show, and soon."""
     active = '[[feature]]\nid = "a"\ntitle = "A"\nstatus = "active"\n'
     roots = {}
-    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space "):
+    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space ", "greedy"):
         roots[name] = repo.root / name
         (roots[name] / "roadmap").mkdir(parents=True)
         (roots[name] / "roadmap.toml").write_text(active)
@@ -317,8 +318,8 @@ def check_hostile_projects(repo: Repo) -> None:
         (roots[name] / "roadmap.toml").symlink_to(device)
     (roots["long"] / "roadmap" / "a.md").write_text("- [ ] " + "<" * 4_000_000)
     (roots["blank"] / "roadmap" / "a.md").write_text("\n" * 200_000)
-    for name, text in (("number", "0x" + "f" * 5000), ("nested", "1")):
-        key = "summary" + ".a" * 20_000 if name == "nested" else "summary"
+    for name, text in (("number", "0x" + "f" * 5000), ("nested", "1"), ("greedy", "1")):
+        key = "summary" + ".a" * {"nested": 20_000, "greedy": 28_000}.get(name, 0)
         (roots[name] / "roadmap.toml").write_text(f"{key} = {text}\n{active}")
     (roots["bytes"] / "roadmap" / os.fsdecode(b"\xff.md")).write_text("x")
     script = Path(__file__).with_name("azimut.py")
@@ -333,8 +334,10 @@ def check_hostile_projects(repo: Repo) -> None:
             assert shown == {"good", "blank", "bytes", "bracket", "space "}, shown
         else:
             read = json.loads(told.split("const data = ", 1)[1].split(";\n", 1)[0])
-            broken = {line.split(":")[0] for line in read["broken"]}
-            assert broken == {"endless", "zero", "number", "nested", "long"}, read["broken"]
+            broken = {line.split(":")[0] for line, _ in read["broken"]}
+            assert broken == {"endless", "zero", "number", "nested", "long", "greedy"}, read["broken"]
+    most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    assert sys.platform != "linux" or most < 700_000, f"{most} KB of memory"
     for end in kept_open:
         os.close(end)
     # one that takes too long is given up, whatever it does

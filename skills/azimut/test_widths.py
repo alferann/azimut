@@ -132,6 +132,7 @@ async function probe() {
     const node = await frame(html, width), doc = node.contentDocument, at = `${look} ${width}${touch ? " touch" : ""} all projects`;
     if (doc.querySelectorAll("#rows a").length !== 3) bad.add(`${at}: ${doc.querySelectorAll("#rows a").length} projects`);
     measure(doc, at);
+    if ([...doc.querySelectorAll("#rows .cells i")].some((cell) => cell.getBoundingClientRect().width < 1)) bad.add(`${at}: a part of the progress cannot be seen`);
     doc.getElementById("help").click();
     measure(doc, `${at}, commands`);
     node.remove();
@@ -213,6 +214,9 @@ async function probe() {
   list.contentWindow.scrollTo(0, 120);
   await wait(400);
   if (said.find((message) => message.open)?.open !== "/projects/second") bad.add(`in Paseo: the project pressed is not said, ${JSON.stringify(said)}`);
+  list.contentDocument.querySelectorAll("button.link").forEach((button) => button.click());
+  await wait(50);
+  if (said.filter((message) => message.open).map((message) => message.open).join() !== "/projects/second,/broken,/other") bad.add(`in Paseo: a project without a row cannot be opened, ${JSON.stringify(said)}`);
   if (said.findLast((message) => message.place)?.place.y !== 120) bad.add(`in Paseo: all projects do not say where the reader is, ${JSON.stringify(said)}`);
   list.remove();
   const listed = await frame(inside(120), 390);
@@ -359,10 +363,17 @@ def looks(data: dict[str, object]) -> tuple[dict[str, str], dict[str, str]]:
         azimut.summarize(data) | {"folder": f"/projects/{name}", "last": last}
         for name, last in (("third", None), ("first", "2026-03-02"), ("second", "2026-02-03"))
     ]  # fmt: skip
+    projects[0]["features"] = [  # as many as a large project has
+        feature | {"status": status}
+        for feature in projects[0]["features"][:1]
+        for status in ["done"] * 200 + ["active"] + ["planned"] * 20
+    ]
     for theme in ("neon", "graphite"):
         setting("theme").write_text(theme)
         pages[theme] = render(data | {"lang": "fr"})
-        gathered[theme] = azimut.render_all(projects, [WORD, LONG], [f"{WORD}: {LONG}"])
+        gathered[theme] = azimut.render_all(
+            projects, [WORD, (LONG, "/other")], [f"{WORD}: {LONG}", (LONG, "/broken")]
+        )
     setting("lang").unlink()
     return pages, gathered
 

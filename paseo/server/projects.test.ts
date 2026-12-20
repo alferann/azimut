@@ -50,8 +50,8 @@ test('shows the projects of Paseo, the broken one with its error', async () => {
   const reading = await readProjects(script, paseo([], ['demo', 'demo', 'broken', 'plain']))
   assert.ok('html' in reading)
   assert.equal(reading.html.split(JSON.stringify(join(root, 'demo'))).length, 2) // once
-  assert.match(reading.html, /"broken": \["broken: .*line 1/)
-  assert.match(reading.html, /"others": \["plain"\]/)
+  assert.match(reading.html, /"broken": \[\["broken: .*line 1.*\/broken"\]\]/)
+  assert.match(reading.html, /"others": \[\["plain", ".*\/plain"\]\]/)
   assert.ok('html' in (await readProjects(script, paseo([], []))))
 })
 
