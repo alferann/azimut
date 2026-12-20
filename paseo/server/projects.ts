@@ -1,10 +1,12 @@
 // The projects and the workspaces Paseo knows on this machine, read together: one process for all of them.
-import type { PaseoApi } from '@getpaseo/client'
+// Through the SDK: Paseo builds the plugin without installing @getpaseo/client
+import type { PluginHandlerContext } from '@getpaseo/plugin/server'
 
 import type { Reading, Trouble } from '../shared/page'
 import type { Badge } from '../shared/projects'
 import { azimut } from './page.ts'
 
+type PaseoApi = PluginHandlerContext['paseo']
 type Paseo = { workspaces: Pick<PaseoApi['workspaces'], 'list' | 'open'>; projects: Pick<PaseoApi['projects'], 'list'> }
 
 async function listWorkspaces({ workspaces }: Paseo) {
