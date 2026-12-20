@@ -180,18 +180,17 @@ def read_own(path: Path) -> str:
 def check_values(settings: dict[str, Any]) -> None:
     """Refuse what TOML can say and nothing after it can write back: JSON, the page."""
     level: list[Any] = [settings]
-    for _ in range(20):  # level by level: a dotted key goes deeper than Python can call
+    depth = 0  # level by level: a dotted key goes deeper than Python can call
+    while level:
         inside: list[Any] = []
         for value in level:
-            if isinstance(value, int) and abs(value) >= 2**63:
+            if isinstance(value, int) and not -(2**63) <= value < 2**63:
                 raise Refused("a number is too large", "un nombre est trop grand")
-            if isinstance(value, dict):
-                inside += value.values()
-            elif isinstance(value, list):
-                inside += value
-        level = inside
-    if level:
-        raise Refused("tables nested too deep", "tables trop imbriquées")
+            if isinstance(value, (dict, list)):
+                if depth > 20:  # the file itself is at 0
+                    raise Refused("tables nested too deep", "tables trop imbriquées")
+                inside += value.values() if isinstance(value, dict) else value
+        level, depth = inside, depth + 1
 
 
 def same(one: Any, other: Any) -> bool:

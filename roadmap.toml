@@ -134,7 +134,6 @@ area = "work"
 status = "done"
 delivered = 2026-12-19
 goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
-review = "azimut.toml is refused one step too early: 19 tables one in the other instead of 20, and the number -2**63. Both in check_values."
 parent = "agents_md"
 
 [[feature]]
