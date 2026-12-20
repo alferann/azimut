@@ -29,10 +29,10 @@ WORD = "un_identifiant_beaucoup_trop_long_pour_une_colonne_etroite"
 TRAP = "<img src=x onerror=parent.trapped=1></script><script>parent.trapped=1</script>"
 CHOICES = f"""
 [[choice]]
-id = "models"
-feature = "models"
+id = "team"
+feature = "team"
 open = true
-title = ["Models", "Modèles"]
+title = ["Team", "Équipe"]
 question = ["Which model for what?", "{LONG} ?"]
 unanswered = ["One does all.", "{LONG}."]
 [[choice.option]]
@@ -46,22 +46,30 @@ title = ["The page moved", "{LONG}"]
 unanswered = ["It is elsewhere.", "{WORD}"]
 """
 MACHINE = "Autopilot|The setting of each machine applies."
+SESSION = "Models|The model of the session does all three."
 NEWS = "New in Azimut: 1 choice to make, 1 change to read|/azimut choices|Which model for what?|If you do nothing: One does all.|Recommended: Two models. One builds, another reviews.|The page moved|It is elsewhere."
 # azimut.toml, then the box and the settings on the page, in English
 ANSWERS = [
-    (None, NEWS, f"{MACHINE}|Models|to choose"),
-    ("autopilot = false", NEWS, "Autopilot|Never|Models|to choose"),
-    ('models = { review = "other", build = "fast" }',
+    (None, NEWS, f"{MACHINE}|{SESSION}|Team|to choose"),
+    ("autopilot = false", NEWS, f"Autopilot|Never|{SESSION}|Team|to choose"),
+    ('team = { review = "other", build = "fast" }',
      "New in Azimut: 1 change to read|/azimut choices|The page moved|It is elsewhere.",
-     f"{MACHINE}|Models|Two models"),
-    (f"moved = 'seen'\n[models]\n'{TRAP}' = '{TRAP}'\nlist = [1, '<b>']\nday = 2026-01-02\non = true",
-     None, f"""{MACHINE}|Models|{TRAP}: {TRAP}|list: [1,"<b>"]|day: 2026-01-02|on: true"""),
-    (f"moved = 'seen'\nmodels = '{TRAP}'", None, f"{MACHINE}|Models|{TRAP}"),
-    ("moved = 'seen'\nmodels = inf", None, f"{MACHINE}|Models|Infinity"),
-    ("moved = 'seen'\n[models]\na = nan\nb = { c = [2026-01-02] }", None, f'{MACHINE}|Models|a: NaN|b: {{"c":["2026-01-02"]}}'),
-    ("moved = 'seen'\nmodels = ''", None, f'{MACHINE}|Models|""'),
-    ("moved = 'seen'\nmodels = {}", None, f"{MACHINE}|Models|{{}}"),
-    (f"models = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
+     f"{MACHINE}|{SESSION}|Team|review: other|build: fast"),
+    (f"moved = 'seen'\n[team]\n'{TRAP}' = '{TRAP}'\nlist = [1, '<b>']\nday = 2026-01-02\non = true",
+     None, f"""{MACHINE}|{SESSION}|Team|{TRAP}: {TRAP}|list: [1,"<b>"]|day: 2026-01-02|on: true"""),
+    (f"moved = 'seen'\nteam = '{TRAP}'", None, f"{MACHINE}|{SESSION}|Team|{TRAP}"),
+    ("moved = 'seen'\nteam = inf", None, f"{MACHINE}|{SESSION}|Team|Infinity"),
+    ("moved = 'seen'\n[team]\na = nan\nb = { c = [2026-01-02] }", None, f'{MACHINE}|{SESSION}|Team|a: NaN|b: {{"c":["2026-01-02"]}}'),
+    ("moved = 'seen'\nteam = ''", None, f'{MACHINE}|{SESSION}|Team|""'),
+    ("moved = 'seen'\nteam = {}", None, f"{MACHINE}|{SESSION}|Team|{{}}"),
+    # the models: one line for each role, whatever the answer; what is refused goes to the session
+    ("moved = 'seen'\nteam = 1\nmodels = { build = 'session', test = 'session', review = 'codex high' }",
+     None, f"{MACHINE}|Models|build: session|test: session|review: codex high|Team|1"),
+    ("moved = 'seen'\nteam = 1\nmodels = 'session'",
+     None, f"{MACHINE}|Models|build: session|test: session|review: session|Team|1"),
+    (f"moved = 'seen'\nteam = 1\n[models]\nreview = '{TRAP}'\nbuild = 'opus high'\n'{TRAP}' = 'opus'",
+     None, f"{MACHINE}|Models|build: opus high|test: session|review: session|Team|1"),
+    (f"team = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
 ]  # fmt: skip
 
 # The frames have the width under test, as a side panel would: the window does not change
@@ -349,6 +357,8 @@ def main() -> int:
         (folder / "repo").mkdir()
         choices = azimut.CHOICES.read_text(encoding="utf-8")
         azimut.CHOICES = folder / "choices.toml"  # an Azimut with more to choose
+        # the models of its own list are not pending: the box is tried with the invented ones
+        choices = choices.replace('id = "models"', 'id = "models"\noptional = true')
         azimut.CHOICES.write_text(choices + CHOICES, encoding="utf-8")
         data = example(Repo(str(folder / "repo")))
         pages = looks(data)
