@@ -150,7 +150,7 @@ parent = "project_choices"
 id = "paseo_projects"
 title = "All projects in Paseo"
 area = "see"
-status = "planned"
+status = "active"
 goal = "See from Paseo's sidebar which project needs you, and go there in one click."
 parent = "paseo"
 
