@@ -43,13 +43,14 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 if sys.version_info < (3, 11):  # noqa: UP036 (a session must start without a word)
     sys.exit(0 if "--session" in sys.argv else "Azimut needs Python 3.11 or later")
@@ -1317,27 +1318,51 @@ def write_all(folder: Path) -> Path:
 
 
 def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
-    """Run a command and everything it starts, or stop all of it when it takes too long."""
+    """Run a command, and stop it with all it started when it takes too long or says too much.
+
+    What it says is read up to a limit, then left: its own memory is bounded, ours must be too.
+    """
+    late = threading.Event()
     with subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        encoding="utf-8",
-        errors="replace",
         env=os.environ | {"PYTHONIOENCODING": "utf-8:replace"},
         start_new_session=True,
     ) as process:
         if hasattr(resource, "prlimit"):  # Linux; elsewhere, only the time is limited
             with contextlib.suppress(OSError):  # it has already ended
                 resource.prlimit(process.pid, resource.RLIMIT_DATA, (MEMORY, MEMORY))
+
+        def stop() -> None:
+            with contextlib.suppress(OSError):
+                if os.name == "posix":
+                    os.killpg(process.pid, signal.SIGKILL)  # the git it waits for too
+                else:
+                    process.kill()
+
+        def expire() -> None:
+            late.set()
+            stop()
+
+        def take(pipe: IO[bytes]) -> str:
+            most = 4 * LONGEST  # bytes: a character has four at most
+            content = pipe.read(most + 1)
+            if len(content) > most:
+                stop()
+            return content.decode("utf-8", "replace")
+
+        timer = threading.Timer(max(0.1, patience), expire)
+        timer.start()
         try:
-            out, error = process.communicate(timeout=max(0.1, patience))
-        except subprocess.TimeoutExpired:
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)  # the git it was waiting for too
-            process.kill()
-            raise
+            with ThreadPoolExecutor(2) as readers:
+                out, error = readers.map(take, (process.stdout, process.stderr))
+            process.wait()
+        finally:
+            timer.cancel()
+    if late.is_set():
+        raise subprocess.TimeoutExpired(command, patience)
     return process.returncode, out, error
 
 
@@ -1352,11 +1377,11 @@ def read_apart(root: Path, patience: float) -> dict[str, Any]:
         code, out, error = run_apart(
             [sys.executable, __file__, str(root), "--json"], patience
         )
+        if len(out) + 5 * out.count("<") > LONGEST:  # the page writes it in six
+            return {"error": say("too long to show here", "trop long pour s'afficher ici")}  # fmt: skip
         if code:
             last = (error.strip().splitlines() or ["?"])[-1]
             return {"error": last.removeprefix("roadmap.toml: ")[:500]}
-        if len(out) + 5 * out.count("<") > LONGEST:  # the page writes it in six
-            return {"error": say("too long to show here", "trop long pour s'afficher ici")}  # fmt: skip
         return json.loads(out)
     except subprocess.TimeoutExpired:
         return {"error": say("takes too long to read", "trop long à lire")}
