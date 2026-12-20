@@ -279,13 +279,14 @@ if (data.pending.length) {
   }));
 }
 
-// Overview: the settings of the project. An answer out of the list may be any value: a table has one line per key.
+// Overview: the settings of the project. An answer out of the list may be any value: a table has one line per key,
+// even when it is one of the options: the name alone would hide what is in it.
 const plain = (value) => typeof value === "object" ? JSON.stringify(value) : String(value);
 const answer = ({ value, label, optional, unanswered }) => {
   if (value === undefined) return [optional ? say(...unanswered) : say("to choose", "à choisir")];
-  if (label) return [say(...label)];
   const table = typeof value === "object" && !Array.isArray(value) && Object.entries(value);
-  return table.length ? table.map(([key, inside]) => `${key}: ${plain(inside)}`) : [plain(value) || '""'];
+  if (table.length) return table.map(([key, inside]) => `${key}: ${plain(inside)}`);
+  return [label ? say(...label) : plain(value) || '""'];
 };
 $("settings").append(data.settings
   ? el("dl", "", {}, ...data.choices.map((choice) => el("div", "", {}, el("dt", say(...choice.title)),
