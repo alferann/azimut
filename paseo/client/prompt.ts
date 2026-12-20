@@ -17,6 +17,10 @@ export const readPlace = (state: unknown): Place | undefined => place.safeParse(
 // The page shows what is in the roadmap, which anyone may have written: only a command of Azimut, on one line, reaches a prompt
 export const commandMessage = z.object({ command: z.string().regex(/^\/azimut[^\p{C}\p{Zl}\p{Zp}]{0,200}$/u) })
 
+/** The page of all projects: where it is scrolled to, and the project that was pressed. */
+export const scrollMessage = z.object({ place: z.object({ y: z.number() }) })
+export const openMessage = z.object({ open: z.string().max(4096) })
+
 type Layout = Pick<PluginWorkspaceLayoutState, 'panes' | 'tabs' | 'focusedTabId'>
 
 /** The agent whose tab is shown: the focused one first, then the first pane that shows one. */

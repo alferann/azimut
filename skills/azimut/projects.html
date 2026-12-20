@@ -15,17 +15,24 @@ __CSS__
 #rows h3 { font-size: 16px; }
 #rows .sub { color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #rows .cells { margin: 6px 0 4px; }
-#rows .cells i { max-width: 22px; height: 8px; box-shadow: none; }
+#rows .cells i.many { max-width: none; }
+#rows .cells i:not(.many) { max-width: 22px; }
+#rows .cells i { height: 8px; box-shadow: none; }
 .task { display: flex; gap: 6px; }
 .task + .task { margin-top: 8px; }
+.task > div { min-width: 0; }
 .mark { width: 14px; flex: none; text-align: center; color: var(--ink-2); }
 .mark.active { color: var(--active); }
 .flag { color: var(--review); }
+button.link { max-width: 100%; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { color: var(--accent); }
 @media (max-width: 1000px) {
   body { padding: 14px; }
   #rows > :first-child { display: none; }
   #rows > * { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #rows .cap { display: block; margin: 0 0 4px; font: 12px var(--label); color: var(--ink-2); } /* in place of the names of the columns */
 }
+@media (max-width: 520px) { #rows > * { padding-inline: 14px; } }
 __GRAPHITE__
 </style>
 </head>
@@ -41,15 +48,23 @@ __GRAPHITE__
 const data = __DATA__;
 __JS__
 const ago = (iso) => {
+  if (Number.isNaN(time(iso))) return "–"; // git takes the year 100000
   const days = Math.round((time(data.today) - time(iso)) / 86400000);
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(...(days < 14 ? [-days, "day"] : days < 60 ? [-Math.round(days / 7), "week"] : [-Math.round(days / 30), "month"]));
 };
 const task = (f, note) => el("div", "", { className: "task" }, mark(f),
   el("div", "", {}, el("span", f.title), ...(note ? [el("div", note, { className: "sub" })] : [])));
+// Paseo refuses to navigate: the plugin opens the workspace of the project
+const ask = (folder) => parent.postMessage({ open: folder }, "*");
+const named = (item) => typeof item === "string" ? item : el("button", item[0], { type: "button", className: "link", onclick: () => ask(item[1]) });
+// One mark for each feature, as long as there is room to see them
+const cells = (features) => features.length <= 40 ? features.map((f) => el("i", "", { className: f.status }))
+  : ["done", "active", "planned"].map((status) => [status, features.filter((f) => f.status === status).length]).filter(([, n]) => n)
+    .map(([status, n]) => el("i", "", { className: `${status} many`, style: `flex: ${n} 1 3px` }));
 const row = (p) => {
   const of = (status) => p.features.filter((f) => f.status === status);
   const counted = [...of("done"), ...of("active"), ...of("planned")];
-  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + f.open, 0);
+  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + (f.ready || f.status !== "idea" && f.status !== "planned" ? f.open : 0), 0); // an idea waits for a discussion
   const notes = [
     open && `${plural(open, say("decision", "décision"))} ${say("to make", "à prendre")}`,
     review && `${review} ${say("to review", "à revoir")}`,
@@ -57,24 +72,41 @@ const row = (p) => {
     p.uncommitted && `${plural(p.uncommitted, say("file", "fichier"))} ${say("not committed", p.uncommitted > 1 ? "non commités" : "non commité")}`,
     p.problems.length && `${p.problems.length} ${say("to put right", "à remettre en ordre")}`,
   ].filter(Boolean);
-  return el("a", "", { href: p.page + choices },
+  const press = inPaseo
+    ? { href: "#", onclick: (event) => { event.preventDefault(); ask(p.folder); } }
+    : { href: p.page + choices };
+  return el("a", "", press,
     el("div", "", {}, el("h3", p.project), el("div", p.summary, { className: "sub" })),
-    el("div", "", {}, el("div", "", { className: "cells" }, ...counted.map((f) => el("i", "", { className: f.status }))),
+    el("div", "", {}, el("div", "", { className: "cells" }, ...cells(counted)),
       el("div", "", { className: "mono muted" }, score(of("done").length, counted.length), p.version ? ` · ${p.version}` : "")),
     el("div", "", {}, cap(STATE.active), ...(of("active").length ? of("active").slice(0, 2).map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]} · ${f.next ?? ""}` : "")) : [el("span", "–", { className: "muted" })])),
     el("div", "", {}, cap(say("Next", "Ensuite")), next ? task(next, next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
     el("div", "", { className: "mono flag" }, ...notes.map((text) => el("div", text))),
     el("div", p.last ? ago(p.last) : "–", { className: "mono muted" }));
 };
+// One project that cannot be drawn is said so, the others still show
+const drawn = data.projects.flatMap((p) => { try { return [row(p)]; } catch (error) { const text = `${p.project}: ${error.message}`; data.broken.push(p.folder ? [text, p.folder] : text); return []; } });
 const active = data.projects.filter((p) => p.features.some((f) => f.status === "active")).length;
 $("summary").textContent = `${plural(data.projects.length, say("project", "projet"))} · ${active} ${say("with work in progress", active > 1 ? "avancent en ce moment" : "avance en ce moment")}`;
 $("rows").append(el("div", "", { className: "mono" }, ...[say("Project", "Projet"), say("Progress", "Avancement"), STATE.active, say("Next", "Ensuite"), say("To know", "À savoir"), say("Activity", "Activité")].map((text) => el("span", text))),
-  ...data.projects.map(row));
+  ...drawn);
+$("rows").parentElement.hidden = !drawn.length;
 if (data.broken.length) {
   $("problems").hidden = false;
-  $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((text) => el("li", text))));
+  $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((item) => el("li", "", {}, named(item)))));
 }
-if (data.others.length) $("others").textContent = `${say("Without a roadmap:", "Sans roadmap :")} ${data.others.join(", ")}`;
+// Loaded again when a project changes: it tells the plugin where the reader is, and starts from there
+const comeBack = () => {
+  if (!innerHeight) return requestAnimationFrame(comeBack); // the frame may have no size yet
+  let telling;
+  scrollTo(0, JSON.parse(root.dataset.place ?? "{}").y ?? 0);
+  addEventListener("scroll", () => {
+    clearTimeout(telling);
+    telling = setTimeout(() => parent.postMessage({ place: { y: scrollY } }, "*"), 150);
+  });
+};
+if (inPaseo) requestAnimationFrame(comeBack);
+if (data.others.length) $("others").append(say("Without a roadmap:", "Sans roadmap :"), ...data.others.flatMap((item, i) => [i ? ", " : " ", named(item)]));
 </script>
 </body>
 </html>

@@ -74,7 +74,7 @@ ANSWERS = [
 
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -125,6 +125,27 @@ async function probe() {
     }
     doc.getElementById("help").click();
     measure(doc, at("commands"));
+    node.remove();
+  }
+  // The page of all projects: the same rules, and in Paseo a row says which project was pressed
+  for (const [look, html] of Object.entries(gathered)) for (const width of widths) {
+    const node = await frame(html, width), doc = node.contentDocument, at = `${look} ${width}${touch ? " touch" : ""} all projects`;
+    if (doc.querySelectorAll("#rows a").length !== 3) bad.add(`${at}: ${doc.querySelectorAll("#rows a").length} projects`);
+    measure(doc, at);
+    if ([...doc.querySelectorAll("#rows .cells i")].some((cell) => cell.getBoundingClientRect().width < 1)) bad.add(`${at}: a part of the progress cannot be seen`);
+    doc.getElementById("help").click();
+    measure(doc, `${at}, commands`);
+    node.remove();
+  }
+  // Whatever is written in one project is shown, never run, and the others still show
+  window.trapped = 0;
+  for (const platform of ["", ' data-paseo-platform="web"']) {
+    const node = await frame(odd.replace("<html", `<html${platform}`), 390), doc = node.contentDocument;
+    await frames(doc);
+    const names = [...doc.querySelectorAll("#rows h3")].map((found) => found.textContent);
+    if (names.length !== 6 || [...doc.querySelectorAll("#rows .flag")].some((flag) => flag.textContent.includes("decision")) || !names.includes("Good") || !names.some((text) => text.startsWith("<img"))) bad.add(`odd projects: the page lists ${JSON.stringify(names)}`);
+    if (!doc.getElementById("problems").textContent.includes("unread: ")) bad.add("odd projects: the broken one is not said");
+    if (window.trapped || doc.querySelector("main img")) bad.add("odd projects: what they say was run");
     node.remove();
   }
   // New in Azimut and the settings: each azimut.toml gives the box and the section it should
@@ -185,6 +206,23 @@ async function probe() {
   await wait(100);
   if (JSON.stringify(where(again.contentDocument)) !== JSON.stringify(left)) bad.add(`in Paseo: loaded again at ${JSON.stringify(where(again.contentDocument))}, the reader was at ${JSON.stringify(left)}`);
   again.remove();
+  said.length = 0;
+  const inside = (y) => Object.values(gathered)[0].replace("<html ", `<html data-paseo-platform="web" data-place="{&quot;y&quot;:${y}}" `);
+  const list = await frame(inside(0), 390);
+  await frames(list.contentDocument);
+  list.contentDocument.querySelectorAll("#rows a")[1].click();
+  list.contentWindow.scrollTo(0, 120);
+  await wait(400);
+  if (said.find((message) => message.open)?.open !== "/projects/second") bad.add(`in Paseo: the project pressed is not said, ${JSON.stringify(said)}`);
+  list.contentDocument.querySelectorAll("button.link").forEach((button) => button.click());
+  await wait(50);
+  if (said.filter((message) => message.open).map((message) => message.open).join() !== "/projects/second,/broken,/other") bad.add(`in Paseo: a project without a row cannot be opened, ${JSON.stringify(said)}`);
+  if (said.findLast((message) => message.place)?.place.y !== 120) bad.add(`in Paseo: all projects do not say where the reader is, ${JSON.stringify(said)}`);
+  list.remove();
+  const listed = await frame(inside(120), 390);
+  await frames(listed.contentDocument);
+  if (listed.contentWindow.scrollY !== 120) bad.add(`in Paseo: all projects loaded again at ${listed.contentWindow.scrollY}`);
+  listed.remove();
   // The frame of Paseo is sandboxed: it may have no size yet while the page is read, and only the page itself can say where it is
   const closed = document.createElement("iframe"), tells = `<script>addEventListener("message", () => parent.postMessage({ where: (${where})(document) }, "*"))<\\/script>`;
   closed.sandbox = "allow-scripts";
@@ -287,27 +325,71 @@ def answered(root: Path, data: dict[str, object]) -> list[list[str | None]]:
     return cases
 
 
-def looks(data: dict[str, object]) -> dict[str, str]:
-    """Return the page in each theme, in the language with the longest words."""
-    pages = {}
-    setting("theme").parent.mkdir(parents=True)
+def odd_projects(folder: Path) -> str:
+    """Return the page of projects that say anything, next to a good one."""
+    feature = '[[feature]]\nid = "a"\ntitle = "{}"\nstatus = "active"\n{}\n'
+    texts = {
+        "good": 'project = "Good"\n' + feature.format("A", ""),
+        "trap": f'project = "{TRAP}"\nsummary = "{TRAP}"\n' + feature.format(TRAP, ""),
+        "types": "project = { a = 1 }\nsummary = [nan, 2026-01-02]\n"
+        + feature.format("A", "goal = 3\nreview = 3\ndelivered = []"),
+        "unread": f"{TRAP} = ",
+        "thrown": 'project = { toString = "Demo" }\n' + feature.format("A", ""),
+        "far": 'project = "Far"\n' + feature.format("A", ""),
+        "idea": 'project = "Idea"\n[[feature]]\nid = "a"\ntitle = "A"\nstatus = "idea"\n',
+    }
+    for name, text in texts.items():
+        (folder / name).mkdir(parents=True)
+        repo = Repo(str(folder / name))
+        (repo.root / "roadmap.toml").write_text(text)
+        if name == "idea":  # its question waits for a discussion, not for an answer
+            (repo.root / "roadmap").mkdir()
+            (repo.root / "roadmap" / "a.md").write_text("## To decide\n- Which?\n")
+        repo.git("add", ".")
+        year = {"GIT_COMMITTER_DATE": "@3093527980800 +0000", "GIT_AUTHOR_DATE": "@3093527980800 +0000"}  # fmt: skip
+        os.environ |= year if name == "far" else {}
+        repo.commit("chore: start")
+        for key in year if name == "far" else ():
+            del os.environ[key]
+    return azimut.render_folders([folder / name for name in texts])
+
+
+def looks(data: dict[str, object]) -> tuple[dict[str, str], dict[str, str]]:
+    """Return both pages in each theme, in the language with the longest words."""
+    pages, gathered = {}, {}
+    setting("lang").parent.mkdir(parents=True)
+    setting("lang").write_text("fr")
+    projects = [
+        azimut.summarize(data) | {"folder": f"/projects/{name}", "last": last}
+        for name, last in (("third", None), ("first", "2026-03-02"), ("second", "2026-02-03"))
+    ]  # fmt: skip
+    projects[0]["features"] = [  # as many as a large project has
+        feature | {"status": status}
+        for feature in projects[0]["features"][:1]
+        for status in ["done"] * 200 + ["active"] + ["planned"] * 20
+    ]
     for theme in ("neon", "graphite"):
         setting("theme").write_text(theme)
         pages[theme] = render(data | {"lang": "fr"})
-    return pages
+        gathered[theme] = azimut.render_all(
+            projects, [WORD, (LONG, "/other")], [f"{WORD}: {LONG}", (LONG, "/broken")]
+        )
+    setting("lang").unlink()
+    return pages, gathered
 
 
 def run(
     chrome: str,
     folder: Path,
-    pages: dict[str, str],
+    pages: tuple[dict[str, str], dict[str, str]],
     answers: list[list[str | None]],
+    odd: str,
     touch: bool,
 ) -> list[str]:
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    for mark, value in (("__PAGES__", pages), ("__ANSWERS__", answers)):
+    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd)):  # fmt: skip
         html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 
@@ -363,7 +445,8 @@ def main() -> int:
         data = example(Repo(str(folder / "repo")))
         pages = looks(data)
         answers = answered(folder / "repo", data)
-        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, answers, touch)]  # fmt: skip
+        odd = odd_projects(folder / "odd")
+        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, answers, odd, touch)]  # fmt: skip
     print("\n".join(bad) or "ok")
     return 1 if bad else 0
 

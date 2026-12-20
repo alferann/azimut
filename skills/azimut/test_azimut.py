@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,9 @@ import tomllib
 import unicodedata
 from pathlib import Path
 
+import azimut
 from azimut import (
+    badge,
     build,
     install_hook,
     progress,
@@ -222,6 +225,213 @@ def check_all(repo: Repo) -> None:
     assert "latin: save the file in UTF-8" in page and '"shape: write [[' in page
     assert "number: write id = 3 in quotes" in page
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
+
+
+def check_badge(repo: Repo) -> None:
+    """The sidebar of Paseo says one thing: a decision to make, then the steps done."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+    (repo.root / "roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+            for name, status in (("early", "idea"), ("one", "active"), ("two", "active"), ("old", "done"))
+        )
+    )  # fmt: skip
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+
+    def told() -> dict[str, object] | None:
+        return badge(summarize(build(repo.root)[0]))
+
+    question, steps = "## To decide\n- Which?\n", "## Steps\n- [x] a\n- [ ] b\n"
+    (sheets / "early.md").write_text(question)  # not discussed yet: nothing waits
+    assert told() == {"title": "one", "open": 0, "steps": [0, 0]}
+    (sheets / "one.md").write_text(steps)
+    assert told() == {"title": "one", "open": 0, "steps": [1, 2]}
+    (sheets / "two.md").write_text(question + steps)
+    assert told() == {"title": "two", "open": 1, "steps": [1, 2]}, "it waits for me"
+    # the feature of the branch speaks for its workspace, whatever the others wait for
+    repo.git("checkout", "-b", "feature/one")
+    assert told() == {"title": "one", "open": 0, "steps": [1, 2]}
+    repo.git("checkout", "-b", "fix/old_detail")
+    repo.commit("fix(old): again")
+    assert told() == {"title": "old", "open": 0, "steps": [0, 0]}, "not merged"
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\nid = "early"\ntitle = "Early"\nstatus = "idea"\n'
+    )
+    assert told() is None, "nothing in progress"
+
+
+def check_folders(repo: Repo) -> None:
+    """Paseo asks for all its projects at once: none keeps the others from showing."""
+    active = '[[feature]]\nid = "a"\ntitle = "Été </script>"\nstatus = "active"\n'
+    texts = {
+        "good": active,
+        "bad": "not toml",
+        "odd": '[[feature]]\nid = "a"\ntitle = "A"\nscopes = 3\n',
+        "none": "",
+    }
+    for name, text in texts.items():
+        (repo.root / name / "inside").mkdir(parents=True)
+        Repo(str(repo.root / name)).commit("chore: start")
+        if text:
+            (repo.root / name / "roadmap.toml").write_text(text)
+    good = repo.root / "good"
+    folders = [good, good / "inside", *(repo.root / name for name in ("bad", "odd", "none", "gone"))]  # fmt: skip
+    script = Path(__file__).parent
+
+    def run(option: str, *given: Path) -> str:
+        result = ask(script, repo.root, option, "--folders", *map(str, given))
+        assert not result.returncode and not result.stderr, result.stderr
+        return result.stdout
+
+    told = json.loads(run("--json", *folders))
+    one = {"title": "Été </script>", "open": 0, "steps": [0, 0]}
+    assert told == {str(f): one if f in folders[:2] else None for f in folders}, told
+    with tempfile.TemporaryDirectory() as plain:  # a roadmap, without git
+        (Path(plain) / "roadmap.toml").write_text(active)
+        page = run("--stdout", *folders[:1], *folders[2:], Path(plain))
+    data = page.split("const data = ", 1)[1].split(";\n", 1)[0]
+    read = json.loads(data)
+    assert [project["folder"] for project in read["projects"]] == [str(good)]
+    assert read["others"] == [["none", str(repo.root / "none")]], "a folder that is gone is not a project"
+    broken = [line.split(": ", 1) for line, _ in read["broken"]]
+    assert [name for name, _ in broken] == ["bad", "odd", Path(plain).name]
+    assert "not a git repository" in broken[2][1]
+    assert "</script>" not in data
+    assert json.loads(run("--json")) == {} and '"projects": []' in run("--stdout")
+    assert ask(script, repo.root, "--folders", str(good)).returncode == 2
+
+
+def check_hostile_projects(repo: Repo) -> None:
+    """A cloned project may hold anything: in Paseo, the others still show, and soon."""
+    active = '[[feature]]\nid = "a"\ntitle = "A"\nstatus = "active"\n'
+    roots = {}
+    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space ", "greedy", "control", "loud"):
+        roots[name] = repo.root / name
+        (roots[name] / "roadmap").mkdir(parents=True)
+        (roots[name] / "roadmap.toml").write_text(active)
+        Repo(str(roots[name])).commit("chore: start")
+    for name, device in (("endless", "/dev/stdin"), ("zero", "/dev/zero")):
+        (roots[name] / "roadmap.toml").unlink()
+        (roots[name] / "roadmap.toml").symlink_to(device)
+    # one byte in the sheet, six in what is said of it: twenty features, one file
+    more = "".join(active.replace('"a"', f'"a{n}"') for n in range(19))
+    (roots["control"] / "roadmap.toml").write_text(active + more)
+    (roots["control"] / "roadmap" / "a.md").write_text("- [ ] " + "\x01" * 4_900_000)
+    for n in range(19):
+        (roots["control"] / "roadmap" / f"a{n}.md").symlink_to("a.md")
+    # the same in the error: a title that is not a text is repeated there
+    (roots["loud"] / "roadmap.toml").write_text(f"[[feature]]\nid = ['{'é' * 2_400_000}']\n")
+    (roots["long"] / "roadmap" / "a.md").write_text("- [ ] " + "<" * 4_000_000)
+    (roots["blank"] / "roadmap" / "a.md").write_text("\n" * 200_000)
+    for name, text in (("number", "0x" + "f" * 5000), ("nested", "1"), ("greedy", "1")):
+        key = "summary" + ".a" * {"nested": 20_000, "greedy": 28_000}.get(name, 0)
+        (roots[name] / "roadmap.toml").write_text(f"{key} = {text}\n{active}")
+    (roots["bytes"] / "roadmap" / os.fsdecode(b"\xff.md")).write_text("x")
+    script = Path(__file__).with_name("azimut.py")
+    kept_open = os.pipe()  # as Paseo leaves it: a read of it never ends
+    for option in ("--json", "--stdout"):
+        told = subprocess.run(
+            [sys.executable, script, option, "--folders", *roots.values()],
+            check=True, stdin=kept_open[0], capture_output=True, encoding="utf-8", timeout=20,
+        ).stdout  # fmt: skip
+        if option == "--json":
+            shown = {Path(root).name for root, one in json.loads(told).items() if one}
+            assert shown == {"good", "blank", "bytes", "bracket", "space "}, shown
+        else:
+            read = json.loads(told.split("const data = ", 1)[1].split(";\n", 1)[0])
+            broken = {line.split(":")[0] for line, _ in read["broken"]}
+            assert broken == {"endless", "zero", "number", "nested", "long", "greedy", "control", "loud"}, read["broken"]
+            assert len(told) < 2_000_000, len(told)
+    most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    assert sys.platform != "linux" or most < 700_000, f"{most} KB of memory"
+    for end in kept_open:
+        os.close(end)
+    # one that takes too long is given up, whatever it does
+    azimut.PATIENCE, patience = 0.01, azimut.PATIENCE
+    assert azimut.read_folders([roots["good"]]) == {
+        roots["good"]: {"error": "takes too long to read"}
+    }
+    azimut.PATIENCE = patience
+    # what git started stops with it, and many slow ones leave time for the last
+    fake, marks = repo.root / ".git" / "bin", repo.root / ".git" / "marks"
+    fake.mkdir()
+    marks.mkdir()
+    (fake / "git").write_text(
+        f"#!/bin/sh\ncase \"$*\" in *slow*status*) echo $$ > {marks}/$$; exec sleep 60;; esac\n"
+        f'exec {shutil.which("git")} "$@"\n'
+    )  # fmt: skip
+    (fake / "git").chmod(0o755)
+    slow = []
+    for number in range(9):
+        slow.append(repo.root / f"slow{number}")
+        slow[-1].mkdir()
+        (slow[-1] / "roadmap.toml").write_text(active)
+        Repo(str(slow[-1])).commit("chore: start")
+    path, os.environ["PATH"] = os.environ["PATH"], f"{fake}:{os.environ['PATH']}"
+    azimut.DEADLINE, deadline = 6, azimut.DEADLINE
+    told = azimut.read_folders([*slow, roots["good"]])
+    azimut.DEADLINE, os.environ["PATH"] = deadline, path
+    assert all("too long" in told[root]["error"] for root in slow), told
+    assert "features" in told[roots["good"]], told[roots["good"]]
+    # on a busy machine, one may be given up before it has started git
+    started = [mark.name for mark in marks.iterdir()]
+    assert started, told
+    for pid in started:
+        left = subprocess.run(["ps", "-p", pid], check=False, capture_output=True, text=True)  # fmt: skip
+        assert left.returncode, left.stdout
+    # the end of a line is any of the three, as before
+    (roots["good"] / "roadmap" / "a.md").write_bytes(b"## Steps\r- [x] a\r- [ ] b\r")
+    assert badge(summarize(build(roots["good"])[0]))["steps"] == [1, 2]
+    # a pattern is not the name it looks like
+    (roots["bracket"] / "roadmap.toml").write_text(active + 'scopes = ["api[12]"]\n')
+    bracket = Repo(str(roots["bracket"]))
+    for scope in ("api[12]", "api1", "api3"):
+        bracket.commit(f"feat({scope}): x")
+    claimed = build(roots["bracket"])[0]["features"][0]["commits"]
+    assert [commit["scope"] for commit in claimed] == ["api1"]
+
+
+def check_badge_worktrees(repo: Repo) -> None:
+    """Two worktrees of a project each show their own branch, read in one go."""
+    (repo.root / "roadmap").mkdir()
+    (repo.root / "roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "active"\n'
+            for name in ("one", "two")
+        )
+    )
+    for name, ticks in (("one", "x  "), ("two", "xx ")):
+        steps = "".join(f"- [{tick}] step\n" for tick in ticks)
+        (repo.root / "roadmap" / f"{name}.md").write_text(f"## Steps\n{steps}")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    tree = repo.root / ".git" / "elsewhere"  # out of the files of the project
+    repo.git("worktree", "add", "-b", "feature/two", str(tree))
+    (tree / "roadmap" / "two.md").write_text("## Steps\n- [x] a\n- [x] b\n- [x] c\n")
+    script = Path(__file__).parent
+    result = ask(script, repo.root, "--json", "--folders", str(repo.root), str(tree))
+    assert json.loads(result.stdout) == {
+        str(repo.root): {"title": "one", "open": 0, "steps": [1, 3]},
+        str(tree): {"title": "two", "open": 0, "steps": [3, 3]},
+    }, result
+
+
+def check_badge_not_started(repo: Repo) -> None:
+    """On the branch of a feature not in progress, no other feature speaks for it."""
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\nid = "one"\ntitle = "One"\nstatus = "active"\n'
+        '[[feature]]\nid = "two"\ntitle = "Two"\nstatus = "planned"\n'
+    )
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/two")
+    told = badge(summarize(build(repo.root)[0]))
+    assert told is None, f"the workspace of two says {told}"
 
 
 def run_progress(repo: Repo, **env: str) -> str:
@@ -851,6 +1061,25 @@ def check_odd_answers(repo: Repo) -> None:
         file.write_text(f"autopilot = {value}\n")
         if "autopilot must be one of" not in ask(copy, repo.root, "--check").stderr:
             wrong.append(f"autopilot = {value}: not offered, yet --check is silent")
+    # up to the limits, then one step further: 20 tables or lists one in the other, 64 bits
+    deep, large = "nested too deep", "number is too large"
+    for text, refused in (
+        ("later" + ".a" * 20 + " = 1", ""),
+        ("later" + ".a" * 21 + " = 1", deep),
+        ("later" + ".a" * 19 + " = {}", ""),
+        ("later" + ".a" * 20 + " = {}", deep),
+        ("later = " + "[" * 20 + "1" + "]" * 20, ""),
+        ("later = " + "[" * 21 + "1" + "]" * 21, deep),
+        ("later" + ".a" * 20 + f" = {2**63}", large),
+        (f"later = {2**63 - 1}", ""),
+        (f"later = {2**63}", large),
+        (f"later = {-(2**63)}", ""),
+        (f"later = {-(2**63) - 1}", large),
+    ):
+        file.write_text(text + "\n")
+        said = ask(copy, repo.root, "--check").stderr
+        if (refused not in said) if refused else (deep in said or large in said):
+            wrong.append(f"{text}: {said.strip()}")
     # read without a mistake, but too long or too deep to be written again
     for case, text in (
         ("a long number", "autopilot = 0x" + "f" * 5000),
@@ -1313,6 +1542,11 @@ if __name__ == "__main__":
         check_rules,
         check_foreign_hook,
         check_all,
+        check_badge,
+        check_folders,
+        check_badge_worktrees,
+        check_badge_not_started,
+        check_hostile_projects,
         check_progress_start_and_end,
         check_progress_midway,
         check_progress_unmerged,

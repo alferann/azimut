@@ -27,7 +27,7 @@ With [Paseo](https://paseo.sh) (0.21.5 or later), the page is also a tab next to
 paseo plugin install github:alferann/azimut:paseo
 ```
 
-Like every Paseo plugin, it runs without a sandbox, with your rights. This one only reads your projects. It needs git and Python on that machine too.
+Like every Paseo plugin, it runs without a sandbox, with your rights. This one only reads your projects, those Paseo knows on that machine. It needs git and Python on that machine too.
 
 Paseo keeps its own copy of Azimut: updating the plugin of Claude Code leaves it as it is. Azimut tells you when the tab is behind; then, on that machine:
 
@@ -103,6 +103,10 @@ The **Commands** button at the top of every page lists them, with the one to typ
 
 **In Paseo**, the **Azimut** tab shows the same page, in a tab, in the side panel or on a phone, in Paseo's colors. Pressing a command writes it in the prompt of the agent on screen, without sending it, and the page follows the work without losing
 your place. After a `/clear`, *Azimut: next command*, in the search (`Ctrl+K`), writes the one that comes next.
+
+In the sidebar, each workspace shows where its feature stands: `2/5` steps, or a warning when a decision waits for you. **Azimut**, at the top, lists all the projects Paseo knows on the machine; pressing one opens its workspace.
+
+![All projects in Paseo](roadmap/paseo_projects.webp)
 
 ## What is written in your project
 
