@@ -33,6 +33,8 @@
 - **Codex takes the place of the Claude reviewer for correctness; security is always read by Claude.** Codex refuses that angle (8 times out of 8 on 2026-12-20, `gpt-6.3-astra`: "I can't provide a vulnerability-discovery review"), so it is no longer asked.
   On what *Security* lists, small features included, Codex still reads for correctness beside it: on fake code with a hole, that review found the missing owner check.
   Set aside: the access OpenAI gives for security work (Daybreak Blue, chatgpt.com/cyber). Its help page says that for an individual it does not ease the refusals of `gpt-6.3-astra`, and every other user of Azimut would still be refused.
+- **The security of a review by another tool is read on the model of the session**, with no effort written: `"codex high"` says nothing about Claude. The brief of the other tool names correctness alone.
+- **Codex not answering on a small feature that touches security**: its correctness review is taken over like any other, so two Claude agents read it. One rule without an exception, for one agent more.
 - **A review for correctness also looks for what is slow or costly for nothing**, not only for bugs: that is what the user expects of Codex.
 - **Not answering** is: not installed, not signed in, out of quota, an unknown model, an empty answer, ten minutes gone, or a refusal, even under `PASS` or `FAIL`. One try, the brief never reworded to get around it, then the model of the session takes over.
 - **`build` other than `"session"`** : a feature without `Steps` goes to a builder too, or the choice would not reach it. A takeover of `build` or `test` has its line in `Reviews`.
@@ -43,6 +45,8 @@
 - **A brief is ten lines long, the answer is not**: "what to return, in ten lines" was read as the length of the answer, and the briefs replaced the form the agents already have. An agent of Azimut is no longer told what to return.
 - **Tried for real on 2026-12-20**, five deliveries of throwaway projects by Claude Code 2.1.353 with this branch. Two reviewed by Codex (`gpt-6.3-astra`, `high`, read-only, the project identical before and after): 1 reported and 1 true each time.
   Three with Codex not signed in: the session took over without a question, the sheet and the last message say why. Claude found each planted bug by using the feature, before any review: the trials do not show which of the two reviews better, nor a second reading after a `FAIL`.
+- **Who reads for security, tried on 2026-12-20**, two deliveries of a small feature with a missing owner check, `review = "codex high"`. Both times Codex was asked for correctness only and did not refuse, the project was identical before and after, and an `azimut:reviewer` of Claude read for security. Claude closed the planted hole before either review, so neither shows which one finds it.
+  One was merged after a single reading by each, nothing reported. The other, on a store that rewrote one file whole, stopped after three `FAIL` of Codex (2, 3, then 3 problems, all counted as true, though the session said it had not reproduced two of the last three): each fix brought a rarer case, and the session asked the user how far to go, as *Stuck* says.
 - **The page shows the three lines even when the answer is one of the options**: its name alone would hide which models work. The same for any choice whose answer is a table.
 
 **Security**
@@ -64,7 +68,7 @@
 - [x] The choice in `choices.toml`, the values checked in `azimut.py`, the lines on the page, and their tests
 - [x] The method: calling each role, taking over, `Reviews`, the effort in *Choices*, in the skills and the three agents
 - [x] Both README, then a real trial on a throwaway project: a delivery reviewed by Codex, one with Codex out of reach
-- [ ] Who reads for security, and needless cost in a review for correctness: *Models* and *Agents* in `skills/azimut/SKILL.md`, `agents/reviewer.md`, one sentence in both README, then a real delivery of a small feature that touches security
+- [x] Who reads for security, and needless cost in a review for correctness: *Models* and *Agents* in `skills/azimut/SKILL.md`, `agents/reviewer.md`, one sentence in both README, then a real delivery of a small feature that touches security
 
 ## Out of scope
 

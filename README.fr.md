@@ -169,7 +169,7 @@ un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, e
 Claude s'arrête et te demande.
 
 **Un modèle par rôle.** `/azimut choices` demande quel modèle développe, teste et relit, et avec quel effort : celui de la session, un autre modèle de Claude, ou un autre agent de code comme [Codex](https://github.com/openai/codex), installé et connecté.
-Conseillé : Codex relit ce que Claude a développé, parce qu'un autre modèle voit d'autres erreurs. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
+Conseillé : Codex relit ce que Claude a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
 pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi. La fiche d'une feature livrée dit qui l'a relue, combien de problèmes ont été signalés et combien étaient vrais.
 
 ## Sous le capot
