@@ -164,10 +164,14 @@ The main conversation keeps the decisions, the roadmap and git. Claude calls an 
 all that matters: readers for a large codebase, one researcher per outside question, a fresh **builder** for each step of a feature, and, before a medium or large feature is delivered, two agents who have not seen how it was
 built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
+**A model for each role.** `/azimut choices` asks which model builds, tests and reviews, and with what effort: the one of the session, another Claude model, or another coding agent such as [Codex](https://github.com/openai/codex), installed and signed in.
+Recommended: Codex reviews what Claude built, because another model sees other mistakes. It can change nothing in the project, but **your code is then sent to OpenAI**, and in autopilot that starts before you have answered. A model that does not answer stops
+nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
+
 ## Under the hood
 
 Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,
-nothing leaves your computer, no dependency beyond the standard library.
+it sends nothing out of your computer, no dependency beyond the standard library.
 
 ```bash
 python3 skills/azimut/azimut.py <project>          # the page

@@ -36,7 +36,10 @@
 - **`--json` gives the three roles**, `"session"` for one left out or refused, so that the method reads the result and not the raw file. An unknown role is said like an unknown key: a newer Azimut may add one.
 - **What is refused is never repeated** in the message of `--check`, which Claude is told when a session starts: it names the role only.
 - **The autopilot takes the recommended option here too**, as everywhere, so the code of a project may go to OpenAI before its owner has answered. Chosen knowingly; `Decided alone` and the last message say it first.
-- **The sheet of a delivered feature ends with `Reviews`** (`Relectures`), one line per review: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`. The name is the one the tool gives, not the one that was asked for. A takeover is said on that line.
+- **The sheet of a delivered feature ends with `Reviews`** (`Relectures`), one line per review: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`. The name is the one the tool gives, not the one that was asked for. A takeover is said on that line. What the tester reports has no line: in one trial it had been counted as a review.
+- **A brief is ten lines long, the answer is not**: "what to return, in ten lines" was read as the length of the answer, and the briefs replaced the form the agents already have. An agent of Azimut is no longer told what to return.
+- **Tried for real on 2026-12-20**, five deliveries of throwaway projects by Claude Code 2.1.353 with this branch. Two reviewed by Codex (`gpt-6.3-astra`, `high`, read-only, the project identical before and after): 1 reported and 1 true each time.
+  Three with Codex not signed in: the session took over without a question, the sheet and the last message say why. Claude found each planted bug by using the feature, before any review: the trials do not show which of the two reviews better, nor a second reading after a `FAIL`.
 - **The page shows the three lines even when the answer is one of the options**: its name alone would hide which models work. The same for any choice whose answer is a table.
 
 **Security**
@@ -63,7 +66,7 @@
 
 - [x] The choice in `choices.toml`, the values checked in `azimut.py`, the lines on the page, and their tests
 - [x] The method: calling each role, taking over, `Reviews`, the effort in *Choices*, in the skills and the three agents
-- [ ] Both README, then a real trial on a throwaway project: a delivery reviewed by Codex, one with Codex out of reach
+- [x] Both README, then a real trial on a throwaway project: a delivery reviewed by Codex, one with Codex out of reach
 - [ ] Who reads for security, once the user has settled it: *Models* in `skills/azimut/SKILL.md`, `Done when` above, the README if it says it, then a real delivery that touches security
 
 ## Out of scope
@@ -75,5 +78,5 @@
 
 - `skills/azimut/choices.toml` : `models` ; `skills/azimut/azimut.py` : `MODEL`, `read_models`, `unknown_key`, called by `read_settings`
 - `skills/azimut/project.html` : `answer`
-- `skills/azimut/SKILL.md` : *Models*, *Choices*, *Sheet*, *Agents*, *Start*, *Deliver*, rule 2 and the end of *Autopilot* ; `agents/reviewer.md`, `agents/builder.md`
+- `skills/azimut/SKILL.md` : *Models*, *Choices*, *Sheet*, *Agents*, *Start*, *Deliver*, rule 2 and the end of *Autopilot* ; `agents/reviewer.md`, `agents/builder.md` ; `README.md`, `README.fr.md` : *Agents*
 - `skills/azimut/test_azimut.py` : `check_models` ; `skills/azimut/test_widths.py` : `ANSWERS`
