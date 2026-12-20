@@ -8,7 +8,9 @@ export const shared = <Answer>(name: string, hostId: string, read: () => Promise
   queryKey: ['azimut', name, hostId], // two machines never share an answer
   queryFn: read,
   staleTime: EVERY,
-  retryOnMount: false, // after a failure, a row that appears waits like the others
+  // a row that appears waits like the others, after a failure too
+  refetchOnMount: false,
+  retryOnMount: false,
   refetchInterval: ({ state }: Query) => Math.max(1000, Math.max(state.dataUpdatedAt, state.errorUpdatedAt) + EVERY - Date.now()),
 })
 

@@ -39,6 +39,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -86,6 +87,9 @@ LIMIT = 8000
 LARGEST = 5_000_000
 # seconds Paseo waits for one project, then for all of them: less than its plugin waits for us
 PATIENCE, DEADLINE = 8, 22
+WORKERS = 4  # projects read at once
+# characters of a summary: six times the largest one seen. The plugin takes 64 MB for them all
+LONGEST = 500_000
 ROLES = ("build", "test", "review")
 # "<model>" or "<model> <effort>". It ends up on a command line: no part of it is an option
 MODEL = re.compile(r"(?!-|\S*/-)[A-Za-z0-9._:/-]+( [a-z]+)?")
@@ -133,7 +137,7 @@ def read_text(path: Path) -> str:
     if len(content) > LARGEST:
         raise tomllib.TOMLDecodeError(f"{path.name} is longer than {LARGEST} bytes")
     try:
-        return content.decode("utf-8").replace("\r\n", "\n")
+        return content.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     except UnicodeDecodeError as error:
         wrong = "save the file in UTF-8"
         if path.suffix == ".md":
@@ -1108,7 +1112,7 @@ def badge(summary: dict[str, Any]) -> dict[str, Any] | None:
     waiting = next(filter(waits, features), None)
     feature = waiting or features[0]
     return {
-        "title": feature["title"],
+        "title": feature["title"][:200],  # one for each workspace
         "open": feature["open"] if waiting else 0,
         "steps": feature["steps"],
     }
@@ -1302,29 +1306,46 @@ def write_all(folder: Path) -> Path:
     return write_page("index", render_all(projects, others, broken))
 
 
-def read_apart(root: Path, deadline: float) -> dict[str, Any]:
+def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
+    """Run a command and everything it starts, or stop all of it when it takes too long."""
+    with subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+        errors="replace",
+        env=os.environ | {"PYTHONIOENCODING": "utf-8:replace"},
+        start_new_session=True,
+    ) as process:
+        try:
+            out, error = process.communicate(timeout=max(0.1, patience))
+        except subprocess.TimeoutExpired:
+            if os.name == "posix":
+                os.killpg(process.pid, signal.SIGKILL)  # the git it was waiting for too
+            process.kill()
+            raise
+    return process.returncode, out, error
+
+
+def read_apart(root: Path, patience: float) -> dict[str, Any]:
     """Return the summary of a project, or its error, read in a process of its own.
 
     Anyone may have written it, and Paseo has it read without the user opening it: one that
-    takes for ever, or breaks what reads it, must not take the others with it.
+    takes for ever, says too much or breaks what reads it must not take the others with it.
     """
+    say = speak(read_lang())
     try:
-        result = subprocess.run(
-            [sys.executable, __file__, str(root), "--json"],
-            check=False,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            env=os.environ | {"PYTHONIOENCODING": "utf-8:replace"},
-            timeout=max(0.1, min(PATIENCE, deadline - time.monotonic())),
+        code, out, error = run_apart(
+            [sys.executable, __file__, str(root), "--json"], patience
         )
-        if not result.returncode:
-            return json.loads(result.stdout)
-        error = (result.stderr.strip().splitlines() or ["?"])[-1]
-        return {"error": error.removeprefix("roadmap.toml: ")[:500]}
+        if code:
+            last = (error.strip().splitlines() or ["?"])[-1]
+            return {"error": last.removeprefix("roadmap.toml: ")[:500]}
+        if len(out) > LONGEST:
+            return {"error": say("too long to show here", "trop long pour s'afficher ici")}  # fmt: skip
+        return json.loads(out)
     except subprocess.TimeoutExpired:
-        say = speak(read_lang())
         return {"error": say("takes too long to read", "trop long à lire")}
     except (ValueError, RecursionError) as error:
         return {"error": str(error)}
@@ -1335,23 +1356,33 @@ def read_folders(folders: list[Path]) -> dict[Path, dict[str, Any] | None]:
 
     A folder may be inside a project, and several may be in the same one: it is read once.
     """
-    deadline = time.monotonic() + DEADLINE
+    end = time.monotonic() + DEADLINE
 
     def find_root(folder: Path) -> Path:
         try:
-            return Path(git(folder, "rev-parse", "--show-toplevel").rstrip("\n"))
-        except (subprocess.CalledProcessError, ValueError):
-            return folder  # not in git, or gone
+            find = ["git", "-C", str(folder), "rev-parse", "--show-toplevel"]
+            code, out, _ = run_apart(find, min(2, end - time.monotonic()))
+        except (subprocess.TimeoutExpired, ValueError):
+            return folder
+        return folder if code else Path(out.rstrip("\n"))  # not in git, or gone
 
-    def read(root: Path) -> dict[str, Any] | None:
-        try:
-            exists = os.path.lexists(root / "roadmap.toml")
-        except (OSError, ValueError) as error:
-            return {"error": str(error)}
-        return read_apart(root, deadline) if exists else None
-
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         roots = dict(zip(folders, pool.map(find_root, folders), strict=True))
+        left = set(roots.values())
+
+        def read(root: Path) -> dict[str, Any] | None:
+            # the time left is shared out: slow projects cannot use up that of the last ones
+            rounds = math.ceil(len(left) / WORKERS)
+            try:
+                if not os.path.lexists(root / "roadmap.toml"):
+                    return None
+                share = (end - time.monotonic()) / rounds
+                return read_apart(root, min(PATIENCE, share))
+            except (OSError, ValueError) as error:
+                return {"error": str(error)}
+            finally:
+                left.discard(root)
+
         distinct = list(dict.fromkeys(roots.values()))
         found = dict(zip(distinct, pool.map(read, distinct), strict=True))
     return {folder: found[root] for folder, root in roots.items()}
@@ -1432,7 +1463,7 @@ def main() -> int:
         if (folder / ".git").exists():  # run from a project: its neighbours
             folder = folder.parent
         return show(write_all(folder), args.no_open)
-    root = Path(git(args.project, "rev-parse", "--show-toplevel").strip())
+    root = Path(git(args.project, "rev-parse", "--show-toplevel").rstrip("\n"))
     if not (root / "roadmap.toml").exists():
         print(f"No roadmap.toml in {root}", file=sys.stderr)
         return 2

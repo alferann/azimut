@@ -80,6 +80,7 @@ const active = data.projects.filter((p) => p.features.some((f) => f.status === "
 $("summary").textContent = `${plural(data.projects.length, say("project", "projet"))} · ${active} ${say("with work in progress", active > 1 ? "avancent en ce moment" : "avance en ce moment")}`;
 $("rows").append(el("div", "", { className: "mono" }, ...[say("Project", "Projet"), say("Progress", "Avancement"), STATE.active, say("Next", "Ensuite"), say("To know", "À savoir"), say("Activity", "Activité")].map((text) => el("span", text))),
   ...drawn);
+$("rows").parentElement.hidden = !drawn.length;
 if (data.broken.length) {
   $("problems").hidden = false;
   $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((text) => el("li", text))));

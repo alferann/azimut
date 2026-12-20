@@ -34,6 +34,7 @@ export function Projects({ theme, host, layout, navigation, client }: PluginScre
     const project = openMessage.safeParse(message)
     if (project.success) {
       const press = ++presses.current // pressed another one meanwhile: the last press wins
+      setOpening(null)
       return void open({ folder: project.data.open }).then(
         ({ workspaceId }) => press === presses.current && setOpening(workspaceId),
         () => toast.error(t('unopened', { folder: project.data.open })),

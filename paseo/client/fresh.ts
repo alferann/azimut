@@ -10,7 +10,7 @@ export function useFresh<Answer>(name: string, host: { id: string }, read: () =>
   const { data, error, isFetching, refetch } = useQuery(shared(name, host.id, read))
   const askNow = () => void ask({ isFetching, refetch })
   // Who is running, not how many: one may start as another ends
-  const running = useAgents({ where: agent => agent.status === 'running' }).map(agent => agent.id).sort().join()
+  const running = useAgents({ hosts: [host.id], where: agent => agent.status === 'running' }).map(agent => agent.id).sort().join()
   const before = useRef(running)
   useEffect(() => {
     if (before.current === running) return // a row scrolled into view is not a reason to read
