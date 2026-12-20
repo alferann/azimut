@@ -308,7 +308,7 @@ def check_hostile_projects(repo: Repo) -> None:
     """A cloned project may hold anything: in Paseo, the others still show, and soon."""
     active = '[[feature]]\nid = "a"\ntitle = "A"\nstatus = "active"\n'
     roots = {}
-    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space ", "greedy"):
+    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket", "long", "space ", "greedy", "control", "loud"):
         roots[name] = repo.root / name
         (roots[name] / "roadmap").mkdir(parents=True)
         (roots[name] / "roadmap.toml").write_text(active)
@@ -316,6 +316,14 @@ def check_hostile_projects(repo: Repo) -> None:
     for name, device in (("endless", "/dev/stdin"), ("zero", "/dev/zero")):
         (roots[name] / "roadmap.toml").unlink()
         (roots[name] / "roadmap.toml").symlink_to(device)
+    # one byte in the sheet, six in what is said of it: twenty features, one file
+    more = "".join(active.replace('"a"', f'"a{n}"') for n in range(19))
+    (roots["control"] / "roadmap.toml").write_text(active + more)
+    (roots["control"] / "roadmap" / "a.md").write_text("- [ ] " + "\x01" * 4_900_000)
+    for n in range(19):
+        (roots["control"] / "roadmap" / f"a{n}.md").symlink_to("a.md")
+    # the same in the error: a title that is not a text is repeated there
+    (roots["loud"] / "roadmap.toml").write_text(f"[[feature]]\nid = ['{'é' * 2_400_000}']\n")
     (roots["long"] / "roadmap" / "a.md").write_text("- [ ] " + "<" * 4_000_000)
     (roots["blank"] / "roadmap" / "a.md").write_text("\n" * 200_000)
     for name, text in (("number", "0x" + "f" * 5000), ("nested", "1"), ("greedy", "1")):
@@ -335,7 +343,8 @@ def check_hostile_projects(repo: Repo) -> None:
         else:
             read = json.loads(told.split("const data = ", 1)[1].split(";\n", 1)[0])
             broken = {line.split(":")[0] for line, _ in read["broken"]}
-            assert broken == {"endless", "zero", "number", "nested", "long", "greedy"}, read["broken"]
+            assert broken == {"endless", "zero", "number", "nested", "long", "greedy", "control", "loud"}, read["broken"]
+            assert len(told) < 2_000_000, len(told)
     most = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     assert sys.platform != "linux" or most < 700_000, f"{most} KB of memory"
     for end in kept_open:
