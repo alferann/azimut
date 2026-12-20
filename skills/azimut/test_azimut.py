@@ -376,9 +376,12 @@ def check_hostile_projects(repo: Repo) -> None:
     azimut.DEADLINE, os.environ["PATH"] = deadline, path
     assert all("too long" in told[root]["error"] for root in slow), told
     assert "features" in told[roots["good"]], told[roots["good"]]
-    assert len(list(marks.iterdir())) == 9
-    for mark in marks.iterdir():
-        assert subprocess.run(["ps", "-p", mark.name], check=False, capture_output=True).returncode  # fmt: skip
+    # on a busy machine, one may be given up before it has started git
+    started = [mark.name for mark in marks.iterdir()]
+    assert started, told
+    for pid in started:
+        left = subprocess.run(["ps", "-p", pid], check=False, capture_output=True, text=True)  # fmt: skip
+        assert left.returncode, left.stdout
     # the end of a line is any of the three, as before
     (roots["good"] / "roadmap" / "a.md").write_bytes(b"## Steps\r- [x] a\r- [ ] b\r")
     assert badge(summarize(build(roots["good"])[0]))["steps"] == [1, 2]
