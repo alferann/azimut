@@ -10,7 +10,7 @@
 
 - `/azimut start` goes from the first unticked step to the merge into `dev` without a `/clear` and without being typed again.
 - Claude tries the feature itself, in a browser or with whatever tool reaches it; the user is only asked for what no tool can reach.
-- The autopilot is on with `/azimut auto [feature]` for one run, with `/azimut autopilot on` for a machine, or with `autopilot = true` in `roadmap.toml` for a project.
+- The autopilot is on with `/azimut auto [feature]` for one run, with `/azimut autopilot on` for a machine, or with `autopilot = true` in `azimut.toml` for a project.
 - `azimut.py --next` gives the next command in autopilot, never one for a feature that waits for the user, and says when nothing is left: no endless loop.
 - Each choice made without the user is listed by `/azimut:progress` and on the page until they have seen it.
 - `/azimut:progress` says when the autopilot is on, and where that was set.

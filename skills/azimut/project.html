@@ -26,6 +26,23 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 .mark.active { color: var(--active); }
 .flag, .task .flag { color: var(--review); }
 
+/* New in Azimut: what the project has to choose */
+#news { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+#news > header { gap: 8px 16px; align-items: center; padding-bottom: 4px; border: 0; }
+#news h2 { color: var(--accent); }
+#news .button { font: 600 12px var(--code); }
+#news > div { padding: 4px 18px 14px; }
+#news :is(h3, p) { max-width: 90ch; }
+#news h3 { font-size: 14px; }
+
+/* Overview: the settings of the project */
+#settings > header code { color: var(--ink-2); font: 12px var(--code); }
+#settings dl { margin: 0; padding: 4px 18px; }
+#settings dl > div { display: flex; flex-wrap: wrap; gap: 0 24px; justify-content: space-between; padding: 7px 0; }
+#settings dl > div + div { border-top: 1px solid var(--line); }
+#settings :is(dt, dd) { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+#settings > p { padding: 11px 18px; }
+
 /* Overview: one row per part, one column per state */
 #parts { display: grid; grid-template-columns: minmax(210px, 1.1fr) repeat(4, minmax(0, 1.25fr)); }
 #parts > section { display: contents; }
@@ -134,6 +151,7 @@ svg .hit { fill: transparent; cursor: pointer; }
   nav { gap: 12px; justify-content: space-between; }
   nav button { font-size: 13px; }
   #now > div { padding-left: 14px; }
+  :is(#news > div, #settings dl, #settings > p) { padding-inline: 14px; }
   #parts > section > :is(:first-child, .list) { padding-inline: 14px; }
   /* each name above its line, and the whole row to press */
   .chart { grid-template-columns: minmax(0, 1fr); }
@@ -168,6 +186,7 @@ __GRAPHITE__
     <div id="progress"><div class="cells" aria-hidden="true"></div><p id="counts" class="mono muted"></p></div>
   </header>
   <div id="problems" class="panel" hidden></div>
+  <section id="news" class="panel" hidden><header><h2></h2></header></section>
   <nav>
     <button type="button" data-view="overview" data-fr="Vue d'ensemble">Overview</button>
     <button type="button" data-view="timeline" data-fr="Frise">Timeline</button>
@@ -176,6 +195,7 @@ __GRAPHITE__
   <div id="overview">
     <section class="panel"><header><h2 data-fr="Où on en est">Where things stand</h2></header><div id="now"></div></section>
     <section class="panel"><header><h2 data-fr="Les parties du projet">The parts of the project</h2></header><div id="parts"></div></section>
+    <section class="panel" id="settings"><header><h2 data-fr="Réglages d'Azimut pour ce projet">Azimut settings for this project</h2><code>azimut.toml</code></header></section>
   </div>
   <div id="timeline" hidden>
     <section class="panel" id="git"><header><h2 data-fr="Production et intégration">Production and integration</h2><span id="pending" class="mono muted"></span></header>
@@ -243,6 +263,36 @@ if (data.problems.length) {
   $("problems").hidden = false;
   $("problems").append(el("strong", say("To put right", "À remettre en ordre")), el("ul", "", {}, ...data.problems.map((texts) => el("li", say(...texts)))));
 }
+
+// New in Azimut: what the project has not settled. Without an option, there is a change to read and nothing to choose.
+if (data.pending.length) {
+  const toChoose = data.pending.filter((choice) => choice.option).length, toRead = data.pending.length - toChoose;
+  const count = [toChoose && say(`${plural(toChoose, "choice")} to make`, `${toChoose} choix à faire`),
+    toRead && say(`${plural(toRead, "change")} to read`, `${plural(toRead, "changement")} à lire`)].filter(Boolean).join(", ");
+  $("news").hidden = false;
+  q("#news h2").textContent = `${say("New in Azimut:", "Nouveau dans Azimut :")} ${count}`;
+  q("#news header").append(copier("/azimut choices"));
+  $("news").append(...data.pending.map(({ title, question, unanswered, option }) => {
+    const told = option ? [`${say("If you do nothing:", "Si tu ne fais rien :")} ${say(...unanswered)}`,
+      `${say("Recommended:", "Choix conseillé :")} ${say(...option[0].label)}. ${say(...option[0].changes)}`] : [say(...unanswered)];
+    return el("div", "", {}, el("h3", say(...(question ?? title))), ...told.map((text) => el("p", text, { className: "muted" })));
+  }));
+}
+
+// Overview: the settings of the project. An answer out of the list may be any value: a table has one line per key,
+// even when it is one of the options: the name alone would hide what is in it.
+const plain = (value) => typeof value === "object" ? JSON.stringify(value) : String(value);
+const answer = ({ value, label, optional, unanswered }) => {
+  if (value === undefined) return [optional ? say(...unanswered) : say("to choose", "à choisir")];
+  const table = typeof value === "object" && !Array.isArray(value) && Object.entries(value);
+  if (table.length) return table.map(([key, inside]) => `${key}: ${plain(inside)}`);
+  return [label ? say(...label) : plain(value) || '""'];
+};
+$("settings").append(data.settings
+  ? el("dl", "", {}, ...data.choices.map((choice) => el("div", "", {}, el("dt", say(...choice.title)),
+    el("dd", "", { className: "muted" }, ...answer(choice).map((line) => el("div", line))))))
+  : el("p", say("The file cannot be read: see \"To put right\" above. Until then, Azimut works with its defaults, autopilot off.",
+    "Le fichier ne peut pas être lu : voir « À remettre en ordre » plus haut. D'ici là, Azimut garde ses valeurs par défaut, autopilote éteint."), { className: "muted" }));
 
 // Overview: now
 const task = (f, note, sub) => el("button", "", { type: "button", className: "task", onclick: () => openFeature(f) },

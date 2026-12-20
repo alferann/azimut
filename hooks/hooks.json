@@ -6,6 +6,12 @@
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/azimut/azimut.py\" --session", "timeout": 30 }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/azimut/azimut.py\" --session compact", "timeout": 30 }
+        ]
       }
     ]
   }

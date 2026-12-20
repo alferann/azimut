@@ -14,7 +14,7 @@ answers questions while you work: the sheet holds what was decided, its `Where i
    command line, or with what the project offers. Fake data only. What you could not try, say it.
 4. **Write down** in the sheet, in the same commit: the step ticked, what you decided and why in `Decisions` (if your brief says the autopilot is on, what the user
    would want to know goes in `Decided alone` instead, with what you set aside), the files in `Where in the code`.
-   In a worktree of your own, leave the sheet alone and return this instead: others are writing in it.
+   In a worktree of your own, leave the sheet alone and return this instead: others are writing in it. The same if your brief says that you cannot commit: skip 5 too.
 5. **Commit** on the branch, `feat(<id>): ...`, as the project's rules say. Never `--no-verify`, never `roadmap.toml`, never another branch, never push.
 
 A detail the sheet forgot: take the sensible default and write it down. **A choice that changes what the user gets, a real device, an account, a real secret or key** (one you generate for a test is not): do not guess. Commit what works, leave

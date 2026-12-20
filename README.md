@@ -43,6 +43,7 @@ Like every Paseo plugin, it runs without a sandbox, with your rights. This one o
 | `/azimut auto [feature]` | The same without asking you anything, then goes on with the next features |
 | `/azimut auto <description>` | Where there is no project yet: creates it and builds its first version alone |
 | `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
+| `/azimut choices` | Settles what an update of Azimut leaves you to choose for this project, and shows or changes its settings |
 | `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut:new` | Starts a project from nothing |
@@ -65,11 +66,14 @@ When you come back, `/azimut:progress` takes you through it one feature at a tim
 Small in features, never in protection: login, secrets, personal data, money and encryption follow the same rules in every mode (no home-made cryptography, a test for each protection, a reviewer for security), and real keys or
 real money always wait for you. It is a careful first version, not an audit: have one made before you trust it with anything serious.
 
-To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` at the top of `roadmap.toml` for a project (`false` protects one). Azimut does not change the permissions
+To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` in `azimut.toml` for a project (`false` protects one; at the top of `roadmap.toml`, its old place, it still works). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
 **One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
 before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
+
+**New in Azimut.** When an update brings something to choose, the page of each project that has not answered says so in a box: what happens if you do nothing, what the recommended option changes. `/azimut choices` asks you the questions and
+writes the answers in the project's `azimut.toml`, which Claude is given at the start of each session. Each project answers for itself, and works as before until it does. In autopilot, Claude takes the recommended option and you go over it in the review.
 
 The **Commands** button at the top of every page lists them, with the one to type now; a click copies it.
 
@@ -100,6 +104,7 @@ your place. After a `/clear`, *Azimut: next command*, in the search (`Ctrl+K`), 
 roadmap.toml          the parts of the project and its features, in order
 roadmap/<id>.md       the sheet of a feature
 roadmap/<id>.webp     its picture, if it has one
+azimut.toml           how Azimut works on this project, if you chose something
 ```
 
 ```toml
@@ -159,10 +164,14 @@ The main conversation keeps the decisions, the roadmap and git. Claude calls an 
 all that matters: readers for a large codebase, one researcher per outside question, a fresh **builder** for each step of a feature, and, before a medium or large feature is delivered, two agents who have not seen how it was
 built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
+**A model for each role.** `/azimut choices` asks which model builds, tests and reviews, and with what effort: the one of the session, another Claude model, or another coding agent such as [Codex](https://github.com/openai/codex), installed and signed in.
+Recommended: Codex reviews what Claude built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, and in autopilot that starts before you have answered. A model that does not answer stops
+nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
+
 ## Under the hood
 
 Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,
-nothing leaves your computer, no dependency beyond the standard library.
+it sends nothing out of your computer, no dependency beyond the standard library.
 
 ```bash
 python3 skills/azimut/azimut.py <project>          # the page

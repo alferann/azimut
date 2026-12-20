@@ -131,16 +131,19 @@ parent = "pages"
 id = "project_choices"
 title = "What an update asks of each project"
 area = "work"
-status = "planned"
+status = "done"
+delivered = 2026-12-19
 goal = "After an update of Azimut, see in an older project what is new for it and what there is to choose."
+review = "azimut.toml is refused one step too early: 19 tables one in the other instead of 20, and the number -2**63. Both in check_values."
 parent = "agents_md"
 
 [[feature]]
 id = "model_roles"
 title = "A model for each role"
 area = "work"
-status = "planned"
-goal = "Choose, when a project starts, which model or harness does each task: orchestrating, building, testing, reviewing."
+status = "done"
+delivered = 2026-12-20
+goal = "Choose, for each project, which model builds, tests and reviews, and with how much effort."
 parent = "project_choices"
 
 [[feature]]
@@ -158,3 +161,19 @@ area = "work"
 status = "planned"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
+
+[[feature]]
+id = "safe_roadmap"
+title = "A roadmap from someone else"
+area = "see"
+status = "idea"
+goal = "Open a project cloned from someone else without its roadmap or its sheets stopping the pages, or showing a file from elsewhere."
+parent = "project_choices"
+
+[[feature]]
+id = "cheaper_steps"
+title = "Simple steps for a cheaper model"
+area = "work"
+status = "idea"
+goal = "Mark the easy steps of a sheet and have them built by a faster, cheaper model."
+parent = "model_roles"
