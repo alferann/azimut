@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import datetime as dt
 import json
 import math
@@ -53,6 +54,11 @@ from typing import Any
 if sys.version_info < (3, 11):  # noqa: UP036 (a session must start without a word)
     sys.exit(0 if "--session" in sys.argv else "Azimut needs Python 3.11 or later")
 import tomllib
+
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 
 THEMES = ("neon", "graphite")
 STATUSES = ("idea", "planned", "active", "done", "retired")
@@ -90,6 +96,7 @@ PATIENCE, DEADLINE = 8, 22
 WORKERS = 4  # projects read at once
 # characters of a summary: six times the largest one seen. The plugin takes 64 MB for them all
 LONGEST = 500_000
+MEMORY = 512 * 1024 * 1024  # of each process: a few lines of TOML can ask for gigabytes
 ROLES = ("build", "test", "review")
 # "<model>" or "<model> <effort>". It ends up on a command line: no part of it is an option
 MODEL = re.compile(r"(?!-|\S*/-)[A-Za-z0-9._:/-]+( [a-z]+)?")
@@ -1271,14 +1278,17 @@ def cache_folder() -> Path:
 
 
 def render_all(
-    projects: list[dict[str, Any]], others: list[str], broken: list[str]
+    projects: list[dict[str, Any]], others: list[Any], broken: list[Any]
 ) -> str:
-    """Return the page that gathers projects, the last one worked on first."""
+    """Return the page that gathers projects, the last one worked on first.
+
+    What has no row is a text, or a text and the folder that Paseo opens when it is pressed.
+    """
     everything = {
         "lang": read_lang(),
         "today": dt.date.today(),
         "projects": sorted(projects, key=lambda p: p["last"] or "", reverse=True),
-        "others": sorted(others),
+        "others": others,
         "broken": broken,
     }
     return render(everything, "projects.html")
@@ -1303,7 +1313,7 @@ def write_all(folder: Path) -> Path:
     ]
     for problem in broken:
         print(f"! {problem}", file=sys.stderr)
-    return write_page("index", render_all(projects, others, broken))
+    return write_page("index", render_all(projects, sorted(others), broken))
 
 
 def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
@@ -1318,6 +1328,9 @@ def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
         env=os.environ | {"PYTHONIOENCODING": "utf-8:replace"},
         start_new_session=True,
     ) as process:
+        if hasattr(resource, "prlimit"):  # Linux; elsewhere, only the time is limited
+            with contextlib.suppress(OSError):  # it has already ended
+                resource.prlimit(process.pid, resource.RLIMIT_DATA, (MEMORY, MEMORY))
         try:
             out, error = process.communicate(timeout=max(0.1, patience))
         except subprocess.TimeoutExpired:
@@ -1342,7 +1355,7 @@ def read_apart(root: Path, patience: float) -> dict[str, Any]:
         if code:
             last = (error.strip().splitlines() or ["?"])[-1]
             return {"error": last.removeprefix("roadmap.toml: ")[:500]}
-        if len(out) > LONGEST:
+        if len(out) + 5 * out.count("<") > LONGEST:  # the page writes it in six
             return {"error": say("too long to show here", "trop long pour s'afficher ici")}  # fmt: skip
         return json.loads(out)
     except subprocess.TimeoutExpired:
@@ -1401,12 +1414,12 @@ def render_folders(folders: list[Path]) -> str:
     projects, others, broken = [], [], []
     for folder, summary in read_folders(folders).items():
         if summary is None:
-            others += [folder.name] if folder.is_dir() else []
+            others += [(folder.name, str(folder))] if folder.is_dir() else []
         elif "error" in summary:
-            broken.append(f"{folder.name}: {summary['error']}")
+            broken.append((f"{folder.name}: {summary['error']}", str(folder)))
         else:
             projects.append(summary | {"folder": str(folder)})
-    return render_all(projects, others, broken)
+    return render_all(projects, sorted(others), broken)
 
 
 def show(page: Path, quiet: bool) -> int:

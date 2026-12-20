@@ -37,7 +37,7 @@ export function Projects({ theme, host, layout, navigation, client }: PluginScre
       setOpening(null)
       return void open({ folder: project.data.open }).then(
         ({ workspaceId }) => press === presses.current && setOpening(workspaceId),
-        () => toast.error(t('unopened', { folder: project.data.open })),
+        () => press === presses.current && toast.error(t('unopened', { folder: project.data.open })),
       )
     }
     const pressed = commandMessage.safeParse(message)
