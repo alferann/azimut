@@ -45,3 +45,29 @@ changes = ["Claude asks, even on a machine where the autopilot is on.", "Claude 
 value = true
 label = ["Always", "Toujours"]
 changes = ["Claude goes from feature to feature alone, on every machine.", "Claude passe seul d'une feature à l'autre, sur toutes les machines."]
+
+# One model for each role: "<model>", or "<model> <effort>". "session" is the model the command is typed in, and what a
+# role left out gets. read_models, in azimut.py, refuses what is not plain words: it ends up on a command line.
+[[choice]]
+id = "models"
+feature = "model_roles"
+open = true
+title = ["Models", "Modèles"]
+question = ["Which model builds, tests and reviews?", "Quel modèle développe, teste et relit ?"]
+unanswered = ["The model of the session does all three.", "Le modèle de la session fait les trois."]
+
+[[choice.option]]
+recommended = true
+value = { build = "session", test = "session", review = "codex high" }
+label = ["Cross review", "Relecture croisée"]
+changes = ["Codex reviews what Claude built: another model sees other mistakes. The code is sent to OpenAI.", "Codex relit ce que Claude a développé : un autre modèle voit d'autres erreurs. Le code est envoyé à OpenAI."]
+
+[[choice.option]]
+value = { build = "sonnet", test = "sonnet", review = "session" }
+label = ["Economical", "Économique"]
+changes = ["Sonnet builds and tests, for less; the model of the session reviews.", "Sonnet développe et teste, pour moins cher ; le modèle de la session relit."]
+
+[[choice.option]]
+value = "session"
+label = ["Stay as before", "Rester comme avant"]
+changes = ["The model of the session builds, tests and reviews.", "Le modèle de la session développe, teste et relit."]

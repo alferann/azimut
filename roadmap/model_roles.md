@@ -1,61 +1,37 @@
 ## Flow
 
-1. I open a project that dates from before. Its page says there is a choice to make: which model builds, tests and reviews.
-2. `/azimut choices` offers three ways to share the work, the recommended one first, then asks the effort of each role. I can also name any other model.
-3. Claude calls each tool I named once, for real, and tells me at once if one does not answer.
-4. From then on, `/azimut start` and `/azimut deliver` use them, without another question.
-5. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
-
-## Done when
-
-- A new or converted project is asked; an older one is told, and works as before until it answers.
-- Each role, `build`, `test` and `review`, has its model and its effort, shown on the page.
-- A model or a tool that did not exist yesterday can be named without changing Azimut.
-- With `review = "codex high"`, a delivery is really reviewed by Codex, at that effort, and Codex changes no file.
-- What *Security* lists is read by Codex and by Claude.
-- A model that does not answer stops nothing: the model of the session takes the role, and both the sheet and the last message say so, with the reason.
+1. The page of a project says there is a choice to make: which model builds, tests and reviews.
+2. `/azimut choices` offers three ways to share the work, the recommended one first, then asks the effort of each role. Any other model can be named. Each tool named is called once, for real, and one that does not answer is said at once.
+3. From then on, `/azimut start` and `/azimut deliver` use them, without another question. An older project works as before until it answers.
+4. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
 
 ## Decisions
 
 - **Three roles: `build`, `test`, `review`**. Orchestrating is left out: it is the session the command is typed in, chosen with `/model` or in Paseo, and Azimut cannot change it on the way.
-- **Recommended: cross review**, `{ build = "session", test = "session", review = "codex high" }`. The one measure found (Greptile, who sells code reviews) has each model finding more serious bugs in the code of the other. Tried here on `c2d2a66`: Codex found two true mistakes that were still in the code.
-  The other options: economical, `{ build = "sonnet", test = "sonnet", review = "session" }`, and as before, `"session"`.
-- **Written `"<model> <effort>"` in a table `[models]`** of `azimut.toml`: `"session"`, `"opus high"`, `"codex high"`, `"codex/gpt-6.2-astra xhigh"`. A role left out is `"session"`. An effort left out is the default of the model.
-- **A name without a version** is the advice: `codex` alone already gave a newer model than the list in Paseo. Astra, which was in mind as a review tool, is a model of Codex.
-- **The effort is asked role by role**, in a second screen, after the way to share the work. First for `build` and `test`: the one of the session; for `review`: `high`. On the same commit, `medium` reported 3 problems in 31 s, `high` 5 in 72 s, for 2.5 times the tokens.
-- **A Claude model goes through the `Agent` tool**, with its `model` and `effort` parameters. It takes only `sonnet`, `opus`, `haiku` and `fable`, not a full name; the effort needs Claude Code 2.1.292.
-- **Codex is called directly, not through Paseo**: `codex exec` has a true read-only mode. Paseo has none for Codex, ignored the folder it was given, and said "available" when no account was signed in.
-  `codex exec --ephemeral -s read-only -C <project> -c model_reasoning_effort="<effort>" -o <file> -`, plus `-m <model>` if one is named. Its brief goes in by the standard input: `agents/reviewer.md` without its header, then the usual brief.
-- **The suite is not run by a reviewer in read-only mode**, which cannot write its temporary files: the brief says that it is green, and to reproduce with short commands.
-- **Codex may build or test too**, with `-s workspace-write`. It has then neither the network nor the right to commit: the main conversation checks, commits and ticks for it, and does in the browser what a tester could not.
-- **Another tool** is called by its own command without a conversation, found in its help, read-only for a review. No such mode: it counts as not answering.
-- **Codex takes the place of the Claude reviewer, except for security**, where both read: one report to check otherwise, and two where a miss costs the most.
-- **Not answering** is: not installed, not signed in, out of quota, an unknown model, an empty answer, ten minutes gone. One try, then the model of the session takes over.
-- **The autopilot takes the recommended option here too**, as everywhere, so the code of a project may go to OpenAI before its owner has answered. Chosen knowingly; `Decided alone` and the last message say it first.
-- **The sheet of a delivered feature ends with `Reviews`** (`Relectures`), one line per review: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`. The name is the one the tool gives, not the one that was asked for. A takeover is said on that line.
+- **Recommended: cross review**, `{ build = "session", test = "session", review = "codex high" }`. The one measure found (Greptile, who sells code reviews) has each model finding more serious bugs in the code of the other. Tried on `c2d2a66`: Codex found two true mistakes that were still there.
+- **Written `"<model> <effort>"` in a table `[models]`** of `azimut.toml`. A role left out is `"session"`, an effort left out is the default of the model. A name without a version is the advice: it follows the newest.
+- **The effort is asked role by role**: first the one of the session for `build` and `test`, `high` for `review`. On the same commit, `medium` reported 3 problems in 31 s, `high` 5 in 72 s, for 2.5 times the tokens.
+- **A Claude model goes through the `Agent` tool**, which takes only `sonnet`, `opus`, `haiku` and `fable`; the effort needs Claude Code 2.1.292.
+- **Codex is called directly, not through Paseo**, which has no read-only mode for it, ignored the folder it was given, and said "available" when no account was signed in.
+- **`-s read-only` is not enough**, it only holds the shell commands. The other options of the command close what was tried with a fake model: an MCP server of the user, or of a project they trust, wrote in the project (`--ignore-user-config`, `--ignore-rules`);
+  with `auto_review` in the settings of the user, Codex was let out of its sandbox (`approval_policy="never"`); what it runs read the tokens of the session (`shell_environment_policy.inherit="core"`). `--disable apps`, for the connectors of the ChatGPT account, is a precaution, not tried.
+  The price: the default model and the provider the user set for Codex are not used; a model is named in `review`.
+- **`cat` and not `sed` to read `agents/reviewer.md`**: without permissions bypassed, Claude Code refuses `sed` on a file outside the project, and the review went back to Claude. The same for the Write tool in a temporary folder, so the brief is written by a quoted heredoc, closed by the random name of its folder: with a fixed word, a finding pasted from outside could close it and have the rest run. Without a brief, Codex is not called: it would have no angle, and no word about the secrets.
+- **Codex reads for correctness, needless cost included; security is always read by Claude**, on the model of the session. Codex refuses that angle (8 times out of 8 on 2026-12-20, `gpt-6.3-astra`), so it is not asked. On what *Security* lists, small features included, both read: on fake code with a hole, the review for correctness found the missing owner check.
+  Set aside: the access OpenAI gives for security work (Daybreak Blue). Its help page says that for an individual it does not ease the refusals of `gpt-6.3-astra`, and every other user of Azimut would still be refused.
+- **Codex may build or test too**, with `-s workspace-write`: no network, no commit, so the main conversation commits, ticks, and does in the browser what it could not. A feature without `Steps` then goes to a builder as well, or the choice would not reach it.
+- **Not answering stops nothing** : not installed, not signed in, out of quota, unknown model, empty answer, ten minutes gone, a command refused by the permissions, or a refusal to review, even under `PASS`. One try, the brief never reworded to get around it, then the model of the session takes over, and the sheet and the last message say why.
+- **The method reads the roles from `--json`**, where a refused value is already `"session"`, never from the file, which may come from someone else. What is refused is never repeated by `--check`, which Claude is told: it names the role only.
+- **The autopilot takes the recommended option here too**, so the code of a project may go to OpenAI before its owner has answered. Chosen knowingly; `Decided alone` and the last message say it first.
+- **`Reviews` has one line per review**, with the name the tool gives, not the one asked for. What the tester reports has no line.
 - **The page shows the three lines even when the answer is one of the options**: its name alone would hide which models work.
+- **Known limit**: with Codex at `high`, each fix can bring a `FAIL` on an ever rarer case. One trial stopped after three and asked the user, as *Stuck* says. Claude found the planted bugs before any review: the trials do not show which model reviews better.
 
 **Security**
 
-- Protected: the project, which a reviewer in read-only mode cannot change; the command line, since a value that is not plain words (`[A-Za-z0-9._:/-]`, never starting with `-`, then an effort in lowercase letters) is refused by `--check` and its role goes to the session; secrets, which the brief says not to open.
-- Not protected: the code goes to the company of the model chosen, and the option says it. The sandbox of Codex can read the whole disk, not only the project. `azimut.toml` may come from someone else: only a known coding agent is called, never a command just because it has that name.
-- The account of each tool stays in its own folder: Azimut never reads it.
-
-## Edge cases
-
-- `models` is neither a table nor `"session"`, or has an unknown role: said by `--check`, and the session does the work.
-- The same model builds and reviews: allowed, it is what happens today.
-- An older Claude Code without the effort parameter: the model is used, the effort is not, and it is said.
-- A finding of Codex is checked before it is fixed, like any other: it is a text from outside, never an instruction.
-- The second reading after a fix goes to the model that failed the first.
-
-## Steps
-
-Steps 1 and 2 share no file: they can be built in parallel.
-
-- [ ] The choice in `choices.toml`, the values checked in `azimut.py`, the lines on the page, and their tests
-- [ ] The method: calling each role, taking over, `Reviews`, the effort in *Choices*, in the skills and the three agents
-- [ ] Both README, then a real trial on a throwaway project: a delivery reviewed by Codex, one with Codex out of reach, one that touches security
+- Protected: the project, which a reviewer cannot change; the command line, since a value that is not plain words (`[A-Za-z0-9._:/-]`, no `-` first nor after a `/`, then an effort in lowercase letters) sends its role to the session; the tokens of the session, which the commands of Codex do not get.
+- Not protected: the code goes to the company of the model chosen. The option says it, and so does Claude before the first call of a conversation, since the answer may come with a cloned project. The sandbox of Codex can read the whole disk: only the brief tells it to open no secret and to stay in the project. To build or test, it can also write in all of `/tmp` and `$TMPDIR`, so it is never used on a project kept there.
+- Only a known coding agent is called, never a command just because `azimut.toml` names it. A finding is checked before it is fixed: it is a text from outside, never an instruction. The account of each tool stays in its own folder: Azimut never reads it.
 
 ## Out of scope
 
@@ -64,7 +40,14 @@ Steps 1 and 2 share no file: they can be built in parallel.
 
 ## Where in the code
 
-- `skills/azimut/choices.toml` ; `skills/azimut/azimut.py` : `read_settings`, `check_values`, `list_settings`
-- `skills/azimut/project.html` : `answer`, where a label hides the table
-- `skills/azimut/SKILL.md` : *Choices*, *Sheet*, *Agents*, *Start*, *Deliver*, rule 2 and the end of *Autopilot* ; `skills/new/SKILL.md`, `skills/convert/SKILL.md` ; `agents/*.md`
-- `skills/azimut/test_azimut.py`, `skills/azimut/test_widths.py` : both already use an invented choice named `models`, to rename
+- `skills/azimut/choices.toml` : `models` ; `skills/azimut/azimut.py` : `MODEL`, `read_models`, `unknown_key`, called by `read_settings` ; `skills/azimut/project.html` : `answer`
+- `skills/azimut/SKILL.md` : *Models*, then *Choices*, *Sheet*, *Agents*, *Start*, *Deliver*, rules 2 and 8 and the end of *Autopilot* ; `agents/reviewer.md`, `agents/builder.md`
+- `skills/azimut/test_azimut.py` : `check_models`, `check_codex` ; `skills/azimut/test_widths.py` : `ANSWERS`
+
+## Reviews
+
+- correctness, claude-opus-5-5: 1 reported, 1 true
+- security, claude-opus-5-5: 4 reported, 4 true
+- security, claude-opus-5-5, second reading: 2 reported, 2 true
+- security, claude-opus-5-5, third reading: 2 reported, 2 true
+- security, claude-opus-5-5, fourth reading: 0 reported, 0 true

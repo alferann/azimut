@@ -78,6 +78,9 @@ CHOICES = Path(__file__).with_name("choices.toml")
 # bytes of azimut.toml: far more than its few lines, little enough that no TOML fills the
 # memory, and that Claude Code gives Claude all of it
 LIMIT = 8000
+ROLES = ("build", "test", "review")
+# "<model>" or "<model> <effort>". It ends up on a command line: no part of it is an option
+MODEL = re.compile(r"(?!-|\S*/-)[A-Za-z0-9._:/-]+( [a-z]+)?")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
 # commits that change nothing for the people who use the project
 IDLE = re.compile(r"(docs|test|ci|style)\b")
@@ -163,6 +166,47 @@ def same(one: Any, other: Any) -> bool:
     return one == other
 
 
+def unknown_key(name: str, table: str = "") -> tuple[str, str]:
+    """Return what is said of a key of azimut.toml that this Azimut does not know."""
+    # quoted unless it is a plain word: it may hold what a terminal would obey
+    key = table + (name if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name) else repr(name[:40]))  # fmt: skip
+    return both(
+        f"azimut.toml: {key} is not a setting of this version of Azimut, ignored",
+        f"azimut.toml : {key} n'est pas un réglage de cette version d'Azimut, ignoré",
+    )
+
+
+def read_models(value: Any) -> tuple[dict[str, str], list[tuple[str, str]]]:
+    """Return the model of each role, and the mistakes.
+
+    What is refused goes to the session, and is not repeated: Claude is told the mistakes.
+    """
+    models = dict.fromkeys(ROLES, "session")
+    if value == "session":
+        return models, []
+    if not isinstance(value, dict):
+        return models, [
+            both(
+                'azimut.toml: models must be "session" or a table, the session does all three roles',
+                "azimut.toml : models doit valoir \"session\" ou être une table, la session tient les trois rôles",
+            )
+        ]
+    problems = []
+    for role, model in value.items():
+        if role not in models:
+            problems.append(unknown_key(role, "models."))
+        elif isinstance(model, str) and MODEL.fullmatch(model):
+            models[role] = model
+        else:
+            problems.append(
+                both(
+                    f'azimut.toml: models.{role} must be a model, then its effort if any, like "opus high"; the session does it',
+                    f'azimut.toml : models.{role} doit être un modèle, puis son effort s\'il y en a un, comme "opus high" ; la session s\'en charge',
+                )
+            )
+    return models, problems
+
+
 def read_settings(
     root: Path,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[tuple[str, str]]]:
@@ -183,15 +227,11 @@ def read_settings(
     problems = []
     for name, value in settings.items():
         if name not in choices:
-            # quoted unless it is a plain word: it may hold what a terminal would obey
-            key = name if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name) else repr(name[:40])  # fmt: skip
-            problems.append(
-                both(
-                    f"azimut.toml: {key} is not a setting of this version of Azimut, ignored",
-                    f"azimut.toml : {key} n'est pas un réglage de cette version d'Azimut, ignoré",
-                )
-            )
+            problems.append(unknown_key(name))
             continue
+        if name == "models":
+            settings[name], mistakes = read_models(value)
+            problems += mistakes
         offered = [option["value"] for option in choices[name].get("option", [])]
         fits = choices[name].get("open") or any(same(value, o) for o in offered)
         if offered and not fits:
