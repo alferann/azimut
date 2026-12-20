@@ -2,8 +2,8 @@ import { defineRpc } from '@getpaseo/plugin'
 import { z } from 'zod'
 
 // What keeps the page from being shown. The app puts it into words, in its own language.
-const trouble = z.object({ problem: z.enum(['python', 'missing', 'broken', 'other']), detail: z.string() })
-const reading = z.union([z.object({ html: z.string() }), trouble])
+export const trouble = z.object({ problem: z.enum(['python', 'missing', 'broken', 'other']), detail: z.string() })
+export const reading = z.union([z.object({ html: z.string() }), trouble])
 const next = z.union([z.object({ command: z.string() }), trouble])
 export type Trouble = z.infer<typeof trouble>
 export type Reading = z.infer<typeof reading>
