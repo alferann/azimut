@@ -10,13 +10,13 @@ import { messages } from './messages'
 export function Badge({ workspaceId, host }: PluginWorkspaceRowBadgeItemProps) {
   const read = useRpc(badgesRpc)
   const { t } = useTranslation(messages)
-  const { data, refetch } = useFresh('badges', host, () => read({}))
+  const { data, askNow } = useFresh('badges', host, () => read({}))
 
   const badges = data && 'badges' in data ? data.badges : null
   const unknown = badges !== null && !(workspaceId in badges) // created since the last answer
   useEffect(() => {
-    if (unknown) void refetch({ cancelRefetch: false })
-  }, [unknown, refetch])
+    if (unknown) askNow()
+  }, [unknown])
 
   const badge = badges?.[workspaceId]
   if (!badge) return null

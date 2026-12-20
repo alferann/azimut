@@ -18,6 +18,7 @@ export function Projects({ theme, host, layout, navigation, client }: PluginScre
   const place = useRef<{ y: number }>(undefined)
 
   // The app learns of a workspace just created a moment after the machine: its tab waits for that
+  const presses = useRef(0)
   const [opening, setOpening] = useState<string | null>(null)
   const known = useWorkspace(opening ?? '', workspace => workspace.id) !== null
   useEffect(() => {
@@ -31,7 +32,13 @@ export function Projects({ theme, host, layout, navigation, client }: PluginScre
     const scrolled = scrollMessage.safeParse(message)
     if (scrolled.success) return void (place.current = scrolled.data.place)
     const project = openMessage.safeParse(message)
-    if (project.success) return void open({ folder: project.data.open }).then(({ workspaceId }) => setOpening(workspaceId), (failure: Error) => toast.error(failure.message))
+    if (project.success) {
+      const press = ++presses.current // pressed another one meanwhile: the last press wins
+      return void open({ folder: project.data.open }).then(
+        ({ workspaceId }) => press === presses.current && setOpening(workspaceId),
+        () => toast.error(t('unopened', { folder: project.data.open })),
+      )
+    }
     const pressed = commandMessage.safeParse(message)
     if (!pressed.success) return
     const { command } = pressed.data // no agent is on screen here

@@ -44,6 +44,7 @@ __GRAPHITE__
 const data = __DATA__;
 __JS__
 const ago = (iso) => {
+  if (Number.isNaN(time(iso))) return "–"; // git takes the year 100000
   const days = Math.round((time(data.today) - time(iso)) / 86400000);
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(...(days < 14 ? [-days, "day"] : days < 60 ? [-Math.round(days / 7), "week"] : [-Math.round(days / 30), "month"]));
 };
@@ -52,7 +53,7 @@ const task = (f, note) => el("div", "", { className: "task" }, mark(f),
 const row = (p) => {
   const of = (status) => p.features.filter((f) => f.status === status);
   const counted = [...of("done"), ...of("active"), ...of("planned")];
-  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + f.open, 0);
+  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + (f.ready || f.status !== "idea" && f.status !== "planned" ? f.open : 0), 0); // an idea waits for a discussion
   const notes = [
     open && `${plural(open, say("decision", "décision"))} ${say("to make", "à prendre")}`,
     review && `${review} ${say("to review", "à revoir")}`,
@@ -73,10 +74,12 @@ const row = (p) => {
     el("div", "", { className: "mono flag" }, ...notes.map((text) => el("div", text))),
     el("div", p.last ? ago(p.last) : "–", { className: "mono muted" }));
 };
+// One project that cannot be drawn is said so, the others still show
+const drawn = data.projects.flatMap((p) => { try { return [row(p)]; } catch (error) { data.broken.push(`${p.project}: ${error.message}`); return []; } });
 const active = data.projects.filter((p) => p.features.some((f) => f.status === "active")).length;
 $("summary").textContent = `${plural(data.projects.length, say("project", "projet"))} · ${active} ${say("with work in progress", active > 1 ? "avancent en ce moment" : "avance en ce moment")}`;
 $("rows").append(el("div", "", { className: "mono" }, ...[say("Project", "Projet"), say("Progress", "Avancement"), STATE.active, say("Next", "Ensuite"), say("To know", "À savoir"), say("Activity", "Activité")].map((text) => el("span", text))),
-  ...data.projects.map(row));
+  ...drawn);
 if (data.broken.length) {
   $("problems").hidden = false;
   $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((text) => el("li", text))));

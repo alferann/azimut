@@ -41,6 +41,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import webbrowser
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -64,7 +65,7 @@ IMAGES = {
     ".svg": "image/svg+xml",
 }
 MOVED = "Done by azimut.py --session"  # how a conversion is recognised afterwards
-STEP = re.compile(r"^\s*- \[([ xX])\] (.+)", re.MULTILINE)
+STEP = re.compile(r"^[ \t]*- \[([ xX])\] (.+)", re.MULTILINE)
 DECIDED = re.compile(
     r"^## (Decisions|Décisions|Decided alone|Décidé seul)", re.MULTILINE
 )
@@ -81,6 +82,10 @@ CHOICES = Path(__file__).with_name("choices.toml")
 # bytes of azimut.toml: far more than its few lines, little enough that no TOML fills the
 # memory, and that Claude Code gives Claude all of it
 LIMIT = 8000
+# bytes of roadmap.toml and of a sheet: twenty times the largest ones seen
+LARGEST = 5_000_000
+# seconds Paseo waits for one project, then for all of them: less than its plugin waits for us
+PATIENCE, DEADLINE = 8, 22
 ROLES = ("build", "test", "review")
 # "<model>" or "<model> <effort>". It ends up on a command line: no part of it is an option
 MODEL = re.compile(r"(?!-|\S*/-)[A-Za-z0-9._:/-]+( [a-z]+)?")
@@ -116,10 +121,24 @@ def read_theme() -> str:
 
 def read_toml(path: Path) -> dict[str, Any]:
     """Read a TOML file; one that is not in UTF-8 is a mistake like any other."""
+    return tomllib.loads(read_text(path))
+
+
+def read_text(path: Path) -> str:
+    """Read a file of the roadmap. A link may lead to a device that has no end."""
+    if not path.is_file():
+        raise tomllib.TOMLDecodeError(f"{path.name} is not a file")
+    with path.open("rb") as file:
+        content = file.read(LARGEST + 1)
+    if len(content) > LARGEST:
+        raise tomllib.TOMLDecodeError(f"{path.name} is longer than {LARGEST} bytes")
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return content.decode("utf-8").replace("\r\n", "\n")
     except UnicodeDecodeError as error:
-        raise tomllib.TOMLDecodeError("save the file in UTF-8") from error
+        wrong = "save the file in UTF-8"
+        if path.suffix == ".md":
+            wrong = f"roadmap/{path.name}: {wrong}"
+        raise tomllib.TOMLDecodeError(wrong) from error
 
 
 class Refused(ValueError):
@@ -334,10 +353,10 @@ def count_lines(root: Path, old: str, new: str) -> list[int]:
     return [added, removed]
 
 
-def read_releases(root: Path, main: str, lines: bool = True) -> list[dict[str, Any]]:
+def read_releases(root: Path, main: str, whole: bool = True) -> list[dict[str, Any]]:
     """List what reached main: its tags and merges, with the commits each brought.
 
-    Counting the lines of each release is most of the time spent: only its page shows them.
+    The lines of each release take long to count, and only the whole page shows them.
     """
     tags: dict[str, tuple[str, str]] = {}
     for record in git(
@@ -383,7 +402,7 @@ def read_releases(root: Path, main: str, lines: bool = True) -> list[dict[str, A
                     "subject": subject,
                     "tag": tag,
                     "note": note,
-                    "lines": count_lines(root, previous, sha) if lines else None,
+                    "lines": count_lines(root, previous, sha) if whole else None,
                     "shas": fresh,
                 }
             )
@@ -392,7 +411,7 @@ def read_releases(root: Path, main: str, lines: bool = True) -> list[dict[str, A
     return releases
 
 
-def read_history(root: Path, lines: bool = True) -> dict[str, Any]:
+def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
     """Read commits, releases and branches from git."""
     main, dev = find_ref(root, "main"), find_ref(root, "dev")
     ahead = [dev, *(["--not", main] if main else [])] if dev else []
@@ -426,7 +445,7 @@ def read_history(root: Path, lines: bool = True) -> dict[str, Any]:
         )
     return {
         "commits": commits,
-        "releases": read_releases(root, main, lines) if main else [],
+        "releases": read_releases(root, main, whole) if main else [],
         "branches": branches,
         "unmerged": (
             git(
@@ -782,11 +801,11 @@ def read_points(section: re.Pattern[str], text: str) -> list[str]:
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
-def read_sheet(root: Path, name: str) -> dict[str, Any]:
+def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
     """Read a feature's sheet, what it says is next or undecided, and its pictures."""
     folder = root / "roadmap"
     path = folder / f"{name}.md"
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    text = read_text(path) if path.exists() else ""
     steps = STEP.findall(text)
     alone = read_points(ALONE, text)
     # a choice of the project, written there by the autopilot, does not discuss the feature
@@ -799,7 +818,7 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
             "src": f"data:{IMAGES[image.suffix]};base64,"
             + base64.b64encode(image.read_bytes()).decode(),
         }
-        for image in sorted(folder.glob(f"{name}*"))
+        for image in (sorted(folder.glob(f"{name}*")) if whole else ())
         if image.suffix in IMAGES
         if image.stem == name or image.stem.startswith(f"{name}__")
     ]
@@ -814,10 +833,11 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
     }
 
 
-def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
+def build(root: Path, whole: bool = True) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found.
 
-    Without `lines`, quicker: enough for a summary, not for the page of the project.
+    Not `whole`, it is quicker, without the pictures nor the lines of the releases:
+    enough for a summary, not for the page of the project.
     """
     roadmap = read_toml(root / "roadmap.toml")
     features: list[dict[str, Any]] = roadmap.get("feature", [])
@@ -832,7 +852,7 @@ def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
-    history = read_history(root, lines)
+    history = read_history(root, whole)
     settings, pending, mistakes = read_settings(root)
     problems = [*mistakes, *check_git(root, history["branches"])]
     by_id: dict[str, dict[str, Any]] = {}
@@ -875,7 +895,7 @@ def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
                 )
             )
             feature["area"] = areas[0].get("id")
-        feature.update(read_sheet(root, name))
+        feature.update(read_sheet(root, name, whole))
     if (root / "roadmap").is_dir():
         for sheet in sorted((root / "roadmap").glob("*.md")):
             if sheet.stem not in by_id:
@@ -918,7 +938,7 @@ def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
 
         scopes = [name, *feature.get("scopes", [])]
         wild = [scope for scope in scopes if set("*?[") & set(scope)]
-        own = written_scopes & set(scopes)
+        own = written_scopes & (set(scopes) - set(wild))
         own |= {w for w in written_scopes if any(fnmatchcase(w, s) for s in wild)}
         feature["commits"] = [c for c in history["commits"] if c["scope"] in own]
         claimed.update(commit["sha"] for commit in feature["commits"])
@@ -997,8 +1017,8 @@ def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
         )
     data = {
         "lang": read_lang(),
-        "project": roadmap.get("project", root.name),
-        "summary": roadmap.get("summary", ""),
+        "project": str(roadmap.get("project", root.name)),
+        "summary": str(roadmap.get("summary", "")),
         "autopilot": read_autopilot(settings, roadmap),
         "settings": settings,
         "pending": pending,
@@ -1077,11 +1097,12 @@ def in_progress(summary: dict[str, Any]) -> list[dict[str, Any]]:
 def badge(summary: dict[str, Any]) -> dict[str, Any] | None:
     """Say the one thing a workspace shows in the sidebar of Paseo, None for nothing.
 
-    The feature of its branch speaks for it, else those of the project. A decision to make
-    comes before the steps done.
+    The feature of its branch speaks for it, even to say nothing; without one, those of the
+    project do. A decision to make comes before the steps done.
     """
     features = in_progress(summary)
-    features = [feature for feature in features if feature["here"]] or features
+    if any(feature["here"] for feature in summary["features"]):
+        features = [feature for feature in features if feature["here"]]
     if not features:
         return None
     waiting = next(filter(waits, features), None)
@@ -1245,16 +1266,6 @@ def cache_folder() -> Path:
     return cache
 
 
-def try_build(root: Path, lines: bool = True) -> tuple[dict[str, Any] | None, str]:
-    """Return the data of a project, or why it cannot be read: the others still show."""
-    try:
-        return build(root, lines)[0], ""
-    except subprocess.CalledProcessError as error:
-        return None, error.stderr.strip() or str(error)
-    except Exception as error:  # whatever is written in there, it is one project of many
-        return None, str(error) or type(error).__name__
-
-
 def render_all(
     projects: list[dict[str, Any]], others: list[str], broken: list[str]
 ) -> str:
@@ -1274,8 +1285,9 @@ def write_all(folder: Path) -> Path:
     projects, broken = [], []
     for path in sorted(folder.glob("*/roadmap.toml")):
         root = path.parent
-        data, error = try_build(root)
-        if data is None:
+        try:
+            data, _ = build(root)
+        except (tomllib.TOMLDecodeError, subprocess.CalledProcessError) as error:
             broken.append(f"{root.name}: {error}")
             continue
         write_page(root.name, render(data | {"index": True}))
@@ -1290,28 +1302,54 @@ def write_all(folder: Path) -> Path:
     return write_page("index", render_all(projects, others, broken))
 
 
+def read_apart(root: Path, deadline: float) -> dict[str, Any]:
+    """Return the summary of a project, or its error, read in a process of its own.
+
+    Anyone may have written it, and Paseo has it read without the user opening it: one that
+    takes for ever, or breaks what reads it, must not take the others with it.
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, __file__, str(root), "--json"],
+            check=False,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env=os.environ | {"PYTHONIOENCODING": "utf-8:replace"},
+            timeout=max(0.1, min(PATIENCE, deadline - time.monotonic())),
+        )
+        if not result.returncode:
+            return json.loads(result.stdout)
+        error = (result.stderr.strip().splitlines() or ["?"])[-1]
+        return {"error": error.removeprefix("roadmap.toml: ")[:500]}
+    except subprocess.TimeoutExpired:
+        say = speak(read_lang())
+        return {"error": say("takes too long to read", "trop long à lire")}
+    except (ValueError, RecursionError) as error:
+        return {"error": str(error)}
+
+
 def read_folders(folders: list[Path]) -> dict[Path, dict[str, Any] | None]:
     """Read the projects Paseo knows: a summary, an error, or None without a roadmap.
 
     A folder may be inside a project, and several may be in the same one: it is read once.
     """
+    deadline = time.monotonic() + DEADLINE
 
     def find_root(folder: Path) -> Path:
         try:
-            return Path(git(folder, "rev-parse", "--show-toplevel").strip())
-        except subprocess.CalledProcessError:
+            return Path(git(folder, "rev-parse", "--show-toplevel").rstrip("\n"))
+        except (subprocess.CalledProcessError, ValueError):
             return folder  # not in git, or gone
 
     def read(root: Path) -> dict[str, Any] | None:
         try:
-            if not (root / "roadmap.toml").exists():
-                return None
-        except OSError as error:  # a folder that may not be looked into
+            exists = os.path.lexists(root / "roadmap.toml")
+        except (OSError, ValueError) as error:
             return {"error": str(error)}
-        data, error = try_build(root, lines=False)
-        return {"error": error} if data is None else summarize(data)
+        return read_apart(root, deadline) if exists else None
 
-    # git does the work, in processes of its own: the threads only wait for it
     with ThreadPoolExecutor(4) as pool:
         roots = dict(zip(folders, pool.map(find_root, folders), strict=True))
         distinct = list(dict.fromkeys(roots.values()))
@@ -1378,6 +1416,7 @@ def main() -> int:
             return 0
 
     if args.folders is not None:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         if args.json:
             json.dump(read_badges(args.folders), sys.stdout, ensure_ascii=False)
         elif args.stdout:
@@ -1399,7 +1438,7 @@ def main() -> int:
         return 2
     if args.hook:
         return install_hook(root, speak(read_lang()))
-    data, problems = build(root, lines=not args.json)
+    data, problems = build(root, whole=not args.json)
     if args.list:
         for feature in data["features"]:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")
