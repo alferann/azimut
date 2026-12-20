@@ -11,6 +11,7 @@ import tomllib
 import unicodedata
 from pathlib import Path
 
+import azimut
 from azimut import (
     badge,
     build,
@@ -300,6 +301,94 @@ def check_folders(repo: Repo) -> None:
     assert "</script>" not in data
     assert json.loads(run("--json")) == {} and '"projects": []' in run("--stdout")
     assert ask(script, repo.root, "--folders", str(good)).returncode == 2
+
+
+def check_hostile_projects(repo: Repo) -> None:
+    """A cloned project may hold anything: in Paseo, the others still show, and soon."""
+    active = '[[feature]]\nid = "a"\ntitle = "A"\nstatus = "active"\n'
+    roots = {}
+    for name in ("good", "endless", "zero", "blank", "number", "nested", "bytes", "bracket"):
+        roots[name] = repo.root / name
+        (roots[name] / "roadmap").mkdir(parents=True)
+        (roots[name] / "roadmap.toml").write_text(active)
+        Repo(str(roots[name])).commit("chore: start")
+    for name, device in (("endless", "/dev/stdin"), ("zero", "/dev/zero")):
+        (roots[name] / "roadmap.toml").unlink()
+        (roots[name] / "roadmap.toml").symlink_to(device)
+    (roots["blank"] / "roadmap" / "a.md").write_text("\n" * 200_000)
+    for name, text in (("number", "0x" + "f" * 5000), ("nested", "1")):
+        key = "summary" + ".a" * 20_000 if name == "nested" else "summary"
+        (roots[name] / "roadmap.toml").write_text(f"{key} = {text}\n{active}")
+    (roots["bytes"] / "roadmap" / os.fsdecode(b"\xff.md")).write_text("x")
+    script = Path(__file__).with_name("azimut.py")
+    kept_open = os.pipe()  # as Paseo leaves it: a read of it never ends
+    for option in ("--json", "--stdout"):
+        told = subprocess.run(
+            [sys.executable, script, option, "--folders", *roots.values()],
+            check=True, stdin=kept_open[0], capture_output=True, encoding="utf-8", timeout=20,
+        ).stdout  # fmt: skip
+        if option == "--json":
+            shown = {Path(root).name for root, one in json.loads(told).items() if one}
+            assert shown == {"good", "blank", "bytes", "bracket"}, shown
+        else:
+            read = json.loads(told.split("const data = ", 1)[1].split(";\n", 1)[0])
+            broken = {line.split(":")[0] for line in read["broken"]}
+            assert broken == {"endless", "zero", "number", "nested"}, read["broken"]
+    for end in kept_open:
+        os.close(end)
+    # one that takes too long is given up, whatever it does
+    azimut.PATIENCE, patience = 0.01, azimut.PATIENCE
+    assert azimut.read_folders([roots["good"]]) == {
+        roots["good"]: {"error": "takes too long to read"}
+    }
+    azimut.PATIENCE = patience
+    # a pattern is not the name it looks like
+    (roots["bracket"] / "roadmap.toml").write_text(active + 'scopes = ["api[12]"]\n')
+    bracket = Repo(str(roots["bracket"]))
+    for scope in ("api[12]", "api1", "api3"):
+        bracket.commit(f"feat({scope}): x")
+    claimed = build(roots["bracket"])[0]["features"][0]["commits"]
+    assert [commit["scope"] for commit in claimed] == ["api1"]
+
+
+def check_badge_worktrees(repo: Repo) -> None:
+    """Two worktrees of a project each show their own branch, read in one go."""
+    (repo.root / "roadmap").mkdir()
+    (repo.root / "roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "active"\n'
+            for name in ("one", "two")
+        )
+    )
+    for name, ticks in (("one", "x  "), ("two", "xx ")):
+        steps = "".join(f"- [{tick}] step\n" for tick in ticks)
+        (repo.root / "roadmap" / f"{name}.md").write_text(f"## Steps\n{steps}")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    tree = repo.root / ".git" / "elsewhere"  # out of the files of the project
+    repo.git("worktree", "add", "-b", "feature/two", str(tree))
+    (tree / "roadmap" / "two.md").write_text("## Steps\n- [x] a\n- [x] b\n- [x] c\n")
+    script = Path(__file__).parent
+    result = ask(script, repo.root, "--json", "--folders", str(repo.root), str(tree))
+    assert json.loads(result.stdout) == {
+        str(repo.root): {"title": "one", "open": 0, "steps": [1, 3]},
+        str(tree): {"title": "two", "open": 0, "steps": [3, 3]},
+    }, result
+
+
+def check_badge_not_started(repo: Repo) -> None:
+    """On the branch of a feature not in progress, no other feature speaks for it."""
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\nid = "one"\ntitle = "One"\nstatus = "active"\n'
+        '[[feature]]\nid = "two"\ntitle = "Two"\nstatus = "planned"\n'
+    )
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/two")
+    told = badge(summarize(build(repo.root)[0]))
+    assert told is None, f"the workspace of two says {told}"
 
 
 def run_progress(repo: Repo, **env: str) -> str:
@@ -1393,6 +1482,9 @@ if __name__ == "__main__":
         check_all,
         check_badge,
         check_folders,
+        check_badge_worktrees,
+        check_badge_not_started,
+        check_hostile_projects,
         check_progress_start_and_end,
         check_progress_midway,
         check_progress_unmerged,
