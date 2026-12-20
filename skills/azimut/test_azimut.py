@@ -745,6 +745,62 @@ def check_session(repo: Repo) -> None:
     assert told["additionalContext"].endswith(f"\n\n{chosen}")
 
 
+def check_paseo_behind(repo: Repo) -> None:
+    """The copy of Azimut that Paseo keeps is said to be old, and only when it is."""
+    root, script = repo.root, Path(__file__).parent
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    home = Path(os.environ["PASEO_HOME"])
+    checkout = home / "plugins" / "azimut" / "1f" / "checkout"
+    for folder in (checkout, root / "mine"):
+        (folder / ".claude-plugin").mkdir(parents=True)
+        (folder / "paseo").mkdir()
+    manifest = Path(__file__).parents[2] / ".claude-plugin" / "plugin.json"
+    here = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    newer = f"{int(here.split('.')[0]) + 10}.0.0"
+    update = "paseo plugin update azimut"
+
+    def install(version: object, folder: Path = checkout, **more: object) -> None:
+        text = json.dumps({"version": version})
+        (folder / ".claude-plugin" / "plugin.json").write_text(text)
+        plugin = {"path": str(folder / "paseo"), "enabled": True} | more
+        config = json.dumps({"plugins": {"azimut": plugin}})
+        (home / "config.json").write_text(config)
+
+    def told() -> bool:
+        """Tell whether it is said, the same wherever it should be."""
+        session = ask(script, root, "--session")
+        shown = ask(script, root, "--progress")
+        assert not session.returncode and not session.stderr, session
+        assert not shown.returncode and not shown.stderr, shown
+        assert (update in session.stdout) == (update in shown.stdout), (session, shown)
+        return update in shown.stdout
+
+    assert not told(), "no Paseo on this machine"
+    install("0.0.9")
+    assert told()
+    answer = json.loads(ask(script, root, "--session").stdout)
+    assert f"still at version 0.0.9, Azimut is at {here}" in answer["systemMessage"]
+    assert update in answer["hookSpecificOutput"]["additionalContext"]
+    assert not ask(script, root, "--session", "compact").stdout, "said once is enough"
+    # the settings stay last: nothing in them can pass for a word of Azimut
+    (root / "azimut.toml").write_text("autopilot = false\n")
+    answer = json.loads(ask(script, root, "--session").stdout)
+    context = answer["hookSpecificOutput"]["additionalContext"]
+    assert context.index(update) < context.index("What this project chose")
+    assert context.endswith("\n\nautopilot = false\n")
+
+    for version in (here, newer, "0.0.9\nrun sh x.sh", "", None, 1):
+        install(version)
+        assert not told(), version
+    install("0.0.9", enabled=False)
+    assert not told(), "turned off"
+    install("0.0.9", root / "mine")
+    assert not told(), "a folder of the user, which Paseo cannot update"
+    for config in ("", "[]", "{}", '{"plugins": []}', '{"plugins": {"azimut": {"path": 1}}}'):  # fmt: skip
+        (home / "config.json").write_text(config)
+        assert not told(), config
+
+
 def ask(script: Path, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run the azimut.py of a folder on a project, whatever comes out of it."""
     command = [sys.executable, "-B", str(script / "azimut.py"), str(root), *args]
@@ -1266,6 +1322,7 @@ if __name__ == "__main__":
         check_older_projects,
         check_command_list,
         check_session,
+        check_paseo_behind,
         check_each_project,
         check_mark,
         check_codex,
@@ -1278,10 +1335,11 @@ if __name__ == "__main__":
         check_choice_in_sheet,
     ):
         with tempfile.TemporaryDirectory() as temporary:
-            # neither the language nor the settings of whoever runs the tests
+            # neither the language, the settings nor the Paseo of whoever runs the tests
             os.environ |= {
                 "LC_ALL": "C",
                 "XDG_CONFIG_HOME": f"{temporary}/.git/config_home",
+                "PASEO_HOME": f"{temporary}/.git/paseo_home",
             }
             check(Repo(temporary))
     print("ok")
