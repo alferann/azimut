@@ -1039,6 +1039,10 @@ def check_codex(repo: Repo) -> None:
     ):  # fmt: skip
         assert pair in pairs, (pair, args)
     assert args[0] == "exec" and args.count("-s") == 1, args
+    # nothing kept of the conversation, and an end before that of the Bash tool
+    assert "--ephemeral" in args and "| timeout 590 codex " in command, command
+    # Claude Code refuses sed on a file outside the project: the review went back to Claude
+    assert not re.search(r"\bsed\b", found[1]), "read the agent with cat"
     # MCP servers and rules, of the user or of the project, act outside the sandbox
     assert {"--ignore-user-config", "--ignore-rules"} <= set(args), args
     # the agent, then the brief, of which nothing is run
@@ -1046,6 +1050,11 @@ def check_codex(repo: Repo) -> None:
     assert given.endswith(brief) and not list(repo.root.rglob("gone")), given[-80:]
     # no answer: the reason is read, and the model if there is one
     assert "Not logged in" in call("", "Error: Not logged in", 1)
+    # without its brief, Codex would review with no angle and no word about the secrets
+    (work / "brief.md").unlink()
+    (work / "given").unlink()
+    call("PASS : fine\n", "model: gpt-9-x", 0)
+    assert not (work / "given").exists()
 
 
 def check_instructions(repo: Repo) -> None:
