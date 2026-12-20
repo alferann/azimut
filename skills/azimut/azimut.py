@@ -21,6 +21,8 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
        azimut.py [project] --session [compact]  (run by the plugin when a session
            starts, or when its conversation was compacted)
        azimut.py --all [folder of projects]
+       azimut.py --json|--stdout --folders <project>...  (run by the plugin of Paseo:
+           what each one shows in the sidebar, or the page of them all)
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
        azimut.py --autopilot on|off
@@ -41,6 +43,7 @@ import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -331,8 +334,11 @@ def count_lines(root: Path, old: str, new: str) -> list[int]:
     return [added, removed]
 
 
-def read_releases(root: Path, main: str) -> list[dict[str, Any]]:
-    """List what reached main: its tags and merges, with the commits each brought."""
+def read_releases(root: Path, main: str, lines: bool = True) -> list[dict[str, Any]]:
+    """List what reached main: its tags and merges, with the commits each brought.
+
+    Counting the lines of each release is most of the time spent: only its page shows them.
+    """
     tags: dict[str, tuple[str, str]] = {}
     for record in git(
         root,
@@ -377,7 +383,7 @@ def read_releases(root: Path, main: str) -> list[dict[str, Any]]:
                     "subject": subject,
                     "tag": tag,
                     "note": note,
-                    "lines": count_lines(root, previous, sha),
+                    "lines": count_lines(root, previous, sha) if lines else None,
                     "shas": fresh,
                 }
             )
@@ -386,7 +392,7 @@ def read_releases(root: Path, main: str) -> list[dict[str, Any]]:
     return releases
 
 
-def read_history(root: Path) -> dict[str, Any]:
+def read_history(root: Path, lines: bool = True) -> dict[str, Any]:
     """Read commits, releases and branches from git."""
     main, dev = find_ref(root, "main"), find_ref(root, "dev")
     ahead = [dev, *(["--not", main] if main else [])] if dev else []
@@ -420,7 +426,7 @@ def read_history(root: Path) -> dict[str, Any]:
         )
     return {
         "commits": commits,
-        "releases": read_releases(root, main) if main else [],
+        "releases": read_releases(root, main, lines) if main else [],
         "branches": branches,
         "unmerged": (
             git(
@@ -808,8 +814,11 @@ def read_sheet(root: Path, name: str) -> dict[str, Any]:
     }
 
 
-def build(root: Path) -> tuple[dict[str, Any], list[str]]:
-    """Merge roadmap.toml with git; return the page data and the problems found."""
+def build(root: Path, lines: bool = True) -> tuple[dict[str, Any], list[str]]:
+    """Merge roadmap.toml with git; return the page data and the problems found.
+
+    Without `lines`, quicker: enough for a summary, not for the page of the project.
+    """
     roadmap = read_toml(root / "roadmap.toml")
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
@@ -823,7 +832,7 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
-    history = read_history(root)
+    history = read_history(root, lines)
     settings, pending, mistakes = read_settings(root)
     problems = [*mistakes, *check_git(root, history["branches"])]
     by_id: dict[str, dict[str, Any]] = {}
@@ -888,6 +897,8 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
             owner[branch] = max(owners, key=len, default="")
 
     claimed: set[str] = set()
+    # thousands of commits, hundreds of features: each scope is compared once
+    written_scopes = {commit["scope"] for commit in history["commits"]}
     for name, feature in by_id.items():
         seen = {name}
         parent = feature.get("parent")
@@ -906,11 +917,10 @@ def build(root: Path) -> tuple[dict[str, Any], list[str]]:
             parent = by_id[parent].get("parent")
 
         scopes = [name, *feature.get("scopes", [])]
-        feature["commits"] = [
-            commit
-            for commit in history["commits"]
-            if any(fnmatchcase(commit["scope"], scope) for scope in scopes)
-        ]
+        wild = [scope for scope in scopes if set("*?[") & set(scope)]
+        own = written_scopes & set(scopes)
+        own |= {w for w in written_scopes if any(fnmatchcase(w, s) for s in wild)}
+        feature["commits"] = [c for c in history["commits"] if c["scope"] in own]
         claimed.update(commit["sha"] for commit in feature["commits"])
         feature["branches"] = [
             branch for branch, feature_id in owner.items() if feature_id == name
@@ -1062,6 +1072,25 @@ def in_progress(summary: dict[str, Any]) -> list[dict[str, Any]]:
         or (feature["status"] == "done" and feature["unmerged"])
     ]
     return sorted(features, key=lambda feature: not feature["here"])
+
+
+def badge(summary: dict[str, Any]) -> dict[str, Any] | None:
+    """Say the one thing a workspace shows in the sidebar of Paseo, None for nothing.
+
+    The feature of its branch speaks for it, else those of the project. A decision to make
+    comes before the steps done.
+    """
+    features = in_progress(summary)
+    features = [feature for feature in features if feature["here"]] or features
+    if not features:
+        return None
+    waiting = next(filter(waits, features), None)
+    feature = waiting or features[0]
+    return {
+        "title": feature["title"],
+        "open": feature["open"] if waiting else 0,
+        "steps": feature["steps"],
+    }
 
 
 def suggest(summary: dict[str, Any]) -> str:
@@ -1216,34 +1245,99 @@ def cache_folder() -> Path:
     return cache
 
 
+def try_build(root: Path, lines: bool = True) -> tuple[dict[str, Any] | None, str]:
+    """Return the data of a project, or why it cannot be read: the others still show."""
+    try:
+        return build(root, lines)[0], ""
+    except subprocess.CalledProcessError as error:
+        return None, error.stderr.strip() or str(error)
+    except Exception as error:  # whatever is written in there, it is one project of many
+        return None, str(error) or type(error).__name__
+
+
+def render_all(
+    projects: list[dict[str, Any]], others: list[str], broken: list[str]
+) -> str:
+    """Return the page that gathers projects, the last one worked on first."""
+    everything = {
+        "lang": read_lang(),
+        "today": dt.date.today(),
+        "projects": sorted(projects, key=lambda p: p["last"] or "", reverse=True),
+        "others": sorted(others),
+        "broken": broken,
+    }
+    return render(everything, "projects.html")
+
+
 def write_all(folder: Path) -> Path:
     """Write the page of every project of a folder, and the one that gathers them."""
     projects, broken = [], []
     for path in sorted(folder.glob("*/roadmap.toml")):
         root = path.parent
-        try:
-            data, _ = build(root)
-        except (tomllib.TOMLDecodeError, subprocess.CalledProcessError) as error:
+        data, error = try_build(root)
+        if data is None:
             broken.append(f"{root.name}: {error}")
             continue
         write_page(root.name, render(data | {"index": True}))
         projects.append(summarize(data) | {"page": f"{root.name}.html"})
-    projects.sort(key=lambda project: project["last"] or "", reverse=True)
-    others = sorted(
+    others = [
         path.parent.name
         for path in folder.glob("*/.git")
         if not (path.parent / "roadmap.toml").exists()
-    )
+    ]
     for problem in broken:
         print(f"! {problem}", file=sys.stderr)
-    everything = {
-        "lang": read_lang(),
-        "today": dt.date.today(),
-        "projects": projects,
-        "others": others,
-        "broken": broken,
+    return write_page("index", render_all(projects, others, broken))
+
+
+def read_folders(folders: list[Path]) -> dict[Path, dict[str, Any] | None]:
+    """Read the projects Paseo knows: a summary, an error, or None without a roadmap.
+
+    A folder may be inside a project, and several may be in the same one: it is read once.
+    """
+
+    def find_root(folder: Path) -> Path:
+        try:
+            return Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        except subprocess.CalledProcessError:
+            return folder  # not in git, or gone
+
+    def read(root: Path) -> dict[str, Any] | None:
+        try:
+            if not (root / "roadmap.toml").exists():
+                return None
+        except OSError as error:  # a folder that may not be looked into
+            return {"error": str(error)}
+        data, error = try_build(root, lines=False)
+        return {"error": error} if data is None else summarize(data)
+
+    # git does the work, in processes of its own: the threads only wait for it
+    with ThreadPoolExecutor(4) as pool:
+        roots = dict(zip(folders, pool.map(find_root, folders), strict=True))
+        distinct = list(dict.fromkeys(roots.values()))
+        found = dict(zip(distinct, pool.map(read, distinct), strict=True))
+    return {folder: found[root] for folder, root in roots.items()}
+
+
+def read_badges(folders: list[Path]) -> dict[str, dict[str, Any] | None]:
+    """Return what each workspace shows; one that cannot be read shows nothing."""
+    return {
+        str(folder): None if summary is None or "error" in summary else badge(summary)
+        for folder, summary in read_folders(folders).items()
     }
-    return write_page("index", render(everything, "projects.html"))
+
+
+def render_folders(folders: list[Path]) -> str:
+    """Return the page of the projects Paseo knows, each one named by its folder."""
+    projects, others, broken = [], [], []
+    for folder, summary in read_folders(folders).items():
+        if summary is None:
+            others += [folder.name] if folder.is_dir() else []
+        elif "error" in summary:
+            broken.append(f"{folder.name}: {summary['error']}")
+        else:
+            projects.append(summary | {"folder": str(folder)})
+    return render_all(projects, others, broken)
 
 
 def show(page: Path, quiet: bool) -> int:
@@ -1268,6 +1362,7 @@ def main() -> int:
     mode.add_argument("--all", action="store_true", help="all projects of a folder")
     mode.add_argument("--stdout", action="store_true", help="print the page")
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
+    parser.add_argument("--folders", nargs="*", type=Path, help="for Paseo: these projects, with --json or --stdout")  # fmt: skip
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
     mode.add_argument("--theme", choices=THEMES, help="set the look of the pages")
     mode.add_argument("--session", nargs="?", const="start", choices=("start", "compact"), help="for the plugin's hook")  # fmt: skip
@@ -1282,6 +1377,14 @@ def main() -> int:
             print(setting(name))
             return 0
 
+    if args.folders is not None:
+        if args.json:
+            json.dump(read_badges(args.folders), sys.stdout, ensure_ascii=False)
+        elif args.stdout:
+            sys.stdout.write(render_folders(args.folders))
+        else:
+            parser.error("--folders needs --json or --stdout")
+        return 0
     if args.session:
         start_session(args.project, args.session == "compact")
         return 0
@@ -1296,7 +1399,7 @@ def main() -> int:
         return 2
     if args.hook:
         return install_hook(root, speak(read_lang()))
-    data, problems = build(root)
+    data, problems = build(root, lines=not args.json)
     if args.list:
         for feature in data["features"]:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")

@@ -12,6 +12,7 @@ import unicodedata
 from pathlib import Path
 
 from azimut import (
+    badge,
     build,
     install_hook,
     progress,
@@ -222,6 +223,83 @@ def check_all(repo: Repo) -> None:
     assert "latin: save the file in UTF-8" in page and '"shape: write [[' in page
     assert "number: write id = 3 in quotes" in page
     assert (repo.root / "cache" / "azimut" / "good.html").exists()
+
+
+def check_badge(repo: Repo) -> None:
+    """The sidebar of Paseo says one thing: a decision to make, then the steps done."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+    (repo.root / "roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+            for name, status in (("early", "idea"), ("one", "active"), ("two", "active"), ("old", "done"))
+        )
+    )  # fmt: skip
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+
+    def told() -> dict[str, object] | None:
+        return badge(summarize(build(repo.root)[0]))
+
+    question, steps = "## To decide\n- Which?\n", "## Steps\n- [x] a\n- [ ] b\n"
+    (sheets / "early.md").write_text(question)  # not discussed yet: nothing waits
+    assert told() == {"title": "one", "open": 0, "steps": [0, 0]}
+    (sheets / "one.md").write_text(steps)
+    assert told() == {"title": "one", "open": 0, "steps": [1, 2]}
+    (sheets / "two.md").write_text(question + steps)
+    assert told() == {"title": "two", "open": 1, "steps": [1, 2]}, "it waits for me"
+    # the feature of the branch speaks for its workspace, whatever the others wait for
+    repo.git("checkout", "-b", "feature/one")
+    assert told() == {"title": "one", "open": 0, "steps": [1, 2]}
+    repo.git("checkout", "-b", "fix/old_detail")
+    repo.commit("fix(old): again")
+    assert told() == {"title": "old", "open": 0, "steps": [0, 0]}, "not merged"
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\nid = "early"\ntitle = "Early"\nstatus = "idea"\n'
+    )
+    assert told() is None, "nothing in progress"
+
+
+def check_folders(repo: Repo) -> None:
+    """Paseo asks for all its projects at once: none keeps the others from showing."""
+    active = '[[feature]]\nid = "a"\ntitle = "Été </script>"\nstatus = "active"\n'
+    texts = {
+        "good": active,
+        "bad": "not toml",
+        "odd": '[[feature]]\nid = "a"\ntitle = "A"\nscopes = 3\n',
+        "none": "",
+    }
+    for name, text in texts.items():
+        (repo.root / name / "inside").mkdir(parents=True)
+        Repo(str(repo.root / name)).commit("chore: start")
+        if text:
+            (repo.root / name / "roadmap.toml").write_text(text)
+    good = repo.root / "good"
+    folders = [good, good / "inside", *(repo.root / name for name in ("bad", "odd", "none", "gone"))]  # fmt: skip
+    script = Path(__file__).parent
+
+    def run(option: str, *given: Path) -> str:
+        result = ask(script, repo.root, option, "--folders", *map(str, given))
+        assert not result.returncode and not result.stderr, result.stderr
+        return result.stdout
+
+    told = json.loads(run("--json", *folders))
+    one = {"title": "Été </script>", "open": 0, "steps": [0, 0]}
+    assert told == {str(f): one if f in folders[:2] else None for f in folders}, told
+    with tempfile.TemporaryDirectory() as plain:  # a roadmap, without git
+        (Path(plain) / "roadmap.toml").write_text(active)
+        page = run("--stdout", *folders[:1], *folders[2:], Path(plain))
+    data = page.split("const data = ", 1)[1].split(";\n", 1)[0]
+    read = json.loads(data)
+    assert [project["folder"] for project in read["projects"]] == [str(good)]
+    assert read["others"] == ["none"], "a folder that is gone is not a project"
+    broken = [line.split(": ", 1) for line in read["broken"]]
+    assert [name for name, _ in broken] == ["bad", "odd", Path(plain).name]
+    assert "not a git repository" in broken[2][1]
+    assert "</script>" not in data
+    assert json.loads(run("--json")) == {} and '"projects": []' in run("--stdout")
+    assert ask(script, repo.root, "--folders", str(good)).returncode == 2
 
 
 def run_progress(repo: Repo, **env: str) -> str:
@@ -1313,6 +1391,8 @@ if __name__ == "__main__":
         check_rules,
         check_foreign_hook,
         check_all,
+        check_badge,
+        check_folders,
         check_progress_start_and_end,
         check_progress_midway,
         check_progress_unmerged,

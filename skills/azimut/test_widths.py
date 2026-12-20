@@ -74,7 +74,7 @@ ANSWERS = [
 
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, gathered = __GATHERED__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -125,6 +125,15 @@ async function probe() {
     }
     doc.getElementById("help").click();
     measure(doc, at("commands"));
+    node.remove();
+  }
+  // The page of all projects: the same rules, and in Paseo a row says which project was pressed
+  for (const [look, html] of Object.entries(gathered)) for (const width of widths) {
+    const node = await frame(html, width), doc = node.contentDocument, at = `${look} ${width}${touch ? " touch" : ""} all projects`;
+    if (doc.querySelectorAll("#rows a").length !== 3) bad.add(`${at}: ${doc.querySelectorAll("#rows a").length} projects`);
+    measure(doc, at);
+    doc.getElementById("help").click();
+    measure(doc, `${at}, commands`);
     node.remove();
   }
   // New in Azimut and the settings: each azimut.toml gives the box and the section it should
@@ -185,6 +194,20 @@ async function probe() {
   await wait(100);
   if (JSON.stringify(where(again.contentDocument)) !== JSON.stringify(left)) bad.add(`in Paseo: loaded again at ${JSON.stringify(where(again.contentDocument))}, the reader was at ${JSON.stringify(left)}`);
   again.remove();
+  said.length = 0;
+  const inside = (y) => Object.values(gathered)[0].replace("<html ", `<html data-paseo-platform="web" data-place="{&quot;y&quot;:${y}}" `);
+  const list = await frame(inside(0), 390);
+  await frames(list.contentDocument);
+  list.contentDocument.querySelectorAll("#rows a")[1].click();
+  list.contentWindow.scrollTo(0, 120);
+  await wait(400);
+  if (said.find((message) => message.open)?.open !== "/projects/second") bad.add(`in Paseo: the project pressed is not said, ${JSON.stringify(said)}`);
+  if (said.findLast((message) => message.place)?.place.y !== 120) bad.add(`in Paseo: all projects do not say where the reader is, ${JSON.stringify(said)}`);
+  list.remove();
+  const listed = await frame(inside(120), 390);
+  await frames(listed.contentDocument);
+  if (listed.contentWindow.scrollY !== 120) bad.add(`in Paseo: all projects loaded again at ${listed.contentWindow.scrollY}`);
+  listed.remove();
   // The frame of Paseo is sandboxed: it may have no size yet while the page is read, and only the page itself can say where it is
   const closed = document.createElement("iframe"), tells = `<script>addEventListener("message", () => parent.postMessage({ where: (${where})(document) }, "*"))<\\/script>`;
   closed.sandbox = "allow-scripts";
@@ -287,27 +310,34 @@ def answered(root: Path, data: dict[str, object]) -> list[list[str | None]]:
     return cases
 
 
-def looks(data: dict[str, object]) -> dict[str, str]:
-    """Return the page in each theme, in the language with the longest words."""
-    pages = {}
-    setting("theme").parent.mkdir(parents=True)
+def looks(data: dict[str, object]) -> tuple[dict[str, str], dict[str, str]]:
+    """Return both pages in each theme, in the language with the longest words."""
+    pages, gathered = {}, {}
+    setting("lang").parent.mkdir(parents=True)
+    setting("lang").write_text("fr")
+    projects = [
+        azimut.summarize(data) | {"folder": f"/projects/{name}", "last": last}
+        for name, last in (("third", None), ("first", "2026-03-02"), ("second", "2026-02-03"))
+    ]  # fmt: skip
     for theme in ("neon", "graphite"):
         setting("theme").write_text(theme)
         pages[theme] = render(data | {"lang": "fr"})
-    return pages
+        gathered[theme] = azimut.render_all(projects, [WORD, LONG], [f"{WORD}: {LONG}"])
+    setting("lang").unlink()
+    return pages, gathered
 
 
 def run(
     chrome: str,
     folder: Path,
-    pages: dict[str, str],
+    pages: tuple[dict[str, str], dict[str, str]],
     answers: list[list[str | None]],
     touch: bool,
 ) -> list[str]:
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    for mark, value in (("__PAGES__", pages), ("__ANSWERS__", answers)):
+    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers)):  # fmt: skip
         html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 

@@ -18,6 +18,7 @@ __CSS__
 #rows .cells i { max-width: 22px; height: 8px; box-shadow: none; }
 .task { display: flex; gap: 6px; }
 .task + .task { margin-top: 8px; }
+.task > div { min-width: 0; }
 .mark { width: 14px; flex: none; text-align: center; color: var(--ink-2); }
 .mark.active { color: var(--active); }
 .flag { color: var(--review); }
@@ -25,7 +26,9 @@ __CSS__
   body { padding: 14px; }
   #rows > :first-child { display: none; }
   #rows > * { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #rows .cap { display: block; margin: 0 0 4px; font: 12px var(--label); color: var(--ink-2); } /* in place of the names of the columns */
 }
+@media (max-width: 520px) { #rows > * { padding-inline: 14px; } }
 __GRAPHITE__
 </style>
 </head>
@@ -57,7 +60,11 @@ const row = (p) => {
     p.uncommitted && `${plural(p.uncommitted, say("file", "fichier"))} ${say("not committed", p.uncommitted > 1 ? "non commités" : "non commité")}`,
     p.problems.length && `${p.problems.length} ${say("to put right", "à remettre en ordre")}`,
   ].filter(Boolean);
-  return el("a", "", { href: p.page + choices },
+  // Paseo refuses to navigate: the plugin opens the workspace of the project
+  const press = inPaseo
+    ? { href: "#", onclick: (event) => { event.preventDefault(); parent.postMessage({ open: p.folder }, "*"); } }
+    : { href: p.page + choices };
+  return el("a", "", press,
     el("div", "", {}, el("h3", p.project), el("div", p.summary, { className: "sub" })),
     el("div", "", {}, el("div", "", { className: "cells" }, ...counted.map((f) => el("i", "", { className: f.status }))),
       el("div", "", { className: "mono muted" }, score(of("done").length, counted.length), p.version ? ` · ${p.version}` : "")),
@@ -74,6 +81,17 @@ if (data.broken.length) {
   $("problems").hidden = false;
   $("problems").append(el("strong", say("Could not be read", "Illisibles")), el("ul", "", {}, ...data.broken.map((text) => el("li", text))));
 }
+// Loaded again when a project changes: it tells the plugin where the reader is, and starts from there
+const comeBack = () => {
+  if (!innerHeight) return requestAnimationFrame(comeBack); // the frame may have no size yet
+  let telling;
+  scrollTo(0, JSON.parse(root.dataset.place ?? "{}").y ?? 0);
+  addEventListener("scroll", () => {
+    clearTimeout(telling);
+    telling = setTimeout(() => parent.postMessage({ place: { y: scrollY } }, "*"), 150);
+  });
+};
+if (inPaseo) requestAnimationFrame(comeBack);
 if (data.others.length) $("others").textContent = `${say("Without a roadmap:", "Sans roadmap :")} ${data.others.join(", ")}`;
 </script>
 </body>
