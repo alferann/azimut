@@ -29,6 +29,12 @@ paseo plugin install github:alferann/azimut:paseo
 
 Like every Paseo plugin, it runs without a sandbox, with your rights. This one only reads your projects. It needs git and Python on that machine too.
 
+Paseo keeps its own copy of Azimut: updating the plugin of Claude Code leaves it as it is. Azimut tells you when the tab is behind; then, on that machine:
+
+```bash
+paseo plugin update azimut
+```
+
 ## Commands
 
 | Command | What it does |
