@@ -45,7 +45,7 @@
 ## Out of scope
 
 - Which model plays each role: `model_roles`.
-- Two features at the same time: `paseo_worktree`.
+- Two features at the same time.
 
 ## Where in the code
 

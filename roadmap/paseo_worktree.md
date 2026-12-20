@@ -15,13 +15,10 @@
 
 ## Decisions
 
+- **Dropped on 2026-12-20, before any code was written**, by the user. What follows is what had been planned.
 - **Paseo creates the worktree**, not Azimut: it already lists, archives and cleans them.
 - **The merge happens where `dev` is checked out**: git refuses the same branch in two worktrees. `/azimut deliver` finds that folder and merges there, if it is clean; otherwise it says what to commit first.
 - **The page reads the status of a feature from its own branch** when it has one: `status = "active"` is written there, not on `dev`.
-
-## To decide
-
-- Files ignored by git (`CLAUDE.md`, `.env`) are missing from a new worktree. Paseo has a `worktree-include` plugin that copies them: rely on it, or warn only?
 
 ## Where in the code
 

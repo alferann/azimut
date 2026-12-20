@@ -159,7 +159,7 @@ parent = "paseo"
 id = "paseo_worktree"
 title = "One feature, one workspace"
 area = "work"
-status = "planned"
+status = "retired"
 goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
 
