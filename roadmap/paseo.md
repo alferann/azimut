@@ -62,14 +62,13 @@
 
 ## Out of scope
 
-- All projects and the badge in the sidebar: `paseo_projects`.
 - The public registry of Paseo plugins: once it has been used for a while.
 
 ## Where in the code
 
 - `skills/azimut/common.css`, `project.html` : widths, `drawTimeline`, `tell` and `start` for the place; `common.js` : `copier`, `choose`
 - `skills/azimut/test_widths.py` : opens the page in Chrome at every width, with a mouse and a finger, then as Paseo would
-- `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab and its refresh; `messages.ts` : its texts
+- `paseo/server/page.ts` : finds and runs `azimut.py`, tells the problems apart; `paseo/client/panel.tsx` : the tab and its refresh; `page.tsx` : the frame; `messages.ts` : its texts
 - `skills/azimut/azimut.py` : `paseo_behind` compares the two copies
 - `paseo/client/prompt.ts` : the agent on screen, the command written, what the page may say; `paseo/index.client.tsx` : the search entry
 - `paseo/client/look.ts` : the Paseo theme, the chosen language; `look.test.ts` : its contrast in each theme of Paseo; `shared/look.ts` : the choice, kept on the device
