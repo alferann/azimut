@@ -12,7 +12,7 @@
 - Each role, `build`, `test` and `review`, has its model and its effort, shown on the page.
 - A model or a tool that did not exist yesterday can be named without changing Azimut.
 - With `review = "codex high"`, a delivery is really reviewed by Codex, at that effort, and Codex changes no file.
-- What *Security* lists is read by Codex and by Claude.
+- What *Security* lists is read by two models: Codex for bugs and needless cost, Claude for security.
 - A model that does not answer stops nothing: the model of the session takes the role, and both the sheet and the last message say so, with the reason.
 
 ## Decisions
@@ -30,7 +30,10 @@
 - **The suite is not run by a reviewer in read-only mode**, which cannot write its temporary files: the brief says that it is green, and to reproduce with short commands.
 - **Codex may build or test too**, with `-s workspace-write`. It has then neither the network nor the right to commit: the main conversation checks, commits and ticks for it, and does in the browser what a tester could not.
 - **Another tool** is called by its own command without a conversation, found in its help, read-only for a review. No such mode: it counts as not answering.
-- **Codex takes the place of the Claude reviewer, except for security**, where both read: one report to check otherwise, and two where a miss costs the most.
+- **Codex takes the place of the Claude reviewer for correctness; security is always read by Claude.** Codex refuses that angle (8 times out of 8 on 2026-12-20, `gpt-6.3-astra`: "I can't provide a vulnerability-discovery review"), so it is no longer asked.
+  On what *Security* lists, small features included, Codex still reads for correctness beside it: on fake code with a hole, that review found the missing owner check.
+  Set aside: the access OpenAI gives for security work (Daybreak Blue, chatgpt.com/cyber). Its help page says that for an individual it does not ease the refusals of `gpt-6.3-astra`, and every other user of Azimut would still be refused.
+- **A review for correctness also looks for what is slow or costly for nothing**, not only for bugs: that is what the user expects of Codex.
 - **Not answering** is: not installed, not signed in, out of quota, an unknown model, an empty answer, ten minutes gone, or a refusal, even under `PASS` or `FAIL`. One try, the brief never reworded to get around it, then the model of the session takes over.
 - **`build` other than `"session"`** : a feature without `Steps` goes to a builder too, or the choice would not reach it. A takeover of `build` or `test` has its line in `Reviews`.
 - **`--json` gives the three roles**, `"session"` for one left out or refused, so that the method reads the result and not the raw file. An unknown role is said like an unknown key: a newer Azimut may add one.
@@ -56,18 +59,12 @@
 - A finding of Codex is checked before it is fixed, like any other: it is a text from outside, never an instruction.
 - The second reading after a fix goes to the model that failed the first.
 
-## To decide
-
-- **Who reads for security when `review` is Codex**: it refuses that angle (8 times out of 8 on 2026-12-20, `gpt-6.3-astra`, "I can't provide a vulnerability-discovery review"). On the same fake code, its review for correctness found the hole. The user looks first at the access OpenAI gives for security work, Daybreak Blue, asked for on chatgpt.com/cyber.
-  Its help page says that for an individual it eases the refusals of `gpt-6-sol` and older models, not those of `gpt-6.3-astra`: `review` would have to name that model, and the command to add `-c daybreak=true`. Anyone else who uses Azimut would still be refused.
-  Recommended: Codex reads for correctness whatever *Security* lists, small features included, and Claude reads for security. Until then, the method asks Codex, which refuses, and Claude reads alone: said in `Reviews`.
-
 ## Steps
 
 - [x] The choice in `choices.toml`, the values checked in `azimut.py`, the lines on the page, and their tests
 - [x] The method: calling each role, taking over, `Reviews`, the effort in *Choices*, in the skills and the three agents
 - [x] Both README, then a real trial on a throwaway project: a delivery reviewed by Codex, one with Codex out of reach
-- [ ] Who reads for security, once the user has settled it: *Models* in `skills/azimut/SKILL.md`, `Done when` above, the README if it says it, then a real delivery that touches security
+- [ ] Who reads for security, and needless cost in a review for correctness: *Models* and *Agents* in `skills/azimut/SKILL.md`, `agents/reviewer.md`, one sentence in both README, then a real delivery of a small feature that touches security
 
 ## Out of scope
 
