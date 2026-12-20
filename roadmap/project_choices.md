@@ -49,3 +49,8 @@
 - `skills/azimut/project.html` : `#news` (the box) and `#settings`, as text only ; `paseo/client/look.ts` : the box in the theme of Paseo
 - `skills/azimut/SKILL.md` : *Choices* (`/azimut choices`), rule 2 of *Autopilot* and its review ; `skills/new/SKILL.md`, `skills/convert/SKILL.md` : asked at once ; `skills/progress/SKILL.md`
 - `skills/azimut/test_azimut.py` : `check_choices`, `check_session`, `check_hostile_settings`, `check_older_projects`, and their neighbours ; `skills/azimut/test_widths.py` : `ANSWERS`
+
+## Reviews
+
+- correctness, codex/gpt-6.3-astra high, of the fix of the limits: 0 reported, 0 true
+- security, claude-opus-5-5, of the fix of the limits: 0 reported, 0 true
