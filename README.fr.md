@@ -27,7 +27,7 @@ Avec [Paseo](https://paseo.sh) (0.21.5 ou plus récent), la page est aussi un on
 paseo plugin install github:alferann/azimut:paseo
 ```
 
-Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci ne fait que lire tes projets. Il lui faut aussi git et Python sur cette machine.
+Comme tout plugin Paseo, il tourne sans bac à sable, avec tes droits. Celui-ci ne fait que lire tes projets, ceux que Paseo connaît sur cette machine. Il lui faut aussi git et Python sur cette machine.
 
 Paseo garde sa propre copie d'Azimut : mettre à jour le plugin de Claude Code ne la change pas. Azimut te prévient quand l'onglet est en retard ; alors, sur cette machine :
 
@@ -105,6 +105,10 @@ Les images sont en anglais, mais l'interface existe aussi en français.
 
 **Dans Paseo**, l'onglet **Azimut** montre la même page, en onglet, dans le panneau latéral ou sur un téléphone, aux couleurs de Paseo. Un clic sur une commande l'écrit dans l'invite de l'agent à l'écran, sans l'envoyer, et la page suit le travail sans te
 faire perdre ta place. Après un `/clear`, *Azimut : commande suivante*, dans la recherche (`Ctrl+K`), écrit celle qui vient ensuite.
+
+Dans la barre latérale, chaque workspace montre où en est sa feature : `2/5` étapes, ou un avertissement quand une décision t'attend. **Azimut**, en haut, liste tous les projets que Paseo connaît sur la machine ; un clic ouvre le workspace du projet.
+
+![Tous les projets dans Paseo](roadmap/paseo_projects.webp)
 
 ## Ce qui est écrit dans ton projet
 

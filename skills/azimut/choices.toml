@@ -25,6 +25,7 @@
 # The features that ask nothing of older projects. Above the first [[choice]], or TOML puts it in that choice.
 asks_nothing = [
   "project_choices", # no answer is needed to go on as before, and autopilot is still read in roadmap.toml
+  "paseo_projects", # a badge and a page in Paseo, for whoever has its plugin
 ]
 
 [[choice]]

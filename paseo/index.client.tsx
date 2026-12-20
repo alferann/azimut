@@ -1,7 +1,10 @@
-import type { PluginClientContext, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
+import type { PluginClientContext, PluginScreenProps, PluginSidebarItemProps, PluginWorkspacePanelProps } from '@getpaseo/plugin/client'
+import { SidebarRow } from '@getpaseo/plugin/client/ui'
 
+import { Badge } from './client/badge'
 import { messages } from './client/messages'
 import { Panel } from './client/panel'
+import { Projects } from './client/projects'
 import { write } from './client/prompt'
 import { nextRpc } from './shared/page'
 
@@ -14,6 +17,16 @@ export default function contribute(client: PluginClientContext) {
     minWidth: 280,
     Component: (props: PluginWorkspacePanelProps) => <Panel {...props} client={client} />,
   })
+  // All projects, from the top of the sidebar, and where each workspace stands on its row
+  client.addScreen({ id: 'projects', title: 'Azimut', Component: (props: PluginScreenProps) => <Projects {...props} client={client} /> })
+  client.addSidebarHeaderItem({
+    id: 'projects',
+    title: 'Azimut',
+    Component: ({ currentScreen, openScreen }: PluginSidebarItemProps) => (
+      <SidebarRow icon="Compass" active={currentScreen?.screenId === 'projects'} onPress={() => openScreen({ screenId: 'projects' })} />
+    ),
+  })
+  client.addWorkspaceRowBadgeItem({ id: 'state', title: 'Azimut', icon: 'Compass', Component: Badge })
   // The way back in after a /clear, without opening the tab
   client.addCommandCenterItem({
     id: 'next',

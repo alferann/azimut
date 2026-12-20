@@ -18,9 +18,9 @@ export async function findScript(): Promise<string> {
   return join(folder, '..', 'skills', 'azimut', 'azimut.py')
 }
 
-async function azimut(script: string, project: string, option: string): Promise<{ out: string } | Trouble> {
+export async function azimut(script: string, ...args: string[]): Promise<{ out: string } | Trouble> {
   try {
-    const { stdout } = await run('python3', [script, project, option], {
+    const { stdout } = await run('python3', [script, ...args], {
       // LANGUAGE: git's messages, recognized below; not the language of the page.
       // GIT_OPTIONAL_LOCKS: git status would lock the index, and the agent may be committing
       env: { ...process.env, LANGUAGE: 'en', GIT_OPTIONAL_LOCKS: '0' },
