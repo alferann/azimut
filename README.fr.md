@@ -75,7 +75,7 @@ vraies clés ou le vrai argent t'attendent toujours. C'est une première version
 Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` dans `azimut.toml` pour un projet (`false` en protège un ; en haut de `roadmap.toml`, son ancienne place, il marche toujours). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
-**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
+**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. Codex le lit tel quel ; `CLAUDE.md` et `GEMINI.md` tiennent en une ligne qui pointe vers lui, pour que Claude Code et Gemini CLI le lisent dans tous les cas. Si un `CLAUDE.md` contient encore des consignes, il est renommé au début d'une session, dans un commit à part, puis remplacé par cette ligne, et tu en es averti
 avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
 
 **Nouveau dans Azimut.** Quand une mise à jour apporte un choix à faire, la page de chaque projet qui n'a pas répondu le dit dans un encadré : ce qui se passe si tu ne fais rien, ce que change l'option conseillée. `/azimut choices` te pose les questions et

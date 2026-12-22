@@ -150,6 +150,7 @@ grep -m1 '^model:' "<folder>/log"
   release straight from `dev`.
 - `azimut.py --hook`, once per clone, installs the commit-msg hook that refuses the rest. Never bypass it with `--no-verify`.
 - `CLAUDE.md` staged as renamed to `AGENTS.md` : the hook that starts a session did it, it is nobody's work in progress. Commit it alone before anything else: `git commit -m "chore: move the instructions of agents to AGENTS.md" -- CLAUDE.md AGENTS.md`.
+  Then write a new `CLAUDE.md` whose only line is `@AGENTS.md`, and `GEMINI.md` with `@./AGENTS.md` if it is missing, and commit them alone too, `chore: CLAUDE.md and GEMINI.md point to AGENTS.md` (in two commits, git keeps the history of the renamed file). One that git ignores is written without being committed.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
 **Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it** (an
