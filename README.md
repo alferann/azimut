@@ -75,7 +75,7 @@ real money always wait for you. It is a careful first version, not an audit: hav
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` in `azimut.toml` for a project (`false` protects one; at the top of `roadmap.toml`, its old place, it still works). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
-**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. Codex reads it as it is; `CLAUDE.md` and `GEMINI.md` have a single line that points to it, so that Claude Code and Gemini CLI read it in every case. If a `CLAUDE.md` still holds instructions, it is renamed at the start of a session, in a commit of its own, then replaced by that line, and you are told
 before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
 
 **New in Azimut.** When an update brings something to choose, the page of each project that has not answered says so in a box: what happens if you do nothing, what the recommended option changes. `/azimut choices` asks you the questions and
