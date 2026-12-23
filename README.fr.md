@@ -51,6 +51,7 @@ paseo plugin update azimut
 | `/azimut autopilot <on\|off>` | En fait la règle sur cette machine |
 | `/azimut choices` | Règle ce qu'une mise à jour d'Azimut te laisse choisir pour ce projet, et montre ou change ses réglages |
 | `/azimut deliver <feature>`, `release <x.y>` | Livre une feature déjà construite, puis une version, dans git |
+| `/azimut improve <feature>` | Un critique propose des améliorations à une feature livrée. Tu choisis quoi construire. L'autopilote applique les recommandations |
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
 | `/azimut:new` | Crée un projet à partir de zéro |
 | `/azimut:convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD |
@@ -190,6 +191,10 @@ relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque pass
 Tant que le choix reste en attente, avec `discuss = "off"` ou si le relais est vide, la discussion reste entre toi et Claude.
 Le critique lit la fiche et le code en parallèle avec Claude. Il cherche ce qui manque, une conception plus simple et l'hypothèse à vérifier en priorité. **L'entreprise qui fournit le modèle reçoit ton code** (OpenAI pour Codex). Le critique ne reçoit rien de ta conversation et ne modifie aucun fichier.
 Claude pèse les propositions, marque celles qu'il garde de leur origine, par exemple `(Codex)`, et dit pourquoi il écarte les autres. La fiche donne le décompte. Si le critique échoue ou dépasse dix minutes, Claude continue sans le remplacer.
+
+**Un critique à la demande.** `/azimut improve <feature>` fait essayer une feature livrée, dans une copie du projet, par un agent qui ne l'a pas construite. Il lit aussi son code et rend quatre pistes au plus : ce que chacune change, le cas qui montre pourquoi, ce qu'elle coûte. Au moins une enlève quelque chose, s'il y a de quoi.
+Tu peux en garder autant que tu veux, ou aucune. Lance `/azimut start <feature>` pour construire les étapes retenues. En autopilote, Claude note ses recommandations dans `Décidé seul` et les met en œuvre sans te demander.
+Après livraison, la même commande `improve` donne un second tour sur le résultat, jamais un troisième pour la même demande. Le critique utilise le modèle de Claude choisi pour les tests, ou celui de la session si un autre outil les fait. La critique n'envoie ton code à aucune autre entreprise.
 
 ## Sous le capot
 

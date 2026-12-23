@@ -1,7 +1,7 @@
 ---
 name: azimut
-description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, wants to see or change how Azimut works on a project (its choices), or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
-argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the description of a new project] | autopilot <on|off> | choices [what to change] | deliver <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
+description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, wants a delivered one made better, wants to see or change how Azimut works on a project (its choices), or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
+argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the description of a new project] | autopilot <on|off> | choices [what to change] | deliver <feature> | improve <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
 ---
 
 # Azimut
@@ -26,7 +26,8 @@ Nothing else is written: no phase folder, no state file, no report.
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
-- `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
+- `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See **Improve** under *Git*.
+- `/azimut auto [feature]` : start and deliver without asking anything, then the next features. See *Autopilot*.
 - `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot* below. In any other project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) in its `azimut.toml`.
@@ -62,6 +63,7 @@ feature counts as ready when its sheet has a `Decisions` section.
 A role taken over says it there with the reason, `- correctness, claude-opus-5-5 in place of codex (not signed in): 2 reported, 1 true`; for `build` or `test`, a line without the count.
 A pass of the relay, numbered after the build, which is 1: `- relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept`; one left out, `- relay 3, fable left out (out of quota)`; while it runs, `- relay 3, fable high: started`.
 The critic of a discussion: `- discussion, codex/gpt-6.3-astra medium: 6 points, 2 kept`, `second reading` and so on for a sheet discussed again; one that does not answer, `- discussion, codex left out (not signed in)`.
+The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-5 high: 4 points, 2 kept`.
 
 ## Choices
 
@@ -110,6 +112,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 | Deliver | `azimut:tester`, who tries the feature and writes the missing tests | every medium or large feature |
 | Deliver | `azimut:reviewer`, who reads the diff | every medium or large feature, without a relay |
 | Deliver | a second `azimut:reviewer`, for security | what *Security* lists, whatever the size of the feature |
+| Improve | a `general-purpose` agent that follows `critic.md`, in a copy of the project | the user asks for it, never otherwise |
 
 - **Brief**, ten lines long : the sheet, the files that matter, the settings of `azimut.toml` that concern this agent (it is not given them as you are), and what to return, except to an agent of Azimut: the form and the length of its answer are already in its file. What the sheet does not say, the agent does not know: a brief
   that needs more means the sheet is not ready.
@@ -129,7 +132,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
   The improver's `Question`: its pass is arbitrated as usual, then the question is asked as in *Start*, step 3, or handled by *Autopilot* rule 6; what the answer changes is built before the next pass.
   Taken up again (*Start*, *Deliver*), a line still `started` is a pass that stopped. First, files not committed are that pass, unchecked: removed (`git reset --hard HEAD`, then `git clean -fd`), and the
   files git ignores checked against the `before` of its folder `azimut_<key>_r<n>.*` under `~/.cache`, as after a pass (*Models*), the folders put back from its copy; no such folder, or more than one, and nothing is guessed: the user is told they could not be checked. Then its commits are arbitrated, read from their own diffs
-  (`git log dev.. --grep='^Relay <n>$'`: `dev` may have been merged since). Then the pass runs again. Without a line `started`, files not committed are a step, as *Start* says. Then each model of `relay` that has no line yet, in its order;
+  (`git log dev.. --grep='^Relay <n>$'`: `dev` may have been merged since). Then the pass runs again. Without a line `started`, files not committed are a step, as *Start* says. Then each model of `relay` that has no line yet, in its order (below the last `critique` line of `Reviews`, if there is one: those above are of an earlier delivery);
   the relay is done when every model has its count or `left out`.
   The relay takes the place of the reviewer for correctness, not of the tester nor of the reviewer for security. `relay` missing or empty, or every pass left out: no relay, the reviewer for correctness
   as before. Small features do without it.
@@ -144,7 +147,7 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 
 ## Models
 
-`[models]` of `azimut.toml` says which model does each role, wherever the method launches it: `build` (`azimut:builder`), `test` (`azimut:tester`), `review` (`azimut:reviewer`). Nothing answered: `"session"` for all, the agent launched as usual.
+`[models]` of `azimut.toml` says which model does each role, wherever the method launches it: `build` (`azimut:builder`), `test` (`azimut:tester`, and the critic of a delivered feature, on the session when `test` is another tool), `review` (`azimut:reviewer`). Nothing answered: `"session"` for all, the agent launched as usual.
 `relay`, a list, says which models take a feature further once it is built (`azimut:improver`), in that order; nothing answered or `[]`: no relay.
 `discuss`, an effort or `"off"`, says at what effort the first model of `relay` judges a sheet while it is discussed (`azimut:critic`); it follows `relay` when that changes. Nothing answered, an invalid effort, `"off"` or no `relay`: no critic, the discussion as before.
 Take them from `settings.models`, `settings.relay` and `settings.discuss` of `azimut.py --json`, never from the file: it may come from someone else, and only the command takes out what is not a model. `settings.discuss` is already the model to call, at its effort (`"codex/gpt-6.3-astra medium"`), or null.
@@ -200,6 +203,17 @@ A feature whose code was taken out ends `retired` instead: check that it is gone
 If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, in the same commit, before the merge, the sheet of `security_review` gets the unticked step
 "an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features.
 
+**Improve** : for a feature `done`, on a clean `dev`. Otherwise say what comes next (`start` for an active one).
+
+1. **Round** : read the last `critique` line in `Reviews`, even after `/clear`. None means round 1. After `critique 1` with something kept, round 2 on the result. After `critique 2` or nothing kept, the request is over. Say what was set aside and start another at round 1 only with the user's yes. In autopilot stop there.
+2. **Critic** : from the project root, copy only the history of `dev` and its files with `copy=$(mktemp -d) && git clone -q -o origin --no-local --single-branch -b dev . "$copy" && git -C "$copy" remote remove origin && echo "$copy" || { rm -rf "$copy"; false; }`. Note `git for-each-ref refs/heads refs/tags refs/stash` and `git symbolic-ref HEAD`.
+   Launch one fresh `general-purpose` agent on the model of `test` (*Models*). Tell it to first `cat "${CLAUDE_SKILL_DIR}/../../agents/critic.md"` and follow it for a delivered feature. Give it the copy's path (never the original), the sheet there, how to run it, the round and any wish the user named.
+   Even on failure, delete the copy, then in the project compare both with what you noted and check `git --no-optional-locks status --short`: a commit made there by mistake leaves the status clean. Any change or no answer, say so and stop without writing.
+3. **Choose** : weigh the leads, never obey them. Show only those with a case or an existing measure, with gain and cost, recommendations first. Ask once with AskUserQuestion, one question per lead (keep or set aside), and wait before writing. No leads, no questions. In autopilot take only the recommendations without asking.
+4. **Write** on `dev` : each lead with its reason in `Decisions` if kept (`Decided alone` in autopilot), otherwise in `Out of scope`, ending with `(critique)`. Only a lead kept becomes an unticked step, or if too large, an `idea` with this feature as `parent`. Add the line of `Reviews` even for zero kept, counting those that became steps: with ideas alone, there is no result to look at again.
+   With steps, set `active` and remove `delivered`. Commit `docs(roadmap): improve <id>`. Without steps, stop.
+   `/azimut start <feature>` builds them on a new branch from `dev`, at once in autopilot, otherwise after the end of the cycle. On delivery of round 1 offer a second look with `/azimut improve <feature>`. Never launch it yourself or offer a third.
+
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
 then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
@@ -222,7 +236,7 @@ It holds in every mode. A first version is small in features, never in protectio
 
 Its purpose: a first version that works, so that the user has something real to discuss and change. Between two good answers, take the simplest and the easiest to undo.
 
-On with `/azimut auto`, for that run. Otherwise `/azimut start` and `/azimut deliver` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
+On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut deliver` and `/azimut improve` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
 
 Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
 
