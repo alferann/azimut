@@ -60,4 +60,4 @@
 ## Reviews
 
 - relay 2, codex/gpt-6.3-astra high: 9 changes, 9 kept
-- relay 3, agy/gemini-4-neon high: started
+- relay 3, agy left out (its first command refused in headless mode, empty answer)
