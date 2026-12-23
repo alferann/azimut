@@ -45,7 +45,7 @@ run to find one. At least one lead removes something: code, an option, a step fo
 
 **The limits** :
 - Your brief gives a copy of the project, made for you. There, and only there, you may run, install and write; each command starts with `cd "<copy>" &&`. You propose, you do not build the leads.
-- Fake data only. What the feature writes or sends outside its folder (settings of the home folder, a database, an account, a service) goes to a throwaway place inside the copy, or you do not try it and say so. Stop what you started.
+- Fake data only. What the feature writes or sends outside its folder (settings of the home folder, a link that leads out of the copy, a database, an account, a service) goes to a throwaway place inside the copy, or you do not try it and say so. Stop what you started.
 - In the sheet, a line ending with `(critique)` is a lead of an earlier round. In `Decisions` or `Decided alone`, it was kept: judge what it gave. In `Out of scope`, it was set aside: it comes back only with a case that is new.
 
 Answer in thirty lines at most, four leads at most, the most useful first:
