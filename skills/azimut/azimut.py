@@ -86,8 +86,10 @@ REVIEWS = re.compile(
 )
 # a line of Reviews: "relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept"
 PASS = re.compile(r"(?:(?P<relay>relay|relais) \d+|discussion)\b", re.IGNORECASE)
+READING = re.compile(r"(?:^| )(?:reading|(?:re)?lecture)$", re.IGNORECASE)
 STATE = re.compile(
-    r"\b(?:(?P<left>left out|laissée? de côté)|started|commencée?|démarrée?)\b",
+    r"(?<!\S)(?:(?P<left>left out|laissée? de côté)|started|commencée?|démarrée?)"
+    r"\b(?![-/]|[.:]\w)",
     re.IGNORECASE,
 )
 ALONE_TITLES = ("Decided alone", "Décidé seul")
@@ -892,7 +894,7 @@ def read_pass(line: str) -> dict[str, Any] | None:
     else:
         state = STATE.match(result)
     named = [piece.strip() for piece in head.split(",")[1:]]
-    named = [piece for piece in named if not piece.endswith(("reading", "lecture"))]
+    named = [piece for piece in named if not READING.search(piece)]
     # Paseo keeps the names of what is unfolded, up to 200 characters
     if not named or len(named[0]) > 100 or not MODEL.fullmatch(named[0]):
         return unread
