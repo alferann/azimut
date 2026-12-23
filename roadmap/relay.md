@@ -1,24 +1,4 @@
-## Flow
-
-1. I type `/azimut start <feature>`. A first model builds it from its sheet, the way it judges best.
-2. Each model listed in `improve`, in the order given, takes the branch over in turn: it reads the sheet and what the passes before it did, then improves it. It may change the code, the tests, even the approach, and says why. What it finds weak, it fixes instead of reporting it. The list holds as many models as the user wants.
-3. The main conversation keeps or undoes each pass, runs the whole suite once, and delivers as before: tester, security reviewer, merge into `dev`.
-4. The sheet says who passed, what each one changed, what was kept.
-
-## Done when
-
-The way each model works is left open. What is controlled is the result of each pass:
-
-- Each pass is its own commits on the branch, so that one can be undone without touching the others.
-- Each pass returns what it changed and why, what it kept of the previous one, and what it disagreed with and left, with the reason. A pass that changes nothing says so, and that is a good answer.
-- No pass stops tests from passing that passed before it, nor weakens or skips a test. A pass tests what it changed, once.
-- The whole suite runs once, at the end of the relay, by the main conversation, before the tester and the security reviewer.
-- A change kept has a reason a user would care about: a case that broke, less code, a simpler design, a cost saved, a promise of `Done when` better kept. Taste alone is undone.
-- Every line of `Done when` of the feature is checked at the end, as *Deliver* already says.
-- Every model listed in `improve` passes, in the order given, even after a pass that brought nothing kept. An empty list means no relay: the review for correctness runs as before.
-- No benchmark, trial run or comparison of models that nobody asked for.
-- An older project without the new setting works as before, until it answers (`project_choices`).
-- `Reviews` of the sheet has one line per pass: `- relay 2, codex/<model> high: 4 changes, 3 kept`.
+Once a medium or large feature is built, each model listed in `relay` of `azimut.toml`, in its order, takes the branch over as `azimut:improver`: it fixes what it finds weak instead of reporting it, and may change the code, the tests or the approach. The main conversation keeps, keeps part of, or reverts each pass, writes its line in `Reviews`, then runs the whole suite once before the tester and the reviewer for security. The relay takes the place of the review for correctness; an empty or missing `relay` changes nothing. `/azimut choices` asks older projects; the option recommended is Codex, then Fable.
 
 ## Decisions
 
@@ -55,3 +35,19 @@ The way each model works is left open. What is controlled is the result of each 
 - `agents/improver.md`, new; `agents/builder.md` and `agents/reviewer.md` rewritten as goal, limits, criteria
 - `skills/azimut/choices.toml` : `relay`; `skills/azimut/azimut.py` : `read_relay`; `skills/azimut/test_azimut.py` : `check_relay`
 - `README.md`, `README.fr.md` : *Agents*
+
+## Reviews
+
+- correctness, codex/gpt-6.3-astra high: 7 reported, 7 true
+- correctness, codex/gpt-6.3-astra high, second reading: 6 reported, 6 true
+- correctness, claude-opus-5-5 in place of codex (out of credits), third reading: 6 reported, 6 true
+- correctness, claude-opus-5-5 in place of codex (out of credits), fourth reading: 6 reported, 6 true
+- correctness, claude-opus-5-5 in place of codex (out of credits), fifth reading: 1 reported, 1 true
+- security, claude-opus-5-5: 3 reported, 3 true
+- security, claude-opus-5-5, second reading: 1 reported, 1 true
+- security, claude-opus-5-5, third reading: 2 reported, 2 true
+- security, claude-opus-5-5, fourth reading: 2 reported, 2 true
+- security, claude-opus-5-5, fifth reading: 1 reported, 1 true
+- security, claude-opus-5-5, sixth reading: 1 reported, 1 true
+- security, claude-opus-5-5, seventh reading: 2 reported, 2 true
+- security, claude-opus-5-5, eighth reading: 1 reported, 1 true
