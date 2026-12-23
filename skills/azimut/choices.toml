@@ -98,3 +98,29 @@ changes = ["One pass, by Fable, after the build; the relay sends nothing outside
 value = []
 label = ["Stay as before", "Rester comme avant"]
 changes = ["No relay: a reviewer reads each feature and the main conversation fixes what it finds.", "Pas de relais : un relecteur lit chaque feature et la conversation principale corrige ce qu'il trouve."]
+
+# The effort at which the first model of the relay weighs in on a sheet while it is discussed, before anything is
+# built. An effort and not a model: it follows the relay when the relay changes. read_settings refuses the rest.
+[[choice]]
+id = "discuss"
+feature = "discuss_models"
+open = true
+title = ["Model in the discussion", "Modèle dans la discussion"]
+question = ["Should the first model of the relay weigh in on each sheet while it is discussed, and how hard?", "Le premier modèle du relais donne-t-il son avis sur chaque fiche pendant la discussion, et avec quel effort ?"]
+unanswered = ["The discussion stays between you and Claude, as before.", "La discussion reste entre toi et Claude, comme avant."]
+
+[[choice.option]]
+recommended = true
+value = "medium"
+label = ["Medium effort", "Effort moyen"]
+changes = ["At the start of each discussion, the first model of the relay reads the sheet and the code in the background: what the sheet misses, what would break, a simpler design. A minute or two, nothing of the conversation; the code is sent to its company (OpenAI for Codex).", "Au début de chaque discussion, le premier modèle du relais lit la fiche et le code en arrière-plan : ce qui manque à la fiche, ce qui casserait, une conception plus simple. Une minute ou deux, rien de la conversation ; le code est envoyé à son entreprise (OpenAI pour Codex)."]
+
+[[choice.option]]
+value = "high"
+label = ["High effort", "Effort élevé"]
+changes = ["The same, read deeper: a few minutes more and more tokens for each sheet.", "La même chose, lue plus à fond : quelques minutes et des tokens de plus par fiche."]
+
+[[choice.option]]
+value = "off"
+label = ["Stay as before", "Rester comme avant"]
+changes = ["No other model in the discussion; the relay still takes each feature further once it is built.", "Pas d'autre modèle dans la discussion ; le relais reprend toujours chaque feature une fois développée."]

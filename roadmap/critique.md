@@ -26,4 +26,4 @@
 
 ## Where in the code
 
-- `skills/azimut/SKILL.md` : *Commands*, *Agents*; a new `agents/critic.md`
+- `skills/azimut/SKILL.md` : *Commands*, *Agents*; `agents/critic.md`, written by `discuss_models` for a sheet, gets the case of a feature delivered
