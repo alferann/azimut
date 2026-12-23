@@ -1573,6 +1573,62 @@ def check_improve(repo: Repo) -> None:
     assert theirs.commit("feat(app): by the critic")
     assert not theirs.git("push", "origin", "HEAD:refs/heads/critic")
     assert state() == before
+    # no dev to copy: no path is given, so no critic is launched on an empty folder
+    own.git("checkout", "main")
+    own.git("branch", "-D", "dev")
+    before, copies = state(), set(made.iterdir())
+    shown = subprocess.run(
+        ["bash", "-c", command], check=False, cwd=project,
+        capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
+    )  # fmt: skip
+    assert shown.returncode and not shown.stdout, shown
+    assert set(made.iterdir()) == copies, "a copy that failed leaves nothing behind"
+    assert state() == before
+
+
+def check_improve_rounds(repo: Repo) -> None:
+    """What a round writes on a delivered feature is accepted, and leads to its build."""
+    script, sheets = Path(__file__).with_name("azimut.py"), repo.root / "roadmap"
+    sheets.mkdir()
+    sheet, delivered = sheets / "notes.md", 'status = "done"\ndelivered = 2026-12-01'
+    kept = "## Decisions\n- **`rm <n>`** : a typo stays for ever. (critique)\n\n"
+    aside = "## Out of scope\n- Remove `shout` : used every day. (critique)\n\n"
+    line = "## Reviews\n- 2026-12-01, session: PASS\n- critique {}, sonnet medium: 2 points, {} kept\n"  # fmt: skip
+
+    def after(status: str, text: str) -> str:
+        """Write what the round leaves on dev, then return the next command."""
+        (repo.root / "roadmap.toml").write_text(
+            f'[[feature]]\nid = "notes"\ntitle = "Notes"\n{status}\ngoal = "Notes."\n'
+        )
+        sheet.write_text(text)
+        assert repo.git("add", ".") and repo.commit("docs(roadmap): improve notes")
+        run = [sys.executable, str(script), str(repo.root)]
+        checked = subprocess.run([*run, "--check"], check=False, capture_output=True, text=True)  # fmt: skip
+        said = checked.stdout + checked.stderr
+        assert "notes" not in said, said
+        return subprocess.run(
+            [*run, "--next"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    nothing = "Nothing left that can move without you"
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    # delivered once already, by a branch of the same name that was merged
+    repo.git("checkout", "-b", "feature/notes")
+    assert after(delivered, "## Decisions\n- one file\n") == nothing
+    repo.commit("feat(notes): add and list")
+    repo.git("checkout", "dev")
+    assert repo.git("merge", "--no-ff", "-m", "Merge branch 'feature/notes' into dev", "feature/notes")  # fmt: skip
+    repo.git("branch", "-d", "feature/notes")
+    # nothing kept: it stays delivered, and nobody is sent to build
+    assert after(delivered, aside + line.format(1, 0)) == nothing
+    # a lead kept: built the usual way, not taken for the delivery already merged
+    steps = "## Steps\n- [ ] `rm <n>`\n\n"
+    text = kept + steps + aside + line.format(1, 1)
+    assert after('status = "active"', text) == "/azimut start notes"
+    # in autopilot the lead is in the section of what was decided alone
+    text = text.replace("## Decisions", "## Decided alone")
+    assert after('status = "active"', text) == "/azimut start notes"
 
 
 def check_instructions(repo: Repo) -> None:
@@ -1791,6 +1847,7 @@ if __name__ == "__main__":
         check_mark,
         check_codex,
         check_improve,
+        check_improve_rounds,
         check_instructions,
         check_mistakes,
         check_odd_answers,
