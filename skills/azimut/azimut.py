@@ -252,18 +252,18 @@ def read_relay(value: Any) -> tuple[list[str], list[tuple[str, str]]]:
                 'azimut.toml : relay doit être une liste de modèles, comme ["codex high"] ; pas de relais d\'ici là',
             )
         ]
-    relay, problems = [], []
-    for place, model in enumerate(value, 1):
-        if isinstance(model, str) and MODEL.fullmatch(model):
-            relay.append(model)
-        else:
-            problems.append(
-                both(
-                    f'azimut.toml: model {place} of relay must be a model, then its effort if any, like "opus high"; left out',
-                    f'azimut.toml : le modèle {place} de relay doit être un modèle, puis son effort s\'il y en a un, comme "opus high" ; laissé de côté',
-                )
-            )
-    return relay, problems
+    relay = [m for m in value if isinstance(m, str) and MODEL.fullmatch(m)]
+    if len(relay) == len(value):
+        return relay, []
+    # one line for them all: a long list must not fill the context of every session
+    wrong = [place for place, m in enumerate(value, 1) if m not in relay][:5]
+    places = ", ".join(map(str, wrong)) + (", ..." if len(value) - len(relay) > 5 else "")
+    return relay, [
+        both(
+            f'azimut.toml: relay: {len(value) - len(relay)} not a model (place {places}), left out; a model is written like "opus high"',
+            f'azimut.toml : relay : {len(value) - len(relay)} pas un modèle (place {places}), laissé de côté ; un modèle s\'écrit comme "opus high"',
+        )
+    ]
 
 
 def read_settings(

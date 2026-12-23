@@ -1179,8 +1179,7 @@ def check_relay(repo: Repo) -> None:
     assert given(f"relay = {json.dumps(many)}") == (many, "")
     relay, said = given('relay = ["codex high", "--yolo", 3, "$(id)", "fable"]')
     assert relay == ["codex high", "fable"], relay
-    assert said.count("\n") == 3 and "model 2 of relay must be a model" in said, said
-    assert "model 3 of relay" in said and "model 4 of relay" in said, said
+    assert said.count("\n") == 1 and "relay: 3 not a model (place 2, 3, 4)" in said, said
     for value in ('"codex high"', "true", '{ a = "opus" }'):
         relay, said = given(f"relay = {value}")
         assert relay == [] and "relay must be a list of models" in said, value
@@ -1208,7 +1207,6 @@ def check_relay(repo: Repo) -> None:
     told = json.loads(ask(folder, root, "--session").stdout)["hookSpecificOutput"]
     context = told["additionalContext"]
     assert len(context) < 2 * file.stat().st_size + 2000, len(context)
-
 
 
 def check_hostile_settings(repo: Repo) -> None:

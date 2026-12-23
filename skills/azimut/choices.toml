@@ -92,7 +92,7 @@ changes = ["Each medium or large feature is improved by Codex, then by Fable, in
 [[choice.option]]
 value = ["fable high"]
 label = ["Fable alone", "Fable seul"]
-changes = ["One pass, by Fable, after the build; the code stays with Anthropic.", "Une passe, par Fable, après le développement ; le code reste chez Anthropic."]
+changes = ["One pass, by Fable, after the build; the relay sends nothing outside Anthropic.", "Une passe, par Fable, après le développement ; le relais n'envoie rien hors d'Anthropic."]
 
 [[choice.option]]
 value = []

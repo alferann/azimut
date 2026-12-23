@@ -35,7 +35,12 @@ The way each model works is left open. What is controlled is the result of each 
 - **Medium and large features only** : the relay takes the place of the reviewer for correctness, which small features already do without.
 - **A pass that does not answer is left out**, not taken over by the session: the session built the feature, and a second look by the same model is what the relay avoids. Every pass left out: the reviewer for correctness as before.
 - **Passes numbered after the build** : the build is 1, the first model of `relay` is 2, as in `Reviews`.
-- **Tests run where they help** : what a pass changed, once; the whole suite once at the end. Not after every step.
+- **Tests run where they help** : what a pass changed, once, by the pass, not again by the main conversation; the whole suite once at the end, after the last step and the last pass, before the tester, who is told it is green. Not after every step: builders test what they changed.
+- **A pass left out leaves nothing** : the branch goes back to the `HEAD` noted before it, what it did not commit is removed, so that the next pass does not inherit half a change.
+- **Resumed where it stopped** : *Deliver* runs each model of `relay` that has no line in `Reviews` yet, so a relay interrupted after one pass goes on with the next.
+- **Security, files git ignores** : a Codex that writes may create files no diff shows, such as `.claude/settings.local.json` with a hook that Claude Code would then run outside the sandbox. The improver never touches the settings of agents, editors, hooks, CI or `.gitignore`, and after a pass of another tool `git status --ignored` is compared with before: such a file is removed and the pass undone. Not protected: a change in a tracked file that looks harmless and is not; the reviewer for security reads the whole diff after the relay for that.
+- **Decisions of the user, decisions of the builders** : the lines of `Decisions` already on `dev` were settled with the user and stay; those written on the branch come from models and are weighed by each pass like the rest.
+- **One line for a wrong relay** : `read_relay` says how many entries were left out and their first places, in one line, so that a long list in a repository from someone else cannot fill the context of each session.
 
 ## Out of scope
 
