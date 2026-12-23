@@ -197,8 +197,16 @@ parent = "model_roles"
 
 [[feature]]
 id = "discuss_models"
-title = "Other models in the discussion"
+title = "Another model in the discussion"
 area = "work"
-status = "idea"
-goal = "Have the models of the relay weigh in on a sheet while it is discussed, at their own effort (medium by default), before anything is built."
+status = "planned"
+goal = "Have the first model of the relay weigh in on a sheet while it is discussed, at an effort of its own (medium by default), before anything is built."
 parent = "relay"
+
+[[feature]]
+id = "model_value"
+title = "What each model brings"
+area = "see"
+status = "idea"
+goal = "Show on the project page, for each model, how many of its points were kept over the features, in discussion and in the relay, read from the reviews of the sheets."
+parent = "discuss_models"
