@@ -209,7 +209,7 @@ delivered = 2026-12-23
 id = "model_value"
 title = "What each model brings"
 area = "see"
-status = "planned"
+status = "active"
 goal = "See on the project page what each model brought, in discussion and in the relay, to decide which ones to keep."
 parent = "discuss_models"
 
