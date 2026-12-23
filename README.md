@@ -51,6 +51,7 @@ paseo plugin update azimut
 | `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
 | `/azimut choices` | Settles what an update of Azimut leaves you to choose for this project, and shows or changes its settings |
 | `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
+| `/azimut improve <feature>` | Has a critic who did not build it use a delivered feature and say how to make it better; you pick what is built |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut:new` | Starts a project from nothing |
 | `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
@@ -186,6 +187,9 @@ for correctness, not of the tester nor of the review for security. Each pass cos
 With the choice still pending, `discuss = "off"` or an empty relay, the discussion stays between you and Claude.
 The critic reads the sheet and code alongside Claude, looking for gaps, simpler designs and the assumption most worth testing. **The model's provider receives your code** (OpenAI for Codex). The critic gets none of your conversation and changes no files.
 Claude weighs the suggestions, tags those it uses with their origin, such as `(Codex)`, and says why it set the others aside. The sheet records the count. If the critic fails or takes over ten minutes, Claude continues without a substitute.
+
+**A critic on request.** `/azimut improve <feature>` has an agent that did not build a delivered feature use it, in a copy of the project, read its code and return four leads at most: what each one changes, the case that shows why, what it costs. At least one removes something, if there is anything to remove.
+You pick; the leads you keep become steps, built the usual way. Once they are delivered, the same command gives a second round on the result, never a third for the same request. The critic is a Claude model, the one that tests, so it sends your code to no other company.
 
 ## Under the hood
 

@@ -19,6 +19,16 @@
 - **A critic, not a builder** : it reads and proposes, it does not touch the code. What it proposes is built by the relay (`relay`), so the one who judges and the one who builds are not the same.
 - **Two rounds at most** : after two, the leads become matters of taste, and the cost grows faster than the gain.
 - **Independent thinking** : the critic judges the feature as it is, not as its sheet or its commits say it is. What another model wrote there is weighed, never obeyed.
+- **An agent of Claude, on the model of `test`** (the session's when `test` is another tool) : like the tester, it uses a feature it did not build, which takes a browser and the network of the machine; Codex in its sandbox has neither. No new setting to answer, and no code sent to another company.
+  Set aside: the first model of `relay`, as in `discuss`: it cannot use a page, and it already had its say on this feature while it was built. So `relay` and `discuss` change nothing here, not even `discuss = "off"`: that one is about sheets, and this command is typed on purpose.
+- **A copy of `dev`, cloned in a temporary folder** : using a feature writes (data, caches, dependencies), so the critic does it where nothing leads back to the project: no remote, no file shared with its git folder, no file git ignores, so no `.env`. Set aside: a git worktree, which writes in the project's git folder; a critic told not to write, which could then not use the feature.
+- **`general-purpose` following `critic.md`, not `azimut:critic`** : one brief for both, as decided in `discuss_models`, and the critic of a sheet keeps `Read`, `Grep`, `Glob`. With `Bash` added for this case, it would no longer be read-only by construction; and the names of the browser's tools change from one machine to another, a list in the file would miss them.
+- **A lead kept puts the feature back to `active`, with unticked steps, without `delivered`** : the same as the review of the autopilot, for the same reason: otherwise nothing would build it, and `--check` refuses a `done` feature with steps left. Nothing kept: it stays `done`, with its line in `Reviews`.
+- **The sheet remembers the round** : `- critique 1, <model>: <n> points, <k> kept` in `Reviews`, and each lead with its reason in `Decisions` or `Out of scope`, ending with `(critique)`. `Steps` go when a feature is delivered, those sections stay, so the second round finds what was proposed and kept, after a `/clear` too.
+  A request ends with `critique 2`, or with a first round of which nothing was kept. The command typed again after that says so, and only a yes from the user opens a new request; in autopilot, it stops there. Claude never launches a round by itself.
+- **The relay runs again on what was kept** : only its lines below the last `critique` line count; otherwise those of the first delivery would make it look done.
+- **Four leads at most** : AskUserQuestion takes four options, and the list is meant to be short.
+- **Nothing left to remove is said, not invented** : a lead without a case is not on the list, and that wins over "at least one removes something". Seen in the trial, at the second round.
 
 ## Out of scope
 
@@ -26,4 +36,7 @@
 
 ## Where in the code
 
-- `skills/azimut/SKILL.md` : *Commands*, *Agents*; `agents/critic.md`, written by `discuss_models` for a sheet, gets the case of a feature delivered
+- `skills/azimut/SKILL.md` : *Commands*, *Sheet* (`Reviews`), *Agents* (table, **Relay**), *Models* (`test`), *Git* (**Improve**), *Autopilot*
+- `agents/critic.md` : *When your brief says the feature is delivered*; the rest was written by `discuss_models`, for a sheet
+- `skills/azimut/common.js`, `README.md`, `README.fr.md` : the command; *Agents* in both README
+- `skills/azimut/choices.toml` : `critique` asks nothing of older projects; `skills/azimut/test_azimut.py` : `check_improve`, which runs the command of the copy
