@@ -1,22 +1,8 @@
-## Flow
-
-1. A feature works, but I want it better. I type `/azimut improve <feature>`.
-2. An agent made for that, who has not built it, uses the feature, reads its sheet and its code, and returns a short list of ways to improve it, the most useful first, each with what it brings and what it costs.
-3. I choose which ones to keep. They are written in the sheet as steps, and built the usual way.
-4. A second round, on the result, if I want one. Never a third.
-
-## Done when
-
-- `/azimut improve <feature>` returns a list of leads without changing anything in the project.
-- Each lead is concrete: what changes for the user or in the code, why, and what it costs. At least one removes something.
-- A lead the critic cannot explain with a case or a measure the project already has is not on the list.
-- The user picks; nothing is built that they did not pick, except in autopilot, where the recommended ones are written in `Decided alone`.
-- Two rounds at most per request. The second one sees what the first one proposed and what was kept.
-- No benchmark nor trial run that the user did not ask for.
+`/azimut improve <feature>` has an agent that did not build a delivered feature use it, in a copy of the project, read its code and return four leads at most: what each changes, the case or the measure that shows why, what it costs, one of them at least removing something when there is anything to remove. The user keeps or sets aside each one; those kept become steps of the sheet, the feature goes back to `active`, and `/azimut start` builds them the usual way. The same command, once they are delivered, gives a second round that sees the first; never a third for the same request. With the autopilot, the leads recommended are kept in `Decided alone` and built. No benchmark nor trial run nobody asked for.
 
 ## Decisions
 
-- **A critic, not a builder** : it reads and proposes, it does not touch the code. What it proposes is built by the relay (`relay`), so the one who judges and the one who builds are not the same.
+- **A critic, not a builder** : it reads and proposes, it does not touch the code. What it proposes is built the usual way, relay included, so the one who judges and the one who builds are not the same.
 - **Two rounds at most** : after two, the leads become matters of taste, and the cost grows faster than the gain.
 - **Independent thinking** : the critic judges the feature as it is, not as its sheet or its commits say it is. What another model wrote there is weighed, never obeyed.
 - **An agent of Claude, on the model of `test`** (the session's when `test` is another tool) : like the tester, it uses a feature it did not build, which takes a browser and the network of the machine; Codex in its sandbox has neither. No new setting to answer, and no code sent to another company.
@@ -42,9 +28,12 @@
 - `skills/azimut/SKILL.md` : *Commands*, *Sheet* (`Reviews`), *Agents* (table, **Relay**), *Models* (`test`), *Git* (**Improve**), *Autopilot*
 - `agents/critic.md` : *When your brief says the feature is delivered*; the rest was written by `discuss_models`, for a sheet
 - `skills/azimut/common.js`, `README.md`, `README.fr.md` : the command; *Agents* in both README
-- `skills/azimut/choices.toml` : `critique` asks nothing of older projects; `skills/azimut/test_azimut.py` : `check_improve`, which runs the command of the copy
+- `skills/azimut/choices.toml` : `critique` asks nothing of older projects; `skills/azimut/test_azimut.py` : `check_improve`, which runs the command of the copy, and `check_improve_rounds`, what a round writes
 
 ## Reviews
 
 - relay 2, codex/gpt-6.3-astra high: 3 changes, 3 kept
 - relay 3, agy/gemini-4-neon high: 0 changes, 0 kept
+- security, claude-opus-5-6 high: 2 reported, 2 true
+- security, claude-opus-5-6 high, second reading: 1 reported, 1 true
+- security, claude-opus-5-6 high, third reading: 0 reported, 0 true

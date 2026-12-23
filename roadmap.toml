@@ -175,8 +175,9 @@ parent = "model_roles"
 id = "critique"
 title = "Improve a feature on request"
 area = "work"
-status = "active"
+status = "done"
 goal = "Ask for a feature to be made better and get concrete leads from a critic who did not build it, in two rounds at most."
+delivered = 2026-12-23
 parent = "relay"
 
 [[feature]]
