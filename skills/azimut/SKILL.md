@@ -120,9 +120,9 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
   Every model listed passes, even after a pass that brought nothing; one that does not answer (*Models*) is left out, not taken over by the session, which already had its say, and leaves nothing behind:
   the branch goes back to its `started` commit, what it did not commit removed (`git reset --hard`, then `git clean -fd`), and its line says `left out` with the reason.
   The improver's `Question`: its pass is arbitrated as usual, then the question is asked as in *Start*, step 3, or handled by *Autopilot* rule 6; what the answer changes is built before the next pass.
-  Taken up again (*Start*, *Deliver*), a line still `started` is a pass that stopped. Its commits are arbitrated, read from their own diffs (`git log dev.. --grep='^Relay <n>$'`: `dev` may have
-  been merged since). Files not committed then are that pass, unchecked: removed as above, the folders put back from the copy if it is still under `~/.cache`, or the user told that the files git
-  ignores could not be checked. Then the pass runs again. Without a line `started`, files not committed are a step, as *Start* says. Then each model of `relay` that has no line yet, in its order;
+  Taken up again (*Start*, *Deliver*), a line still `started` is a pass that stopped. First, files not committed are that pass, unchecked: removed (`git reset --hard HEAD`, then `git clean -fd`), the
+  folders put back from the copy if it is still under `~/.cache`, or the user told that the files git ignores could not be checked. Then its commits are arbitrated, read from their own diffs
+  (`git log dev.. --grep='^Relay <n>$'`: `dev` may have been merged since). Then the pass runs again. Without a line `started`, files not committed are a step, as *Start* says. Then each model of `relay` that has no line yet, in its order;
   the relay is done when every model has its count or `left out`.
   The relay takes the place of the reviewer for correctness, not of the tester nor of the reviewer for security. `relay` missing or empty, or every pass left out: no relay, the reviewer for correctness
   as before. Small features do without it.
