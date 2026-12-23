@@ -84,6 +84,12 @@ ALONE = re.compile(
 REVIEWS = re.compile(
     r"^## (?:Reviews|Relectures).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
 )
+# where a review starts: at any bullet, or at a pass whose bullet is missing; a line that
+# only goes on with the one above stays with it
+REVIEW = re.compile(
+    r"^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+|(?=(?:rela(?:y|is) \d+|discussion) ?[,:]))",
+    re.MULTILINE | re.IGNORECASE,
+)
 # a line of Reviews: "relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept"
 PASS = re.compile(r"(?:(?P<relay>relay|relais) \d+|discussion)\b", re.IGNORECASE)
 READING = re.compile(r"(?:^| )(?:reading|(?:re)?lecture)$", re.IGNORECASE)
@@ -876,6 +882,14 @@ def read_points(section: re.Pattern[str], text: str) -> list[str]:
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
+def read_passes(text: str) -> list[dict[str, Any]]:
+    """Return what the models brought to a feature, from the Reviews of its sheet."""
+    found = REVIEWS.search(text)
+    reviews = REVIEW.split(found[1]) if found else []
+    lines = (re.sub(r"\*\*|`", "", " ".join(review.split())) for review in reviews)
+    return [p for line in lines if (p := read_pass(line))]
+
+
 def read_pass(line: str) -> dict[str, Any] | None:
     """Return what a model brought, from its line of Reviews; None for another review.
 
@@ -945,7 +959,7 @@ def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
         "ready": bool(decided),
         "open": len(read_points(OPEN, text)),
         "alone": alone,
-        "passes": [p for line in read_points(REVIEWS, text) if (p := read_pass(line))],
+        "passes": read_passes(text) if whole else [],
         "pictures": pictures,
     }
 

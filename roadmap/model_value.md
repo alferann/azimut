@@ -29,6 +29,7 @@ At the bottom of the overview, under the settings, a panel says what each model 
 - **Order** : the most kept first, then the name.
 - **What cannot be counted** is listed at the bottom of the panel, always unfolded: the feature, which opens its sheet, and the line as it is written. In the row of its model, it would only be seen once unfolded.
 - **Read a little wider than the lines asked for** : `commencé` and `démarré` for `started`, `left out` after the colon too. `left out` in the comment after a count ("4 changes, 3 kept, 1 left out") does not make the pass left out. The tool is everything up to the last `/`.
+- **One review per bullet, or per start of a pass** : a bullet indented, of another kind or missing starts a review too; otherwise the pass vanished, or lent its numbers to the model above. A line that only goes on with the one above stays with it, as in any Markdown.
 - **Two limits against a sheet from someone else** : a number of more than six digits, or a model and its effort of more than 100 characters, cannot be counted. Paseo refuses an unfolded row whose name is over 200, and would lose the whole place of the reader.
 - **A feature counts when the model answered** : a pass left out or running is said beside it ("1 feature, 1 left out"). Several passes left out and nothing else: "left out", "2 times". Unfolded, the discussions come first, then the relay, in the order of the roadmap.
 - **In columns above 900 px, stacked under it**, where the rest of the page changes too.
@@ -48,7 +49,7 @@ At the bottom of the overview, under the settings, a panel says what each model 
 
 ## Where in the code
 
-- `skills/azimut/azimut.py` : `read_pass`, called by `read_sheet` (`passes`)
+- `skills/azimut/azimut.py` : `read_passes`, `read_pass`, called by `read_sheet` (`passes`)
 - `skills/azimut/project.html` : `#models`, after `#settings`; `STAGES`, `broughtBy`, `passLine`
 - `skills/azimut/SKILL.md` : *Sheet* (`Reviews`), the examples of `left out`
 - `skills/azimut/choices.toml` : `asks_nothing`

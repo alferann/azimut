@@ -1884,6 +1884,15 @@ def check_model_value(repo: Repo) -> None:
     for line in ("correctness, fable high: 5 reported, 3 true", "critique 1, fable: 4 points, 2 kept",
                  "relay, fable: 1, 1", "discussions, fable: 1, 1"):  # fmt: skip
         assert read(f"- {line}") == [], line
+    # a bullet indented, missing or of another kind: no pass lends its numbers or vanishes
+    b = ("relay", "b", "high", "counted", 2, 1)
+    for bullet in ("  - ", "", "+ ", "  ", "2. "):
+        above = "relay 2, a high: nothing proposed"
+        below = f"\n{bullet}relay 3, b high: 2 changes, 1 kept"
+        assert read(f"- {above}{below}") == [("relay", above), b], bullet
+        assert read(f"{above}{below}") == [("relay", above), b], bullet
+        assert read(f"- correctness, a: 1 reported, 1 true{below}") == [b], bullet
+    assert read_sheet(repo.root, "a", whole=False)["passes"] == []
     (repo.root / "roadmap.toml").write_text(ROADMAP)
     (sheets / "agenda.md").write_text("## Reviews\n- relay 2, fable: 1, 1\n")
     data = build(repo.root)[0]
