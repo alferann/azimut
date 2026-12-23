@@ -26,6 +26,7 @@
 asks_nothing = [
   "project_choices", # no answer is needed to go on as before, and autopilot is still read in roadmap.toml
   "paseo_projects", # a badge and a page in Paseo, for whoever has its plugin
+  "critique", # a command, used only by whoever types it
 ]
 
 [[choice]]

@@ -1522,6 +1522,115 @@ def check_codex(repo: Repo) -> None:
     assert not (work / "given").exists(), "no critic without its instructions"
 
 
+def check_improve(repo: Repo) -> None:
+    """The critic of a delivered feature works in a copy: the project stays as it was."""
+    folder = Path(__file__).parent
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    (command,) = re.findall(r"`(copy=\$\(mktemp -d\).*?)`", text)
+    project, made = repo.root / "a project", repo.root / "made"
+    project.mkdir()
+    made.mkdir()
+    own = Repo(str(project))
+    (project / ".gitignore").write_text(".env\n")
+    own.git("add", ".")
+    own.commit("chore: start")
+    own.git("checkout", "-b", "dev")
+    (project / "app.py").write_text("delivered\n")
+    own.git("add", ".")
+    own.commit("feat(app): delivered")
+    # the user is elsewhere, with a private commit, a file not committed and a secret
+    own.git("checkout", "-b", "feature/other")
+    (project / "draft").write_text("only on this branch\n")
+    assert own.git("add", "draft") and own.commit("feat(other): draft")
+    draft = subprocess.check_output(
+        ["git", "rev-parse", "HEAD:draft"], cwd=project, text=True
+    ).strip()
+    (project / "app.py").write_text("halfway\n")
+    (project / ".env").write_text("KEY=fake\n")
+
+    def state() -> dict[str, bytes]:
+        """Return every file of the project, those of git included."""
+        files = (file for file in project.rglob("*") if file.is_file())
+        return {str(file): file.read_bytes() for file in files}
+
+    before = state()
+    shown = subprocess.run(
+        ["bash", "-c", command], check=True, cwd=project,
+        capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
+    )  # fmt: skip
+    copy = Path(shown.stdout.strip())
+    assert made in copy.parents, shown
+    assert (copy / "app.py").read_text() == "delivered\n", "the copy is what dev has"
+    assert not (copy / ".env").exists(), "no secret goes to the critic"
+    # git shares the files of a local clone unless told not to: writing in one changes both
+    objects = [file for file in (copy / ".git/objects").rglob("*") if file.is_file()]
+    assert objects and all(file.stat().st_nlink == 1 for file in objects)
+    # whatever the critic does there, nothing leads back to the project
+    theirs = object.__new__(Repo)
+    theirs.root = copy
+    # Removing origin alone leaves the contents of other branches in .git/objects.
+    assert not theirs.git("cat-file", "-e", draft), "only the history of dev"
+    assert theirs.commit("feat(app): by the critic")
+    assert not theirs.git("push", "origin", "HEAD:refs/heads/critic")
+    assert state() == before
+    # no dev to copy: no path is given, so no critic is launched on an empty folder
+    own.git("checkout", "main")
+    own.git("branch", "-D", "dev")
+    before, copies = state(), set(made.iterdir())
+    shown = subprocess.run(
+        ["bash", "-c", command], check=False, cwd=project,
+        capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
+    )  # fmt: skip
+    assert shown.returncode and not shown.stdout, shown
+    assert set(made.iterdir()) == copies, "a copy that failed leaves nothing behind"
+    assert state() == before
+
+
+def check_improve_rounds(repo: Repo) -> None:
+    """What a round writes on a delivered feature is accepted, and leads to its build."""
+    script, sheets = Path(__file__).with_name("azimut.py"), repo.root / "roadmap"
+    sheets.mkdir()
+    sheet, delivered = sheets / "notes.md", 'status = "done"\ndelivered = 2026-12-01'
+    kept = "## Decisions\n- **`rm <n>`** : a typo stays for ever. (critique)\n\n"
+    aside = "## Out of scope\n- Remove `shout` : used every day. (critique)\n\n"
+    line = "## Reviews\n- 2026-12-01, session: PASS\n- critique {}, sonnet medium: 2 points, {} kept\n"  # fmt: skip
+
+    def after(status: str, text: str) -> str:
+        """Write what the round leaves on dev, then return the next command."""
+        (repo.root / "roadmap.toml").write_text(
+            f'[[feature]]\nid = "notes"\ntitle = "Notes"\n{status}\ngoal = "Notes."\n'
+        )
+        sheet.write_text(text)
+        assert repo.git("add", ".") and repo.commit("docs(roadmap): improve notes")
+        run = [sys.executable, str(script), str(repo.root)]
+        checked = subprocess.run([*run, "--check"], check=False, capture_output=True, text=True)  # fmt: skip
+        said = checked.stdout + checked.stderr
+        assert "notes" not in said, said
+        return subprocess.run(
+            [*run, "--next"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    nothing = "Nothing left that can move without you"
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    # delivered once already, by a branch of the same name that was merged
+    repo.git("checkout", "-b", "feature/notes")
+    assert after(delivered, "## Decisions\n- one file\n") == nothing
+    repo.commit("feat(notes): add and list")
+    repo.git("checkout", "dev")
+    assert repo.git("merge", "--no-ff", "-m", "Merge branch 'feature/notes' into dev", "feature/notes")  # fmt: skip
+    repo.git("branch", "-d", "feature/notes")
+    # nothing kept: it stays delivered, and nobody is sent to build
+    assert after(delivered, aside + line.format(1, 0)) == nothing
+    # a lead kept: built the usual way, not taken for the delivery already merged
+    steps = "## Steps\n- [ ] `rm <n>`\n\n"
+    text = kept + steps + aside + line.format(1, 1)
+    assert after('status = "active"', text) == "/azimut start notes"
+    # in autopilot the lead is in the section of what was decided alone
+    text = text.replace("## Decisions", "## Decided alone")
+    assert after('status = "active"', text) == "/azimut start notes"
+
+
 def check_instructions(repo: Repo) -> None:
     """CLAUDE.md becomes AGENTS.md when a session starts, and nothing is lost."""
     root, script = repo.root, Path(__file__).with_name("azimut.py")
@@ -1737,6 +1846,8 @@ if __name__ == "__main__":
         check_each_project,
         check_mark,
         check_codex,
+        check_improve,
+        check_improve_rounds,
         check_instructions,
         check_mistakes,
         check_odd_answers,
