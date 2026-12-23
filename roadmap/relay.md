@@ -51,3 +51,6 @@ Once a medium or large feature is built, each model listed in `relay` of `azimut
 - security, claude-opus-5-5, sixth reading: 1 reported, 1 true
 - security, claude-opus-5-5, seventh reading: 2 reported, 2 true
 - security, claude-opus-5-5, eighth reading: 1 reported, 1 true
+- security, claude-opus-5-5, ninth reading: 1 reported, 1 true
+- security, claude-opus-5-5, tenth reading: 1 reported, 1 true
+- security, claude-opus-5-5, eleventh reading: 1 reported, 1 true
