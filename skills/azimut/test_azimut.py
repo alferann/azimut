@@ -1226,7 +1226,7 @@ def check_discuss(repo: Repo) -> None:
         file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr), checked
-        return json.loads(read.stdout)["settings"].get("discuss"), checked.stdout + checked.stderr  # fmt: skip
+        return json.loads(read.stdout)["settings"]["discuss"], checked.stdout + checked.stderr  # fmt: skip
 
     # older projects: nothing answered, nothing sent, and it is asked
     assert given(two) == (None, "New in Azimut: Model in the discussion (/azimut choices)\n")
@@ -1234,13 +1234,20 @@ def check_discuss(repo: Repo) -> None:
     # it follows the relay, whatever their order in the file; a model without effort gets it
     assert given(f'discuss = "max"\n{two}') == ("codex/gpt-6.3-astra max", "")
     assert given('relay = ["fable", "codex high"]\ndiscuss = "low"') == ("fable low", "")
+    assert given('relay = ["codex high"]\ndiscuss = "minimal"') == ("codex minimal", "")
+    assert given('relay = ["agy high"]\ndiscuss = "none"') == ("agy none", "")
+    assert given(f'{two}\ndiscuss = "xhigh"') == ("codex/gpt-6.3-astra xhigh", "")
     # the first entry refused: the first valid one is the critic, the mistake said once
     model, said = given('relay = ["--yolo", "codex high"]\ndiscuss = "high"')
     assert model == "codex high" and said.count("\n") == 1 and "relay: 1 not" in said, said
     for text in (f'{two}\ndiscuss = "off"', 'relay = []\ndiscuss = "medium"', 'relay = ["x"]\ndiscuss = "off"'):  # fmt: skip
         assert given(text) == (None, ""), text
     assert given('discuss = "medium"') == (None, "New in Azimut: Relay (/azimut choices)\n")
-    for value in ('"Medium"', '"high low"', '""', '"--yolo"', '"codex high"', "3", "true", '["high"]', '"max\\u001b[2J"', '"' + "a" * 21 + '"'):  # fmt: skip
+    # A model name, a misspelt effort or a mistaken opt-out must never launch a critic.
+    for value in (
+        '"codex"', '"medum"', '"false"', '"of"', '"Medium"', '"high low"', '""',
+        '"--yolo"', '"codex high"', "3", "true", '["high"]', '"max\\u001b[2J"', '"' + "a" * 21 + '"',
+    ):  # fmt: skip
         model, said = given(f'{two}\ndiscuss = {value}')
         assert model is None and said.count("\n") == 1, (value, said)
         assert 'discuss must be an effort, like "medium", or "off"' in said and "\x1b" not in said, said  # fmt: skip
@@ -1455,6 +1462,24 @@ def check_codex(repo: Repo) -> None:
     (work / "given").unlink()
     call("PASS : fine\n", "model: gpt-9-x", 0)
     assert not (work / "given").exists()
+
+    # Discussion uses the same sandbox with the critic's instructions and its own effort.
+    command = command.replace("reviewer.md", "critic.md").replace(
+        'effort="high"', 'effort="medium"'
+    )
+    critic = (folder / "../../agents/critic.md").read_text(encoding="utf-8")
+    assert "tools: Read, Grep, Glob" in critic.split("---", 2)[1].splitlines()
+    brief = "Goal: show today's agenda. Read roadmap/agenda.md and roadmap.toml.\n"
+    (work / "brief.md").write_text(brief)
+    assert call("POINTS : 0\n", "model: gpt-9-x", 0) == "POINTS : 0\nmodel: gpt-9-x\n"
+    called, prompt = json.loads((work / "given").read_text())
+    assert called == [arg.replace('effort="high"', 'effort="medium"') for arg in args]
+    assert prompt == critic + brief
+    # If the plugin is incomplete, cat alone would still send the brief without any limits.
+    (work / "given").unlink()
+    command = command.replace("critic.md", "missing.md")
+    call("", "", 0)
+    assert not (work / "given").exists(), "no critic without its instructions"
 
 
 def check_instructions(repo: Repo) -> None:

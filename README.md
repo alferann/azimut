@@ -182,9 +182,10 @@ nothing: the one of the session takes over, and you are told why. The sheet of a
 approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
 for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI.
 
-**A model in the discussion.** `/azimut choices` asks too at what effort the first model of the relay judges each sheet while you discuss it, medium by default. It reads the sheet and the code in
-the background, never your conversation, and answers in a minute or two: what the sheet misses, what would break, a simpler design, ideas, and the one assumption that could sink the design. It changes nothing in the project.
-Claude weighs its points like any text from another model: those it keeps come up in the questions and the ideas tagged with their origin, `(Codex)`, those it sets aside on one line with why, and the sheet says how many were kept. It sends your code to the company of that model.
+**A model in the discussion.** In `/azimut choices`, choose how hard the first model of the relay should think about each sheet. Autopilot takes the recommended `discuss = "medium"` if unanswered.
+With the choice still pending, `discuss = "off"` or an empty relay, the discussion stays between you and Claude.
+The critic reads the sheet and code alongside Claude, looking for gaps, simpler designs and the assumption most worth testing. **The model's provider receives your code** (OpenAI for Codex). The critic gets none of your conversation and changes no files.
+Claude weighs the suggestions, tags those it uses with their origin, such as `(Codex)`, and says why it set the others aside. The sheet records the count. If the critic fails or takes over ten minutes, Claude continues without a substitute.
 
 ## Under the hood
 
