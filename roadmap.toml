@@ -167,7 +167,7 @@ id = "relay"
 title = "Build in relay"
 area = "work"
 status = "planned"
-goal = "Have each feature built by one model, then taken further by one or two others, each with its own method."
+goal = "Have each feature built by one model, then taken further in turn by each model the user lists, each with its own method."
 parent = "model_roles"
 
 [[feature]]
