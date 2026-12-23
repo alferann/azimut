@@ -209,6 +209,38 @@ delivered = 2026-12-23
 id = "model_value"
 title = "What each model brings"
 area = "see"
-status = "idea"
-goal = "Show on the project page, for each model, how many of its points were kept over the features, in discussion and in the relay, read from the reviews of the sheets."
+status = "planned"
+goal = "See on the project page what each model brought, in discussion and in the relay, to decide which ones to keep."
 parent = "discuss_models"
+
+[[feature]]
+id = "model_time"
+title = "How long each model takes"
+area = "see"
+status = "idea"
+goal = "See beside what a model brought how long its passes of the relay took, read from git."
+parent = "model_value"
+
+[[feature]]
+id = "model_drop"
+title = "A model that brings nothing any more"
+area = "see"
+status = "idea"
+goal = "Be told when a model of the relay brought nothing in its last three passes, with the command to take it out."
+parent = "model_value"
+
+[[feature]]
+id = "model_value_all"
+title = "What each model brings, over all projects"
+area = "see"
+status = "idea"
+goal = "Add up what each model brought over all projects, where one project has too few passes to judge."
+parent = "model_value"
+
+[[feature]]
+id = "reviews_check"
+title = "Review lines that cannot be counted"
+area = "work"
+status = "idea"
+goal = "Have --check point at a line of discussion or relay that cannot be counted, as soon as it is written."
+parent = "model_value"
