@@ -375,12 +375,17 @@ if (passes.length) {
     .sort((a, b) => b.kept - a.kept || a.name.localeCompare(b.name));
   $("models").hidden = false;
   if (models.length) $("models").append(el("div", "", { className: "line col mono muted" }, el("span", say("Model", "Modèle")), ...STAGES.map(([, label]) => el("span", label))));
-  $("models").append(...models.map(({ name, list }) => el("details", "", { id: `model_${name}`, className: "model" },
-    el("summary", "", { className: "line" }, el("span", name), ...STAGES.map(([stage, , label]) => {
-      const [main, sub] = broughtBy(list.filter((p) => p.stage === stage));
-      return el("div", "", { className: "cell" }, el("span", `${label}${say(":", " :")} `, { className: "stage" }), el("span", main, { className: main === "–" ? "none" : "" }), el("div", sub, { className: "sub" }));
-    })), ...list.map(passLine))));
-  $("models").append(...passes.filter((p) => !p.model).map((p) => el("div", "", { className: "unread" },
+  // one at a time: a sheet may hold more lines than a call takes arguments
+  models.forEach(({ name, list }) => {
+    const row = el("details", "", { id: `model_${name}`, className: "model" },
+      el("summary", "", { className: "line" }, el("span", name), ...STAGES.map(([stage, , label]) => {
+        const [main, sub] = broughtBy(list.filter((p) => p.stage === stage));
+        return el("div", "", { className: "cell" }, el("span", `${label}${say(":", " :")} `, { className: "stage" }), el("span", main, { className: main === "–" ? "none" : "" }), el("div", sub, { className: "sub" }));
+      })));
+    list.forEach((p) => row.append(passLine(p)));
+    $("models").append(row);
+  });
+  passes.filter((p) => !p.model).forEach((p) => $("models").append(el("div", "", { className: "unread" },
     el("div", say("Cannot be counted", "Ne peut pas être compté"), { className: "flag" }),
     el("button", p.f.title, { type: "button", onclick: () => openFeature(p.f) }), el("div", p.line, { className: "muted" }))));
 }
