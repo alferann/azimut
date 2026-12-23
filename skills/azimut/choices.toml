@@ -72,3 +72,29 @@ changes = ["Sonnet builds and tests, for less; the model of the session reviews.
 value = "session"
 label = ["Stay as before", "Rester comme avant"]
 changes = ["The model of the session builds, tests and reviews.", "Le modèle de la session développe, teste et relit."]
+
+# The models that take each feature further once it is built, one after the other, in place of the review for
+# correctness. Any number of them: each pass costs time and tokens. read_relay, in azimut.py, refuses what is not a model.
+[[choice]]
+id = "relay"
+feature = "relay"
+open = true
+title = ["Relay", "Relais"]
+question = ["Which models take each feature further, one after the other, once it is built?", "Quels modèles reprennent chaque feature l'un après l'autre, une fois développée ?"]
+unanswered = ["No relay: a reviewer reads each feature, as before.", "Pas de relais : un relecteur lit chaque feature, comme avant."]
+
+[[choice.option]]
+recommended = true
+value = ["codex high", "fable high"]
+label = ["Codex, then Fable", "Codex, puis Fable"]
+changes = ["Each medium or large feature is improved by Codex, then by Fable, instead of only reviewed: other models, other habits. Each pass costs time and tokens. The code is sent to OpenAI.", "Chaque feature moyenne ou grande est améliorée par Codex, puis par Fable, au lieu d'être seulement relue : d'autres modèles, d'autres habitudes. Chaque passe coûte du temps et des tokens. Le code est envoyé à OpenAI."]
+
+[[choice.option]]
+value = ["fable high"]
+label = ["Fable alone", "Fable seul"]
+changes = ["One pass, by Fable, after the build; the code stays with Anthropic.", "Une passe, par Fable, après le développement ; le code reste chez Anthropic."]
+
+[[choice.option]]
+value = []
+label = ["Stay as before", "Rester comme avant"]
+changes = ["No relay: a reviewer reads each feature and the main conversation fixes what it finds.", "Pas de relais : un relecteur lit chaque feature et la conversation principale corrige ce qu'il trouve."]

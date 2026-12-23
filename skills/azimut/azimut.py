@@ -240,6 +240,32 @@ def read_models(value: Any) -> tuple[dict[str, str], list[tuple[str, str]]]:
     return models, problems
 
 
+def read_relay(value: Any) -> tuple[list[str], list[tuple[str, str]]]:
+    """Return the models that take a feature further, in their order, and the mistakes.
+
+    What is not a model is left out of the relay, the others keep their place.
+    """
+    if not isinstance(value, list):
+        return [], [
+            both(
+                'azimut.toml: relay must be a list of models, like ["codex high"]; no relay meanwhile',
+                'azimut.toml : relay doit être une liste de modèles, comme ["codex high"] ; pas de relais d\'ici là',
+            )
+        ]
+    relay, problems = [], []
+    for place, model in enumerate(value, 1):
+        if isinstance(model, str) and MODEL.fullmatch(model):
+            relay.append(model)
+        else:
+            problems.append(
+                both(
+                    f'azimut.toml: model {place} of relay must be a model, then its effort if any, like "opus high"; left out',
+                    f'azimut.toml : le modèle {place} de relay doit être un modèle, puis son effort s\'il y en a un, comme "opus high" ; laissé de côté',
+                )
+            )
+    return relay, problems
+
+
 def read_settings(
     root: Path,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[tuple[str, str]]]:
@@ -264,6 +290,9 @@ def read_settings(
             continue
         if name == "models":
             settings[name], mistakes = read_models(value)
+            problems += mistakes
+        if name == "relay":
+            settings[name], mistakes = read_relay(value)
             problems += mistakes
         offered = [option["value"] for option in choices[name].get("option", [])]
         fits = choices[name].get("open") or any(same(value, o) for o in offered)
