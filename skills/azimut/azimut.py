@@ -81,9 +81,7 @@ OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MU
 ALONE = re.compile(
     r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
 )
-REVIEWS = re.compile(
-    r"^## (?:Reviews|Relectures).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
-)
+REVIEWS = re.compile(r"## (?:Reviews|Relectures)\b")
 # a line of Reviews: "relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept"
 PASS = re.compile(r"(?:(?P<relay>relay|relais) \d+|discussion)\b", re.IGNORECASE)
 READING = re.compile(r"(?:^| )(?:reading|(?:re)?lecture)$", re.IGNORECASE)
@@ -876,17 +874,34 @@ def read_points(section: re.Pattern[str], text: str) -> list[str]:
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
+def read_passes(text: str) -> list[dict[str, Any]]:
+    """Read each review separately so a missing count cannot come from the next line."""
+    passes = []
+    reviews = code = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            code = not code
+        elif not code and line.startswith("## "):
+            reviews = bool(REVIEWS.match(line))
+        elif reviews and not code:
+            line = re.sub(r"^(?:[-*+]|\d+\.)\s+", "", line.strip())
+            if found := read_pass(line):
+                passes.append(found)
+    return passes
+
+
 def read_pass(line: str) -> dict[str, Any] | None:
     """Return what a model brought, from its line of Reviews; None for another review.
 
     A line that cannot be counted comes back whole, without a model: the page shows it.
     """
-    if not (found := PASS.match(line)):
+    plain = re.sub(r"\*\*|`", "", " ".join(line.split()))
+    if not (found := PASS.match(plain)):
         return None
     stage = "relay" if found["relay"] else "discussion"
     unread = {"stage": stage, "line": line}
     # the name of a model may hold a colon, without a space after it
-    head, *after = re.split(r" ?:(?: |$)", line, maxsplit=1)
+    head, *after = re.split(r" ?:(?: |$)", plain, maxsplit=1)
     result = after[0] if after else ""
     # a word of the comment after the count ("3 kept, one left out") says nothing of the pass
     if state := STATE.search(head):
@@ -945,7 +960,7 @@ def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
         "ready": bool(decided),
         "open": len(read_points(OPEN, text)),
         "alone": alone,
-        "passes": [p for line in read_points(REVIEWS, text) if (p := read_pass(line))],
+        "passes": read_passes(text),
         "pictures": pictures,
     }
 
