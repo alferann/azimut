@@ -1,18 +1,6 @@
 At the bottom of the overview, under the settings, a panel says what each model brought to this project: one row per model, what was kept of its points in the discussions and of its changes in the relay, on how many features, and how often it was left out. It helps decide who stays in `relay` and whether `discuss` is worth it.
 
-## Flow
-
-1. The project page, *Overview*: under the settings, "What each model brought". `gpt-6.3-astra`: in discussion "5 kept of 5, 1 feature", in the relay "12 kept of 12, 2 features".
-2. A click on a model unfolds its passes: the feature, its count, the effort. A click on a pass opens the sheet of its feature.
-
-## Done when
-
-- On this project, the panel gives for the relay `gpt-6.3-astra` 12 of 12 on two features and `gemini-4-neon` nothing proposed on one feature, 1 left out; for the discussion, the line of this sheet (counted by hand on 2026-12-23, before this feature's own relay).
-- A pass without any change, a pass left out and a pass still running read differently.
-- French and English lines count the same, `second reading` before or after the model.
-- A line of discussion or relay that cannot be counted is shown as such, with its feature, never dropped in silence.
-- No panel when no sheet has such a line.
-- It holds at every width, in both themes and both languages, with the keyboard.
+A click on a model unfolds its passes: the feature, its count, the effort. A click on a pass opens the sheet of its feature. A line that cannot be counted is shown as such at the bottom. No panel when no sheet has such a line.
 
 ## Decisions
 
@@ -24,8 +12,7 @@ At the bottom of the overview, under the settings, a panel says what each model 
 - **Every line counts** (Codex) : second readings, relays of a later delivery, retired features too. A feature counts once per model and per column, however many passes.
 - **Read from the sheets each time** (Codex) : `read_sheet` returns the passes, the page adds them up. No total stored, nothing in `summarize` (so nothing new for Paseo or the page of all projects), nothing read from `azimut.toml`: changing `relay` leaves history as it is.
 - **How a line is read** : in `Reviews` or `Relectures`, a line starting with `relay <n>`, `relais <n>` or `discussion`; any other is not looked at. Between commas, a piece ending in `reading` or `lecture` is skipped, the next one is the model and its effort. Then `left out` (`laissé de côté`), `started`, or the first two numbers after the colon, whatever the words around them ("points, kept", "proposés, gardés"), a space before the colon allowed. A single `0` is 0 of 0. More kept than proposed: cannot be counted.
-  Tried on 2026-12-23 with a throwaway script on the 81 review lines of the projects of this machine: 71 read; of the six relay lines, the four with a count were read, the two others are the `left out`. No discussion line existed yet, so its French forms need a test of their own.
-- **A model left out keeps its full name** : the lines of *Sheet* in `SKILL.md` show `codex left out`, which would make a row of its own; they become `codex/gpt-6.3-astra medium left out (...)`, the value asked for. The one old line of this project, `agy left out` in `discuss_models.md`, is completed the same way (`agy/gemini-4-neon high`, its `relay` that day). A value without a version (`fable`) stays a row under that name.
+- **A model left out keeps its full name** : `codex/gpt-6.3-astra medium left out (...)`, the value asked for; `codex left out` would make a row of its own. A value without a version (`fable`) stays a row under that name.
 - **Order** : the most kept first, then the name.
 - **What cannot be counted** is listed at the bottom of the panel, always unfolded: the feature, which opens its sheet, and the line as it is written. In the row of its model, it would only be seen once unfolded.
 - **Read a little wider than the lines asked for** : `commencé` and `démarré` for `started`, `left out` after the colon too. `left out` in the comment after a count ("4 changes, 3 kept, 1 left out") does not make the pass left out. The tool is everything up to the last `/`.
@@ -60,3 +47,5 @@ At the bottom of the overview, under the settings, a panel says what each model 
 - discussion, codex/gpt-6.3-astra medium: 5 points, 5 kept
 - relay 2, codex/gpt-6.3-astra high: 2 changes, 1 kept (reading line by line undone: a review that wraps could no longer be counted)
 - relay 3, agy/gemini-4-neon high left out (a command refused in headless mode, empty answer)
+- security, claude-opus-5-6: 2 reported, 2 true
+- security, claude-opus-5-6, second reading: 0 reported, 0 true
