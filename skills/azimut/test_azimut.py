@@ -1198,6 +1198,17 @@ def check_relay(repo: Repo) -> None:
     assert row["value"] == json.loads(three) and row["label"] is None, row
     assert shown('relay = ["codex high", "fable high"]')["label"][0] == "Codex, then Fable"
     assert shown("relay = []")["label"][0] == "Stay as before"
+    # an older project, models answered and relay not: asked, with what happens meanwhile
+    file.write_text('models = "session"\n', encoding="utf-8")
+    progress = ask(folder, root, "--progress").stdout
+    assert "No relay: a reviewer reads each feature, as before." in progress, progress
+    assert "recommended: Codex, then Fable" in progress and "sent to OpenAI" in progress, progress
+    # a few kilobytes of wrong models do not fill the context of every session
+    file.write_text('models = "session"\nrelay = [' + ",".join(["1"] * 2000) + "]\n")
+    told = json.loads(ask(folder, root, "--session").stdout)["hookSpecificOutput"]
+    context = told["additionalContext"]
+    assert len(context) < 2 * file.stat().st_size + 2000, len(context)
+
 
 
 def check_hostile_settings(repo: Repo) -> None:
