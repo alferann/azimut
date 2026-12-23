@@ -57,4 +57,4 @@ At the bottom of the overview, under the settings, a panel says what each model 
 ## Reviews
 
 - discussion, codex/gpt-6.3-astra medium: 5 points, 5 kept
-- relay 2, codex/gpt-6.3-astra high: started
+- relay 2, codex/gpt-6.3-astra high: 2 changes, 1 kept (reading line by line undone: a review that wraps could no longer be counted)
