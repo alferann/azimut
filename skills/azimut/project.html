@@ -361,7 +361,7 @@ const [NOTHING, LEFT, RUNNING] = [say("nothing proposed", "rien proposé"), say(
 const broughtBy = (list) => {
   const { counted = [], left = [], started = [] } = Object.groupBy(list, (p) => p.state);
   const kept = total(counted, "kept"), proposed = total(counted, "proposed");
-  const others = [left.length && `${left.length} ${LEFT}`, started.length && `${started.length} ${RUNNING}`].filter(Boolean);
+  const others = [left.length && say(`${left.length} left out`, `laissé de côté ${left.length} fois`), started.length && `${started.length} ${RUNNING}`].filter(Boolean);
   if (counted.length) return [proposed ? say(`${written(kept)} kept of ${written(proposed)}`, `${plural(kept, "gardé")} sur ${written(proposed)}`) : NOTHING,
     [plural(new Set(counted.map((p) => p.f)).size, "feature"), ...others].join(", ")];
   if (started.length) return [RUNNING, left.length ? others[0] : ""];
