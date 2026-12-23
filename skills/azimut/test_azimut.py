@@ -1886,7 +1886,7 @@ def check_model_value(repo: Repo) -> None:
         assert read(f"- {line}") == [], line
     # a bullet indented, missing or of another kind: no pass lends its numbers or vanishes
     b = ("relay", "b", "high", "counted", 2, 1)
-    for bullet in ("  - ", "", "+ ", "  ", "2. "):
+    for bullet in ("  - ", "", "+ ", "  ", "2. ", "2) "):
         above = "relay 2, a high: nothing proposed"
         below = f"\n{bullet}relay 3, b high: 2 changes, 1 kept"
         assert read(f"- {above}{below}") == [("relay", above), b], bullet

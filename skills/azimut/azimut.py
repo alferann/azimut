@@ -87,7 +87,7 @@ REVIEWS = re.compile(
 # where a review starts: at any bullet, or at a pass whose bullet is missing; a line that
 # only goes on with the one above stays with it
 REVIEW = re.compile(
-    r"^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+|(?=(?:rela(?:y|is) \d+|discussion) ?[,:]))",
+    r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+|(?=(?:rela(?:y|is) \d+|discussion) ?[,:]))",
     re.MULTILINE | re.IGNORECASE,
 )
 # a line of Reviews: "relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept"
