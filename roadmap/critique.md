@@ -40,3 +40,7 @@
 - `agents/critic.md` : *When your brief says the feature is delivered*; the rest was written by `discuss_models`, for a sheet
 - `skills/azimut/common.js`, `README.md`, `README.fr.md` : the command; *Agents* in both README
 - `skills/azimut/choices.toml` : `critique` asks nothing of older projects; `skills/azimut/test_azimut.py` : `check_improve`, which runs the command of the copy
+
+## Reviews
+
+- relay 2, codex/gpt-6.3-astra high: started
