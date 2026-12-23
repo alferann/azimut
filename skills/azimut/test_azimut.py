@@ -1538,8 +1538,13 @@ def check_improve(repo: Repo) -> None:
     (project / "app.py").write_text("delivered\n")
     own.git("add", ".")
     own.commit("feat(app): delivered")
-    # the user is elsewhere, with a file not committed and a secret
+    # the user is elsewhere, with a private commit, a file not committed and a secret
     own.git("checkout", "-b", "feature/other")
+    (project / "draft").write_text("only on this branch\n")
+    assert own.git("add", "draft") and own.commit("feat(other): draft")
+    draft = subprocess.check_output(
+        ["git", "rev-parse", "HEAD:draft"], cwd=project, text=True
+    ).strip()
     (project / "app.py").write_text("halfway\n")
     (project / ".env").write_text("KEY=fake\n")
 
@@ -1550,7 +1555,7 @@ def check_improve(repo: Repo) -> None:
 
     before = state()
     shown = subprocess.run(
-        ["bash", "-c", command.replace("<project>", str(project))], check=True,
+        ["bash", "-c", command], check=True, cwd=project,
         capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
     )  # fmt: skip
     copy = Path(shown.stdout.strip())
@@ -1563,6 +1568,8 @@ def check_improve(repo: Repo) -> None:
     # whatever the critic does there, nothing leads back to the project
     theirs = object.__new__(Repo)
     theirs.root = copy
+    # Removing origin alone leaves the contents of other branches in .git/objects.
+    assert not theirs.git("cat-file", "-e", draft), "only the history of dev"
     assert theirs.commit("feat(app): by the critic")
     assert not theirs.git("push", "origin", "HEAD:refs/heads/critic")
     assert state() == before

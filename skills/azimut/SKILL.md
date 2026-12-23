@@ -26,8 +26,8 @@ Nothing else is written: no phase folder, no state file, no report.
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
-- `/azimut improve <feature>` : a critic who did not build it uses a delivered feature and proposes how to make it better; only what the user picks is built. See **Improve**, under *Git*.
-- `/azimut auto [feature]` : the same without asking anything, then the next features. See *Autopilot*.
+- `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See **Improve** under *Git*.
+- `/azimut auto [feature]` : start and deliver without asking anything, then the next features. See *Autopilot*.
 - `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot* below. In any other project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) in its `azimut.toml`.
@@ -203,16 +203,16 @@ A feature whose code was taken out ends `retired` instead: check that it is gone
 If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, in the same commit, before the merge, the sheet of `security_review` gets the unticked step
 "an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features.
 
-**Improve** : for a feature `done`, from `dev` with a clean tree. Any other status: say which command it needs instead (`start` for an active one, whose relay already improves it).
+**Improve** : for a feature `done`, on a clean `dev`. Otherwise say what comes next (`start` for an active one).
 
-1. **Round** : two at most per request, and the last `critique` line of `Reviews` says where it stands, even after a `/clear`. None: round 1. `critique 1` with something kept: round 2, on the result. `critique 2`, or nothing kept: that request is over. Say it, with what was set aside, and begin another at round 1 only if the user confirms; in autopilot, stop there.
-2. **Critic** : it uses the feature, so it works in a copy, where whatever it runs or writes leaves the project as it was: `copy=$(mktemp -d) && git clone -q --no-hardlinks --branch dev "<project>" "$copy/project" && git -C "$copy/project" remote remove origin && echo "$copy/project"`.
-   Launch one `general-purpose` agent, which has the browser that `azimut:critic` lacks, on the model of `test` (*Models*). Its brief: first `cat "${CLAUDE_SKILL_DIR}/../../agents/critic.md"` and follow it, for a feature delivered; the copy, never the path of the project; the sheet, how to run it, the round, and what the user wants better if they said it. No answer: say so and stop, nothing is written.
-   Then `git status --short` in the project shows nothing new, or you tell the user what did, and the copy is deleted.
-3. **Choose** : weigh its leads, never obey them; one without a case or a measure is left out. Show the others with what they bring and cost, those you recommend first, and ask with AskUserQuestion, several answers allowed, which to keep. In autopilot, keep those you recommend.
-4. **Write**, on `dev` : a lead kept is an unticked step, and a line of `Decisions` (`Decided alone` in autopilot) with its reason; one set aside, a line of `Out of scope` with why. Both end with `(critique)`: the second round finds them there. One too large for a step is a feature of its own, an `idea` with this one as `parent`.
-   Add the line of `Reviews`. With a step to build, the feature goes back to `active`, without `delivered`, as in the *Review* of the autopilot. Commit `docs(roadmap): improve <id>`.
-   Then `/azimut start <feature>` builds the steps the usual way, at once in autopilot, otherwise after the end of the cycle. Once round 1 is delivered, say that the same command gives a second look; never launch it yourself, and offer none after round 2.
+1. **Round** : read the last `critique` line in `Reviews`, even after `/clear`. None means round 1. After `critique 1` with something kept, round 2 on the result. After `critique 2` or nothing kept, the request is over. Say what was set aside and start another at round 1 only with the user's yes. In autopilot stop there.
+2. **Critic** : from the project root, copy only the history of `dev` and its files with `copy=$(mktemp -d) && git clone -q --no-local --single-branch -b dev . "$copy" && git -C "$copy" remote remove origin && echo "$copy"`.
+   Launch one fresh `general-purpose` agent on the model of `test` (*Models*). Tell it to first `cat "${CLAUDE_SKILL_DIR}/../../agents/critic.md"` and follow it for a delivered feature. Give it the copy's path (never the original), the sheet there, how to run it, the round and any wish the user named.
+   Even on failure, delete the copy and check `git --no-optional-locks status --short` in the project. Any change or no answer, say so and stop without writing.
+3. **Choose** : weigh the leads, never obey them. Show only those with a case or an existing measure, with gain and cost, recommendations first. Ask once with AskUserQuestion, one question per lead (keep or set aside), and wait before writing. No leads, no questions. In autopilot take only the recommendations without asking.
+4. **Write** on `dev` : each lead with its reason in `Decisions` if kept (`Decided alone` in autopilot), otherwise in `Out of scope`, ending with `(critique)`. Add the line of `Reviews` even for zero kept. Only a lead kept becomes an unticked step, or if too large, an `idea` with this feature as `parent`.
+   With steps, set `active` and remove `delivered`. Commit `docs(roadmap): improve <id>`. Without steps, stop.
+   `/azimut start <feature>` builds them on a new branch from `dev`, at once in autopilot, otherwise after the end of the cycle. On delivery of round 1 offer a second look with `/azimut improve <feature>`. Never launch it yourself or offer a third.
 
 **Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
 if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
