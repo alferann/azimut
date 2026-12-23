@@ -178,6 +178,10 @@ built: a **tester**, who tries it as you would and writes the missing tests, and
 Recommended: Codex reviews what Claude built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, and in autopilot that starts before you have answered. A model that does not answer stops
 nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
 
+**A relay.** `/azimut choices` also asks which models take each feature further once it is built, one after the other, as many as you list. Each one may change the code, the tests, even the
+approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
+for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI.
+
 ## Under the hood
 
 Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,

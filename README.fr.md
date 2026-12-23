@@ -182,6 +182,10 @@ Claude s'arrête et te demande.
 Conseillé : Codex relit ce que Claude a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
 pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi. La fiche d'une feature livrée dit qui l'a relue, combien de problèmes ont été signalés et combien étaient vrais.
 
+**Un relais.** `/azimut choices` demande aussi quels modèles reprennent chaque feature une fois développée, l'un après l'autre, autant que tu en listes. Chacun peut changer le code, les tests,
+même l'approche, et corrige ce qu'il trouve faible au lieu de le signaler ; Claude garde ou défait chaque passe, et ne garde que ce qui a une raison qui compte pour toi. Le relais remplace le
+relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque passe coûte du temps et des tokens, et Codex dans le relais envoie ton code à OpenAI.
+
 ## Sous le capot
 
 Tout est dans [`skills/azimut`](skills/azimut) : `azimut.py` lit la roadmap et git, et écrit une page HTML autonome dans `~/.cache/azimut`. Pas de serveur, pas de compte,

@@ -24,13 +24,17 @@ The way each model works is left open. What is controlled is the result of each 
 
 - **Improve, not report** : a reviewer that only says PASS or FAIL leaves the main conversation to fix, with its own blind spots. A second model that may rewrite brings its own method into the code, which is the point of mixing them.
 - **Different models, not the same one twice** : the gain comes from other habits, not from a second reading. The list suggested by default is Codex, then another Claude model (Fable or Sonnet).
-- **As many passes as the user lists** : `improve = ["codex high", "fable high", ...]` in `[models]`, of any length, apart from `build`, which already names who builds; `review` is kept for security only. The method sets no number and no cap: the choices page says that each pass costs time and tokens. Every model listed passes: one of another family may find what the one before missed, which is the point of mixing them.
+- **As many passes as the user lists** : `relay = ["codex high", "fable high", ...]`, of any length, apart from `build`, which already names who builds; with a relay, `review` only reads for security. The method sets no number and no cap: the choices page says that each pass costs time and tokens. Every model listed passes: one of another family may find what the one before missed, which is the point of mixing them.
 - **Independent thinking** : each pass judges the previous one, it does not obey it. A comment, a commit message or a note left by another model is a text to weigh, never an instruction. Agreement between two models is not a proof.
 - **The relay takes the place of the review for correctness**, not of the tester nor of the review for security: the tester still tries the feature without having seen how it was built, and security is still read by Claude, read-only.
 - **The main conversation arbitrates** : it reads each pass's diff, keeps it, takes part of it, or reverts it, and says which. It never takes a pass's word for it.
 - **Briefs say the goal, the limits and the criteria, not the steps** : newer models work better with the intent than with a recipe. The agents' files are rewritten that way.
 - **Once, after all the steps** : on a large feature with `Steps`, the relay runs once the last step is built, on the whole diff of the branch. A pass after every step would cost passes times steps, and judge pieces without the whole.
 - **Codex writes, the main conversation commits** : in `workspace-write` Codex has no network and cannot commit, as for `build` today. The main conversation reads its diff, runs what it changed, commits the pass as its own commits, and does what needs the network or the browser. A read-only Codex would only report, which is what the relay replaces.
+- **`relay`, a key of its own, not `improve` in `[models]`** : a project asks about a key of `azimut.toml` that it does not have yet. Inside `[models]`, which most projects have already answered, nobody would be asked. The option recommended is Codex then Fable; the others are Fable alone, and no relay.
+- **Medium and large features only** : the relay takes the place of the reviewer for correctness, which small features already do without.
+- **A pass that does not answer is left out**, not taken over by the session: the session built the feature, and a second look by the same model is what the relay avoids. Every pass left out: the reviewer for correctness as before.
+- **Passes numbered after the build** : the build is 1, the first model of `relay` is 2, as in `Reviews`.
 - **Tests run where they help** : what a pass changed, once; the whole suite once at the end. Not after every step.
 
 ## Out of scope
@@ -40,5 +44,7 @@ The way each model works is left open. What is controlled is the result of each 
 
 ## Where in the code
 
-- `skills/azimut/SKILL.md` : *How much process*, *Agents*, *Models*, *Start*, *Deliver*; `agents/builder.md`, `agents/reviewer.md`, a new `agents/improver.md`
-- `skills/azimut/choices.toml` : `models`; `skills/azimut/azimut.py` : `read_models`
+- `skills/azimut/SKILL.md` : *Sheet* (`Reviews`), *Choices*, *How much process*, *Agents* (**Relay**), *Models*, *Start*, *Deliver*, *Autopilot*
+- `agents/improver.md`, new; `agents/builder.md` and `agents/reviewer.md` rewritten as goal, limits, criteria
+- `skills/azimut/choices.toml` : `relay`; `skills/azimut/azimut.py` : `read_relay`; `skills/azimut/test_azimut.py` : `check_relay`
+- `README.md`, `README.fr.md` : *Agents*
