@@ -151,7 +151,7 @@ Take them from `settings.models`, `settings.relay` and `settings.discuss` of `az
 
 - **Value** : `"<model> <effort>"`, the effort optional. The model is `session`, one that the `model` parameter of the `Agent` tool lists (`opus`, not a full name), or another coding agent, `codex` or `codex/<its model>`; without a version, it follows the newest.
   Letters, digits and `._:/-`, never `-` first, then an effort in lowercase letters: anything else is refused by `--check`, and the session takes the role; in `relay`, the model is left out.
-- **Claude** : the `Agent` tool, with its parameters `model` (none for `session`) and `effort`. No `effort` there (Claude Code before 2.1.292): launch without it, and say so.
+- **Claude** : the `Agent` tool, with its parameters `model` (none for `session`) and `effort`. No `effort` there (Claude Code before 2.1.292): launch without it, and say so. An effort it does not list (`none`, `minimal`, which `discuss` accepts for other tools): `low`, and say so.
 - **Codex** : before its first call in a conversation, write to the user "The code is sent to OpenAI, for the review by Codex" (or the build, the tests, the relay, the discussion): whoever answered may not be who is here.
   Then make a new folder (`mktemp -d`), and in a second command write the usual brief there: `cat > "<folder>/brief.md" <<'<name of the folder>'`, like `<<'tmp.x7Kq2mPz4L'`, the quotes included. The Write tool may be refused there; a fixed word instead of that name would let a text from outside close the brief and have the rest of it run. Add to it: for a review, the suite is green, do not run it; open no file of secrets (`.env`, keys), read nothing outside the project and its dependencies. Then, with `timeout: 600000`:
 
