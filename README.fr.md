@@ -75,7 +75,7 @@ vraies clés ou le vrai argent t'attendent toujours. C'est une première version
 Pour l'avoir tout le temps : `/azimut autopilot on` pour une machine, un serveur par exemple, ou `autopilot = true` dans `azimut.toml` pour un projet (`false` en protège un ; en haut de `roadmap.toml`, son ancienne place, il marche toujours). Azimut ne change pas les
 permissions de Claude Code : pour le laisser seul des heures, lance la session dans un mode qui ne demande rien, sur une machine où tu l'acceptes.
 
-**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. S'il a encore un `CLAUDE.md`, il est renommé au début d'une session, dans un commit à part, et tu en es averti
+**Un seul fichier d'instructions.** Un projet qui suit Azimut donne ses instructions aux agents dans `AGENTS.md`, que tous les outils lisent. Codex le lit tel quel ; `CLAUDE.md` et `GEMINI.md` tiennent en une ligne qui pointe vers lui, pour que Claude Code et Gemini CLI le lisent dans tous les cas. Si un `CLAUDE.md` contient encore des consignes, il est renommé au début d'une session, dans un commit à part, puis remplacé par cette ligne, et tu en es averti
 avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le lire ensuite (avant la 2.1.277, ou avec un `CLAUDE.md` dans un dossier au-dessus et les réglages par défaut) : le message dit quoi changer.
 
 **Nouveau dans Azimut.** Quand une mise à jour apporte un choix à faire, la page de chaque projet qui n'a pas répondu le dit dans un encadré : ce qui se passe si tu ne fais rien, ce que change l'option conseillée. `/azimut choices` te pose les questions et
@@ -181,6 +181,10 @@ Claude s'arrête et te demande.
 **Un modèle par rôle.** `/azimut choices` demande quel modèle développe, teste et relit, et avec quel effort : celui de la session, un autre modèle de Claude, ou un autre agent de code comme [Codex](https://github.com/openai/codex), installé et connecté.
 Conseillé : Codex relit ce que Claude a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
 pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi. La fiche d'une feature livrée dit qui l'a relue, combien de problèmes ont été signalés et combien étaient vrais.
+
+**Un relais.** `/azimut choices` demande aussi quels modèles reprennent chaque feature une fois développée, l'un après l'autre, autant que tu en listes. Chacun peut changer le code, les tests,
+même l'approche, et corrige ce qu'il trouve faible au lieu de le signaler ; Claude garde ou défait chaque passe, et ne garde que ce qui a une raison qui compte pour toi. Le relais remplace le
+relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque passe coûte du temps et des tokens, et Codex dans le relais envoie ton code à OpenAI.
 
 ## Sous le capot
 

@@ -163,6 +163,23 @@ goal = "Build two features side by side, each in its own Paseo workspace."
 parent = "paseo"
 
 [[feature]]
+id = "relay"
+title = "Build in relay"
+area = "work"
+status = "done"
+delivered = 2026-12-23
+goal = "Have each feature built by one model, then taken further in turn by each model the user lists, each with its own method."
+parent = "model_roles"
+
+[[feature]]
+id = "critique"
+title = "Improve a feature on request"
+area = "work"
+status = "planned"
+goal = "Ask for a feature to be made better and get concrete leads from a critic who did not build it, in two rounds at most."
+parent = "relay"
+
+[[feature]]
 id = "safe_roadmap"
 title = "A roadmap from someone else"
 area = "see"

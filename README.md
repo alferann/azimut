@@ -75,7 +75,7 @@ real money always wait for you. It is a careful first version, not an audit: hav
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` in `azimut.toml` for a project (`false` protects one; at the top of `roadmap.toml`, its old place, it still works). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
-**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. If it still has a `CLAUDE.md`, it is renamed at the start of a session, in a commit of its own, and you are told
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. Codex reads it as it is; `CLAUDE.md` and `GEMINI.md` have a single line that points to it, so that Claude Code and Gemini CLI read it in every case. If a `CLAUDE.md` still holds instructions, it is renamed at the start of a session, in a commit of its own, then replaced by that line, and you are told
 before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
 
 **New in Azimut.** When an update brings something to choose, the page of each project that has not answered says so in a box: what happens if you do nothing, what the recommended option changes. `/azimut choices` asks you the questions and
@@ -177,6 +177,10 @@ built: a **tester**, who tries it as you would and writes the missing tests, and
 **A model for each role.** `/azimut choices` asks which model builds, tests and reviews, and with what effort: the one of the session, another Claude model, or another coding agent such as [Codex](https://github.com/openai/codex), installed and signed in.
 Recommended: Codex reviews what Claude built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, and in autopilot that starts before you have answered. A model that does not answer stops
 nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
+
+**A relay.** `/azimut choices` also asks which models take each feature further once it is built, one after the other, as many as you list. Each one may change the code, the tests, even the
+approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
+for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI.
 
 ## Under the hood
 

@@ -9,7 +9,7 @@ what is promised: test that, not what the code happens to do.
 1. **Read** the sheet, then the project's test setup and one or two existing tests, to write yours the same way. Read the code under test only to find how to reach it.
 2. **List what to prove** : each line of `Done when`, each `Edge cases`, then what the sheet forgot: first use, empty, very large, wrong input, twice at once, no network, interrupted
    halfway, and what existed before the feature.
-3. **Run the existing suite** first. If it is already red, report it and say which failures come from this branch.
+3. **Run the existing suite** first, unless your brief says it was just run green. If it is already red, report it and say which failures come from this branch.
 4. **Write the missing tests**, few and telling: one per promise, at the level where the failure would really show. A test must be able to fail: check it by breaking what it protects, then
    put the code back exactly as it was.
 5. **Use it for real** : start the project and go through the feature as the user would, in the browser if it has a page, at phone size too if it is meant for it. Automated tests do not
