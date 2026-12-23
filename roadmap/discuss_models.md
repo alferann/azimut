@@ -56,3 +56,7 @@
 - `skills/azimut/SKILL.md` : *Agents* (table, **Critic**), *Models* (`discuss`), *Sheet* (`Reviews`), *Autopilot*
 - `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `read_discuss` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, and `discuss = "off"` where other checks need nothing pending
 - `README.md`, `README.fr.md` : *Agents*
+
+## Reviews
+
+- relay 2, codex/gpt-6.3-astra high: started
