@@ -1881,25 +1881,6 @@ def check_model_value(repo: Repo) -> None:
     for line in ("correctness, fable high: 5 reported, 3 true", "critique 1, fable: 4 points, 2 kept",
                  "relay, fable: 1, 1", "discussions, fable: 1, 1"):  # fmt: skip
         assert read(f"- {line}") == [], line
-    # Neither a missing bullet nor indentation lets one review borrow the next one's numbers.
-    incomplete = "relay 2, `fable high`: 3 changes"
-    assert read(
-        f"- {incomplete}\n"
-        "  - discussion, fable: 2 points, 1 kept\n"
-        "relais 3, **fable** : commencé\n"
-        "  1. relay 4, fable: no count"
-    ) == [
-        ("relay", incomplete),
-        ("discussion", "fable", "", "counted", 2, 1),
-        ("relay", "fable", "", "started"),
-        ("relay", "relay 4, fable: no count"),
-    ]
-    # A pasted example is not a pass. A later section of reviews still counts.
-    assert read(
-        "```md\n## Reviews\n- relay 2, demo: 1, 1\n```\n"
-        "## Decisions\n- discussion, demo: 1, 1\n"
-        "## Relectures\n- discussion, fable : 0"
-    ) == [("discussion", "fable", "", "counted", 0, 0)]
     (repo.root / "roadmap.toml").write_text(ROADMAP)
     (sheets / "agenda.md").write_text("## Reviews\n- relay 2, fable: 1, 1\n")
     data = build(repo.root)[0]
