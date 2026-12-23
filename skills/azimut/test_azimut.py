@@ -1870,6 +1870,9 @@ def check_model_value(repo: Repo) -> None:
         for line in lines:
             assert read(line) == [expected], line
             assert read(line, "Relectures") == [expected], line
+    # a review that wraps is one review, and its second line is not another one
+    assert read("- relay 2, fable high: 4 changes,\n  3 kept") == [("relay", "fable", "high", "counted", 4, 3)]  # fmt: skip
+    assert read("- correctness, fable: 5 reported, 3 true, after a\n  discussion") == []
     # never dropped in silence
     for line in ("relay 2, fable high: 3 changes, 4 kept", "relay 2, fable high: 3 changes",
                  "relay 2, fable high", "relay 2: 3 changes, 3 kept", "relay 2, a/: 1, 1",
