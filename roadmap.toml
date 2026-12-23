@@ -166,7 +166,8 @@ parent = "paseo"
 id = "relay"
 title = "Build in relay"
 area = "work"
-status = "active"
+status = "done"
+delivered = 2026-12-23
 goal = "Have each feature built by one model, then taken further in turn by each model the user lists, each with its own method."
 parent = "model_roles"
 
