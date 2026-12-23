@@ -30,7 +30,7 @@
 - **Nothing of the conversation in the brief** : what the user said stays here, and an unanchored look is the point. The sheet holds no personal data already (*Sheet*).
 - **Left out, not replaced** : one try, as every other tool (*Models*). The session is already discussing; another model in its place would cost what the user chose to save.
 - **Every discussion, once** : a sheet discussed again calls the critic again, with the sheet as it is; its line in `Reviews` says `second reading`.
-- **An effort is lowercase letters, twenty at most** : the rule `MODEL` already applies to the effort of a model, not a closed list, since each tool has its own (`minimal` for Codex, `none` for agy); `Medium`, `high low` or a model name are refused. A wrong value counts as `"off"`: nothing is sent for a value nobody meant.
+- **An effort from a closed list** (relay 2, Codex) : `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `"off"`, the efforts of the tools the method knows. This key alone turns on a call that sends the code to another company: an open rule let `"codex"`, `"medum"` or `"false"` launch a critic. A wrong value counts as `"off"`. Set aside: lowercase letters as for the effort of a model, which a new effort name would not need to wait for.
 - **Three options, the others written by hand** : `medium`, `high`, `"off"`; AskUserQuestion takes four at most, so the choice is open and `low`, `xhigh` or `max` are accepted as answers out of the list.
 - **Resolved for the session, the answer on the page** : `read_discuss` resolves `settings.discuss` where `--json` gives it, not in `read_settings`: the page shows `medium` and its option, and a null there would not say whether it is off or the relay empty.
 - **The critic of Claude has `Read`, `Grep`, `Glob`, no `Bash`** : read-only by construction, which a sheet before it is built needs; `critique` adds what a delivered feature needs (running it).
@@ -59,4 +59,4 @@
 
 ## Reviews
 
-- relay 2, codex/gpt-6.3-astra high: started
+- relay 2, codex/gpt-6.3-astra high: 9 changes, 9 kept
