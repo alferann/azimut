@@ -86,9 +86,15 @@ REVIEWS = f"""
 - relay 8, {TRAP}: 1 change, 1 kept
 - relay 9, fable: {"9" * 100} changes, 1 kept
 """
+# those of a retired feature: they count too, with the same model behind another tool
+RETIRED = f"""## Relectures
+- relais 2, other/{WORD}-6.3 low : 2 proposés, 2 gardés
+- relais 3, zeta high : 5 proposés, 5 gardés
+"""
 BROUGHT = [
-    f"{WORD}-6.3|0 kept of 2|1 feature|1,103 kept of 1,204|1 feature, 1 left out",
-    "0 of 2 · medium|3 of 4 · high|1,100 of 1,200 · high|left out",
+    f"{WORD}-6.3|0 kept of 2|1 feature|1,105 kept of 1,206|2 features, 1 left out",
+    "0 of 2 · medium|3 of 4 · high|1,100 of 1,200 · high|left out|2 of 2 · low",
+    "zeta|–||5 kept of 5|1 feature", "5 of 5 · high",  # the most kept first, then the name
     "__proto__|–||nothing proposed|1 feature", "nothing proposed · low",
     "away|–||left out|2 times", "left out · high|left out · high",
     "waits|–||running|", "running",
@@ -192,6 +198,9 @@ async function probe() {
     const told = [...panel.querySelectorAll("details")].flatMap((box) => [read(box, "summary > span, .cell > span:not(.stage), .sub"), read(box, ".pass > .muted")])
       .concat([...panel.querySelectorAll(".unread")].map((box) => read(box, ":scope > *")));
     if (JSON.stringify(told) !== JSON.stringify(brought)) bad.add(`what each model brought: ${JSON.stringify(told)}`);
+    const french = await frame(pages.neon, 1120), first = read(french.contentDocument.querySelector("#models details"), "summary > span, .cell > span:not(.stage), .sub").replace(/\\s/g, " ");
+    if (first !== `${brought[0].split("|")[0]}|0 gardé sur 2|1 feature|1 105 gardés sur 1 206|2 features, laissé de côté 1 fois`) bad.add(`what each model brought, in French: ${first}`);
+    french.remove();
     panel.querySelector("details").open = true;
     panel.querySelector(".pass").click();
     if (!doc.getElementById("detail").open || doc.getElementById("heading").textContent !== brought.at(-1).split("|")[1]) bad.add("what each model brought: a pass does not open its feature");
@@ -332,6 +341,7 @@ def example(repo: Repo) -> dict[str, object]:
         f"| Quand | Quoi | Pourquoi |\n| --- | --- | --- |\n| {WORD} | {LONG} | {WORD} |\n\n"
         f"```\n{WORD} {WORD} {WORD}\n```\n\n## À décider\n- {LONG} ?\n\n## Étapes\n- [x] une\n- [ ] {LONG}\n\n## Relectures{REVIEWS}"
     )  # fmt: skip
+    (sheets / "vieille.md").write_text(RETIRED)
 
     def commit(day: str, subject: str) -> None:
         os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = (
