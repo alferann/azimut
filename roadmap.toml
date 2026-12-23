@@ -194,3 +194,11 @@ area = "work"
 status = "idea"
 goal = "Mark the easy steps of a sheet and have them built by a faster, cheaper model."
 parent = "model_roles"
+
+[[feature]]
+id = "discuss_models"
+title = "Other models in the discussion"
+area = "work"
+status = "idea"
+goal = "Have the models of the relay weigh in on a sheet while it is discussed, at their own effort (medium by default), before anything is built."
+parent = "relay"
