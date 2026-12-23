@@ -43,6 +43,22 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
 #settings :is(dt, dd) { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 #settings > p { padding: 11px 18px; }
 
+/* Overview: what each model brought, one row per model, its passes unfolded under it */
+#models .line { display: grid; grid-template-columns: minmax(0, 1fr) 190px 190px 14px; gap: 18px; width: 100%; padding: 9px 18px; }
+#models .line > * { min-width: 0; overflow-wrap: anywhere; }
+#models .cell :is(.sub, .stage, .none) { color: var(--ink-2); }
+#models .cell .sub { font-size: 13px; }
+#models .cell .stage { display: none; }
+#models details { border-top: 1px solid var(--line); }
+#models details[open] { padding-bottom: 6px; }
+#models .pass { padding-block: 6px; }
+#models .pass > :first-child { padding-left: 16px; }
+#models .pass .relay { grid-column: 3; }
+#models .pass:hover { background: var(--raise); }
+#models .unread { padding: 9px 18px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#models .unread button { padding: 4px 0; }
+#models .unread button:hover { text-decoration: underline; }
+
 /* Overview: one row per part, one column per state */
 #parts { display: grid; grid-template-columns: minmax(210px, 1.1fr) repeat(4, minmax(0, 1.25fr)); }
 #parts > section { display: contents; }
@@ -86,10 +102,11 @@ svg .hit { fill: transparent; cursor: pointer; }
 /* Versions: one line each, opened on demand */
 .version { border-top: 1px solid var(--line); }
 .panel > header + .version { border-top: 0; }
-.version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; cursor: pointer; list-style: none; }
-.version > summary:hover, .version[open] > summary { background: var(--raise); }
-.version > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
-.version[open] > summary::after { content: "−"; }
+.version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; }
+:is(.version, .model) > summary { cursor: pointer; list-style: none; }
+:is(.version, .model) > summary:hover, :is(.version, .model)[open] > summary { background: var(--raise); }
+:is(.version, .model) > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
+:is(.version, .model)[open] > summary::after { content: "−"; }
 .version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .version .what span { display: inline-flex; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
 .version .size { text-align: right; }
@@ -143,6 +160,12 @@ svg .hit { fill: transparent; cursor: pointer; }
   #parts > section > :not(:first-child) { border-left: 0; }
   #parts > section > .list { border-top: 0; padding-block: 2px; padding-left: 18px; }
   .name .mono { display: none; }
+  #models .col { display: none; }
+  #models .line { grid-template-columns: minmax(0, 1fr) 14px; gap: 4px 10px; }
+  #models .line > * { grid-column: 1; }
+  #models .pass > .muted { grid-column: 1; padding-left: 16px; }
+  #models .cell .stage { display: inline; }
+  #models summary::after { grid-area: 1 / 2; }
   .version > summary { grid-template-columns: 90px minmax(0, 1fr) 14px; gap: 10px; }
   .version > summary .size { display: none; }
   .version .inside { padding-left: 18px; }
@@ -153,6 +176,7 @@ svg .hit { fill: transparent; cursor: pointer; }
   #now > div { padding-left: 14px; }
   :is(#news > div, #settings dl, #settings > p) { padding-inline: 14px; }
   #parts > section > :is(:first-child, .list) { padding-inline: 14px; }
+  #models :is(.line, .unread) { padding-inline: 14px; }
   /* each name above its line, and the whole row to press */
   .chart { grid-template-columns: minmax(0, 1fr); }
   .chart > * { grid-area: 1 / 1; min-width: 0; }
@@ -196,6 +220,7 @@ __GRAPHITE__
     <section class="panel"><header><h2 data-fr="Où on en est">Where things stand</h2></header><div id="now"></div></section>
     <section class="panel"><header><h2 data-fr="Les parties du projet">The parts of the project</h2></header><div id="parts"></div></section>
     <section class="panel" id="settings"><header><h2 data-fr="Réglages d'Azimut pour ce projet">Azimut settings for this project</h2><code>azimut.toml</code></header></section>
+    <section class="panel" id="models" hidden><header><h2 data-fr="Ce que chaque modèle a apporté">What each model brought</h2><span class="mono muted" data-fr="points gardés, lus dans les relectures des fiches">points kept, read from the reviews of the sheets</span></header></section>
   </div>
   <div id="timeline" hidden>
     <section class="panel" id="git"><header><h2 data-fr="Production et intégration">Production and integration</h2><span id="pending" class="mono muted"></span></header>
@@ -326,6 +351,39 @@ data.areas.forEach((area) => {
     part.append(cell);
   });
 });
+
+// Overview: what each model brought, added up from the lines of the sheets, the discussions first
+const STAGES = [["discussion", say("In discussion", "En discussion"), "Discussion"], ["relay", say("In the relay", "Au relais"), say("Relay", "Relais")]];
+const passes = STAGES.flatMap(([stage]) => data.features.flatMap((f) => f.passes.filter((p) => p.stage === stage).map((p) => ({ ...p, f }))));
+const written = (n) => n.toLocaleString(locale), total = (list, key) => list.reduce((n, p) => n + p[key], 0);
+const [NOTHING, LEFT, RUNNING] = [say("nothing proposed", "rien proposé"), say("left out", "laissé de côté"), say("running", "en cours")];
+// [what stands out, what goes under it]
+const broughtBy = (list) => {
+  const { counted = [], left = [], started = [] } = Object.groupBy(list, (p) => p.state);
+  const kept = total(counted, "kept"), proposed = total(counted, "proposed");
+  const others = [left.length && `${left.length} ${LEFT}`, started.length && `${started.length} ${RUNNING}`].filter(Boolean);
+  if (counted.length) return [proposed ? say(`${written(kept)} kept of ${written(proposed)}`, `${plural(kept, "gardé")} sur ${written(proposed)}`) : NOTHING,
+    [plural(new Set(counted.map((p) => p.f)).size, "feature"), ...others].join(", ")];
+  if (started.length) return [RUNNING, left.length ? others[0] : ""];
+  return left.length ? [LEFT, left.length > 1 ? say(`${left.length} times`, `${left.length} fois`) : ""] : ["–", ""];
+};
+const passLine = (p) => el("button", "", { type: "button", className: "line pass", onclick: () => openFeature(p.f) }, el("span", p.f.title),
+  el("span", [p.state === "left" ? LEFT : p.state === "started" ? RUNNING : p.proposed ? `${written(p.kept)} ${say("of", "sur")} ${written(p.proposed)}` : NOTHING, p.effort].filter(Boolean).join(" · "), { className: `muted ${p.stage}` }));
+if (passes.length) {
+  const models = [...Map.groupBy(passes.filter((p) => p.model), (p) => p.model)]
+    .map(([name, list]) => ({ name, list, kept: total(list.filter((p) => p.state === "counted"), "kept") }))
+    .sort((a, b) => b.kept - a.kept || a.name.localeCompare(b.name));
+  $("models").hidden = false;
+  if (models.length) $("models").append(el("div", "", { className: "line col mono muted" }, el("span", say("Model", "Modèle")), ...STAGES.map(([, label]) => el("span", label))));
+  $("models").append(...models.map(({ name, list }) => el("details", "", { id: `model_${name}`, className: "model" },
+    el("summary", "", { className: "line" }, el("span", name), ...STAGES.map(([stage, , label]) => {
+      const [main, sub] = broughtBy(list.filter((p) => p.stage === stage));
+      return el("div", "", { className: "cell" }, el("span", `${label}${say(":", " :")} `, { className: "stage" }), el("span", main, { className: main === "–" ? "none" : "" }), el("div", sub, { className: "sub" }));
+    })), ...list.map(passLine))));
+  $("models").append(...passes.filter((p) => !p.model).map((p) => el("div", "", { className: "unread" },
+    el("div", say("Cannot be counted", "Ne peut pas être compté"), { className: "flag" }),
+    el("button", p.f.title, { type: "button", onclick: () => openFeature(p.f) }), el("div", p.line, { className: "muted" }))));
+}
 
 const tip = (node, lines) => {
   const open = (event) => {

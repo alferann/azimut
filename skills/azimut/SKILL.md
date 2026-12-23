@@ -61,8 +61,9 @@ feature counts as ready when its sheet has a `Decisions` section.
 
 `Reviews` has one line per review, second readings included, none for what the tester reports: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`, true when you have checked that the case happens, fixed or not. The name is the one the tool gives (*Models*), not the one asked for.
 A role taken over says it there with the reason, `- correctness, claude-opus-5-5 in place of codex (not signed in): 2 reported, 1 true`; for `build` or `test`, a line without the count.
-A pass of the relay, numbered after the build, which is 1: `- relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept`; one left out, `- relay 3, fable left out (out of quota)`; while it runs, `- relay 3, fable high: started`.
-The critic of a discussion: `- discussion, codex/gpt-6.3-astra medium: 6 points, 2 kept`, `second reading` and so on for a sheet discussed again; one that does not answer, `- discussion, codex left out (not signed in)`.
+A pass of the relay, numbered after the build, which is 1: `- relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept`; one left out, `- relay 3, fable high left out (out of quota)`; while it runs, `- relay 3, fable high: started`.
+The critic of a discussion: `- discussion, codex/gpt-6.3-astra medium: 6 points, 2 kept`, `second reading` and so on for a sheet discussed again; one that does not answer, `- discussion, codex/gpt-6.3-astra medium left out (not signed in)`.
+The page adds up the lines of the relay and of the discussions for each model: one left out or still running keeps its full name, the value asked for.
 The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-5 high: 4 points, 2 kept`.
 
 ## Choices

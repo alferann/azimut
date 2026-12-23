@@ -86,6 +86,8 @@ The **Commands** button at the top of every page lists them, with the one to typ
 
 ## What you see
 
+**Overview**, the picture at the top: what is in progress, each part of the project, its settings, and what each model brought in the discussions and in the relay: how much of what it proposed was kept, and how often it was left out.
+
 **All projects**, one line each: progress, what is being built, what comes next, what needs you.
 
 ![All projects](docs/projects.webp)

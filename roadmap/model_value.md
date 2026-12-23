@@ -27,6 +27,11 @@ At the bottom of the overview, under the settings, a panel says what each model 
   Tried on 2026-12-23 with a throwaway script on the 81 review lines of the projects of this machine: 71 read; of the six relay lines, the four with a count were read, the two others are the `left out`. No discussion line existed yet, so its French forms need a test of their own.
 - **A model left out keeps its full name** : the lines of *Sheet* in `SKILL.md` show `codex left out`, which would make a row of its own; they become `codex/gpt-6.3-astra medium left out (...)`, the value asked for. The one old line of this project, `agy left out` in `discuss_models.md`, is completed the same way (`agy/gemini-4-neon high`, its `relay` that day). A value without a version (`fable`) stays a row under that name.
 - **Order** : the most kept first, then the name.
+- **What cannot be counted** is listed at the bottom of the panel, always unfolded: the feature, which opens its sheet, and the line as it is written. In the row of its model, it would only be seen once unfolded.
+- **Read a little wider than the lines asked for** : `commencé` and `démarré` for `started`, `left out` after the colon too. `left out` in the comment after a count ("4 changes, 3 kept, 1 left out") does not make the pass left out. The tool is everything up to the last `/`.
+- **Two limits against a sheet from someone else** : a number of more than six digits, or a model and its effort of more than 100 characters, cannot be counted. Paseo refuses an unfolded row whose name is over 200, and would lose the whole place of the reader.
+- **A feature counts when the model answered** : a pass left out or running is said beside it ("1 feature, 1 left out"). Several passes left out and nothing else: "left out", "2 times". Unfolded, the discussions come first, then the relay, in the order of the roadmap.
+- **In columns above 900 px, stacked under it**, where the rest of the page changes too.
 
 ## Edge cases
 
@@ -43,11 +48,11 @@ At the bottom of the overview, under the settings, a panel says what each model 
 
 ## Where in the code
 
-- `skills/azimut/azimut.py` : `read_sheet`, beside `read_points`
-- `skills/azimut/project.html` : a panel after `#settings`, with `openFeature`, `el`, `say`, `plural`
+- `skills/azimut/azimut.py` : `read_pass`, called by `read_sheet` (`passes`)
+- `skills/azimut/project.html` : `#models`, after `#settings`; `STAGES`, `broughtBy`, `passLine`
 - `skills/azimut/SKILL.md` : *Sheet* (`Reviews`), the examples of `left out`
-- `skills/azimut/choices.toml` : it asks nothing of older projects, to say in the list at the top
-- `skills/azimut/test_azimut.py`, `skills/azimut/test_widths.py`; `README.md`, `README.fr.md` if they list what the page shows
+- `skills/azimut/choices.toml` : `asks_nothing`
+- `skills/azimut/test_azimut.py` : `check_model_value`; `skills/azimut/test_widths.py` : `REVIEWS`, `BROUGHT`; `README.md`, `README.fr.md` : *What you see*
 
 ## Reviews
 

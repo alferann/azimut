@@ -40,5 +40,5 @@ When a sheet is discussed with `/azimut:discuss` and `discuss` names an effort, 
 ## Reviews
 
 - relay 2, codex/gpt-6.3-astra high: 9 changes, 9 kept
-- relay 3, agy left out (its first command refused in headless mode, empty answer)
+- relay 3, agy/gemini-4-neon high left out (its first command refused in headless mode, empty answer)
 - security, claude-opus-5-5: 2 reported, 2 true

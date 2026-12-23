@@ -81,6 +81,15 @@ OPEN = re.compile(r"^## (?:To decide|À décider).*\n((?:(?!## ).*\n?)*)", re.MU
 ALONE = re.compile(
     r"^## (?:Decided alone|Décidé seul).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
 )
+REVIEWS = re.compile(
+    r"^## (?:Reviews|Relectures).*\n((?:(?!## ).*\n?)*)", re.MULTILINE
+)
+# a line of Reviews: "relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept"
+PASS = re.compile(r"(?:(?P<relay>relay|relais) \d+|discussion)\b", re.IGNORECASE)
+STATE = re.compile(
+    r"\b(?:(?P<left>left out|laissée? de côté)|started|commencée?|démarrée?)\b",
+    re.IGNORECASE,
+)
 ALONE_TITLES = ("Decided alone", "Décidé seul")
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -865,6 +874,47 @@ def read_points(section: re.Pattern[str], text: str) -> list[str]:
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
+def read_pass(line: str) -> dict[str, Any] | None:
+    """Return what a model brought, from its line of Reviews; None for another review.
+
+    A line that cannot be counted comes back whole, without a model: the page shows it.
+    """
+    if not (found := PASS.match(line)):
+        return None
+    stage = "relay" if found["relay"] else "discussion"
+    unread = {"stage": stage, "line": line}
+    # the name of a model may hold a colon, without a space after it
+    head, *after = re.split(r" ?:(?: |$)", line, maxsplit=1)
+    result = after[0] if after else ""
+    # a word of the comment after the count ("3 kept, one left out") says nothing of the pass
+    if state := STATE.search(head):
+        head = head[: state.start()]
+    else:
+        state = STATE.match(result)
+    named = [piece.strip() for piece in head.split(",")[1:]]
+    named = [piece for piece in named if not piece.endswith(("reading", "lecture"))]
+    # Paseo keeps the names of what is unfolded, up to 200 characters
+    if not named or len(named[0]) > 100 or not MODEL.fullmatch(named[0]):
+        return unread
+    name, _, effort = named[0].partition(" ")
+    if not (model := name.rpartition("/")[2]):  # without its tool
+        return unread
+    told = {"stage": stage, "model": model, "effort": effort}
+    if state:
+        return told | {"state": "left" if state["left"] else "started"}
+    numbers = re.findall(r"[0-9]+", result)[:2]
+    if numbers == ["0"]:
+        numbers *= 2
+    # no review has a million points: such a number is a mistake, or a trap
+    if len(numbers) < 2 or max(map(len, numbers)) > 6 or int(numbers[1]) > int(numbers[0]):
+        return unread
+    return told | {
+        "state": "counted",
+        "proposed": int(numbers[0]),
+        "kept": int(numbers[1]),
+    }
+
+
 def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
     """Read a feature's sheet, what it says is next or undecided, and its pictures."""
     folder = root / "roadmap"
@@ -893,6 +943,7 @@ def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
         "ready": bool(decided),
         "open": len(read_points(OPEN, text)),
         "alone": alone,
+        "passes": [p for line in read_points(REVIEWS, text) if (p := read_pass(line))],
         "pictures": pictures,
     }
 

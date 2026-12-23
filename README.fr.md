@@ -88,6 +88,8 @@ Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle �
 
 Les images sont en anglais, mais l'interface existe aussi en français.
 
+**La vue d'ensemble**, l'image du haut : ce qui est en cours, chaque partie du projet, ses réglages, et ce que chaque modèle a apporté dans les discussions et au relais : combien de ses propositions ont été gardées, et combien de fois il a été laissé de côté.
+
 **Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
 
 ![Tous les projets](docs/projects.webp)

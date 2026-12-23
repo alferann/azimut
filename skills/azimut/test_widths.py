@@ -73,9 +73,32 @@ ANSWERS = [
     (f"team = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
 ]  # fmt: skip
 
+# The reviews of one sheet, then the panel in English: each row as it is unfolded, then what cannot be counted
+REVIEWS = f"""
+- relay 2, codex/{WORD}-6.3 high: 4 changes, 3 kept
+- relay 2, codex/{WORD}-6.3 high, second reading: 1200 changes, 1100 kept
+- relay 3, codex/{WORD}-6.3 left out (quota)
+- discussion, codex/{WORD}-6.3 medium: 2 points, 0 kept
+- relay 4, __proto__ low: 0 changes, 0 kept
+- relay 5, waits: started
+- relay 6, away high left out (quota)
+- relay 7, away high left out (quota)
+- relay 8, {TRAP}: 1 change, 1 kept
+- relay 9, fable: {"9" * 100} changes, 1 kept
+"""
+BROUGHT = [
+    f"{WORD}-6.3|0 kept of 2|1 feature|1,103 kept of 1,204|1 feature, 1 left out",
+    "0 of 2 · medium|3 of 4 · high|1,100 of 1,200 · high|left out",
+    "__proto__|–||nothing proposed|1 feature", "nothing proposed · low",
+    "away|–||left out|2 times", "left out · high|left out · high",
+    "waits|–||running|", "running",
+    f"Cannot be counted|{WORD}|relay 8, {TRAP}: 1 change, 1 kept",
+    f"Cannot be counted|{WORD}|relay 9, fable: {'9' * 100} changes, 1 kept",
+]  # fmt: skip
+
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, brought = __BROUGHT__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -162,6 +185,22 @@ async function probe() {
     if (window.trapped || doc.querySelector("main img")) bad.add(`${file}: what it says was run`);
     node.remove();
   }
+  // What each model brought: the panel, the sheet behind a pass, and no panel without a line
+  {
+    const node = await frame(answers[0][1], 1120), doc = node.contentDocument, panel = doc.getElementById("models");
+    const read = (box, selector) => [...box.querySelectorAll(selector)].map((found) => found.textContent).join("|");
+    const told = [...panel.querySelectorAll("details")].flatMap((box) => [read(box, "summary > span, .cell > span:not(.stage), .sub"), read(box, ".pass > .muted")])
+      .concat([...panel.querySelectorAll(".unread")].map((box) => read(box, ":scope > *")));
+    if (JSON.stringify(told) !== JSON.stringify(brought)) bad.add(`what each model brought: ${JSON.stringify(told)}`);
+    panel.querySelector("details").open = true;
+    panel.querySelector(".pass").click();
+    if (!doc.getElementById("detail").open || doc.getElementById("heading").textContent !== brought.at(-1).split("|")[1]) bad.add("what each model brought: a pass does not open its feature");
+    node.remove();
+    const none = await frame(answers[0][1].replace(/"passes": \\[\\{.*?\\}\\]/g, '"passes": []'), 390);
+    if (none.contentDocument.getElementById("models").checkVisibility()) bad.add("what each model brought: an empty panel shows");
+    await frames(none.contentDocument); // the next probe counts frames from here
+    none.remove();
+  }
   // The divider moves: same page, redrawn, at the place where it was
   const html = Object.values(pages)[0], node = await frame(html, 1120), doc = node.contentDocument;
   doc.querySelector("[data-view=timeline]").click();
@@ -243,7 +282,7 @@ async function probe() {
   const long = await frame(paseo(), 390), unfolded = long.contentDocument;
   await frames(unfolded);
   unfolded.querySelector("[data-view=versions]").click();
-  unfolded.querySelectorAll("#versions details").forEach((box) => { box.open = true; });
+  unfolded.querySelectorAll("#versions details, #models details").forEach((box) => { box.open = true; });
   unfolded.querySelector("#versions .inside button").click();
   unfolded.querySelector("#body details").open = true;
   unfolded.defaultView.scrollTo(0, 1e6);
@@ -291,7 +330,7 @@ def example(repo: Repo) -> dict[str, object]:
     (sheets / f"{WORD}.md").write_text(
         f"## Parcours\n1. {LONG}\n2. `{WORD}/{WORD}.py`\n\n## Décisions\n- **{LONG}** : {WORD}\n\n"
         f"| Quand | Quoi | Pourquoi |\n| --- | --- | --- |\n| {WORD} | {LONG} | {WORD} |\n\n"
-        f"```\n{WORD} {WORD} {WORD}\n```\n\n## À décider\n- {LONG} ?\n\n## Étapes\n- [x] une\n- [ ] {LONG}\n"
+        f"```\n{WORD} {WORD} {WORD}\n```\n\n## À décider\n- {LONG} ?\n\n## Étapes\n- [x] une\n- [ ] {LONG}\n\n## Relectures{REVIEWS}"
     )  # fmt: skip
 
     def commit(day: str, subject: str) -> None:
@@ -390,7 +429,7 @@ def run(
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd)):  # fmt: skip
+    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd), ("__BROUGHT__", BROUGHT)):  # fmt: skip
         html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 
