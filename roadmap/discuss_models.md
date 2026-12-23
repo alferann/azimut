@@ -30,6 +30,12 @@
 - **Nothing of the conversation in the brief** : what the user said stays here, and an unanchored look is the point. The sheet holds no personal data already (*Sheet*).
 - **Left out, not replaced** : one try, as every other tool (*Models*). The session is already discussing; another model in its place would cost what the user chose to save.
 - **Every discussion, once** : a sheet discussed again calls the critic again, with the sheet as it is; its line in `Reviews` says `second reading`.
+- **An effort is lowercase letters, twenty at most** : the rule `MODEL` already applies to the effort of a model, not a closed list, since each tool has its own (`minimal` for Codex, `none` for agy); `Medium`, `high low` or a model name are refused. A wrong value counts as `"off"`: nothing is sent for a value nobody meant.
+- **Three options, the others written by hand** : `medium`, `high`, `"off"`; AskUserQuestion takes four at most, so the choice is open and `low`, `xhigh` or `max` are accepted as answers out of the list.
+- **Resolved for the session, the answer on the page** : `read_discuss` resolves `settings.discuss` where `--json` gives it, not in `read_settings`: the page shows `medium` and its option, and a null there would not say whether it is off or the relay empty.
+- **The critic of Claude has `Read`, `Grep`, `Glob`, no `Bash`** : read-only by construction, which a sheet before it is built needs; `critique` adds what a delivered feature needs (running it).
+- **In autopilot, in the foreground** : rule 7 of *Autopilot* (nothing running after a turn), in the same message as the first readers, which still run alongside it.
+- **No `git status` check in the method** : the read-only mode of each tool keeps it, and the session may write meanwhile (a new idea in `roadmap.toml`). Checked once for real: Codex, `critic.md`, on the sheet of `critique`, answered in 32 seconds, 5 points and a `Risk`, `git status --ignored` the same before and after.
 
 ## Edge cases
 
@@ -48,5 +54,5 @@
 - `agents/critic.md`, new
 - `skills/discuss/SKILL.md` : steps 1, 3, 4, 5, 7
 - `skills/azimut/SKILL.md` : *Agents* (table, **Critic**), *Models* (`discuss`), *Sheet* (`Reviews`), *Autopilot*
-- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `read_discuss`; `skills/azimut/test_azimut.py` : `check_discuss`
+- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `read_discuss` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, and `discuss = "off"` where other checks need nothing pending
 - `README.md`, `README.fr.md` : *Agents*

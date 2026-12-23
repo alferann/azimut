@@ -182,6 +182,10 @@ nothing: the one of the session takes over, and you are told why. The sheet of a
 approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
 for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI.
 
+**A model in the discussion.** `/azimut choices` asks too at what effort the first model of the relay judges each sheet while you discuss it, medium by default. It reads the sheet and the code in
+the background, never your conversation, and answers in a minute or two: what the sheet misses, what would break, a simpler design, ideas, and the one assumption that could sink the design. It changes nothing in the project.
+Claude weighs its points like any text from another model: those it keeps come up in the questions and the ideas tagged with their origin, `(Codex)`, those it sets aside on one line with why, and the sheet says how many were kept. It sends your code to the company of that model.
+
 ## Under the hood
 
 Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,

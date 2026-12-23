@@ -693,11 +693,12 @@ unanswered = ["It is elsewhere.", "Elle est ailleurs."]
 
 
 def add_news(copy: Path) -> None:
-    """Give a copy of Azimut more to choose; the models and the relay, shipped, are left out of it."""
+    """Give a copy of Azimut more to choose; what is shipped is left out of it."""
     file = copy / "choices.toml"
     text = file.read_text(encoding="utf-8")
     settled = text.replace('id = "models"', 'id = "models"\noptional = true')
     settled = settled.replace('id = "relay"', 'id = "relay"\noptional = true')
+    settled = settled.replace('id = "discuss"', 'id = "discuss"\noptional = true')
     assert settled != text
     file.write_text(settled + NEWS, encoding="utf-8")
 
@@ -729,10 +730,11 @@ def check_choices(repo: Repo) -> None:
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
     run("--hook")
-    # what is shipped: the models and the relay to choose, and every text in both languages
-    assert pending() == ["models", "relay"]
+    # what is shipped: the models, the relay and the discussion to choose, and every text in both languages
+    assert pending() == ["models", "relay", "discuss"]
     assert run("--check") == (
         "New in Azimut: Models (/azimut choices)\nNew in Azimut: Relay (/azimut choices)\n"
+        "New in Azimut: Model in the discussion (/azimut choices)\n"
     )
     shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
     for choice in shipped["choice"]:
@@ -748,7 +750,7 @@ def check_choices(repo: Repo) -> None:
     ids = [choice["id"] for choice in shipped["choice"]]
     assert "autopilot" in ids and len(set(ids)) == len(ids), ids
 
-    file.write_text('models = "session"\nrelay = []\n')
+    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\n')
     before = run("--progress")
     assert "New in Azimut" not in before and run("--check") == ""
     file.unlink()
@@ -762,7 +764,7 @@ def check_choices(repo: Repo) -> None:
     }
     assert "option" not in moved, "nothing to answer but seen"
     # on the page, every setting without a single file, and not what is only to read
-    assert list(listed()) == ["Autopilot", "Models", "Relay", "Who does what"]
+    assert list(listed()) == ["Autopilot", "Models", "Relay", "Model in the discussion", "Who does what"]  # fmt: skip
     assert not any("value" in row for row in listed().values())
     assert run("--check") == (
         "New in Azimut: Who does what (/azimut choices)\n"
@@ -775,7 +777,7 @@ def check_choices(repo: Repo) -> None:
         "  moved            The page moved\n    It is elsewhere.\n"
         "  to settle: /azimut choices\n"
     )
-    file.write_text('models = "session"\nrelay = []\n')
+    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\n')
     text = run("--progress")
     file.unlink()
     assert news in text and text.replace(news, "") == before, text
@@ -1108,7 +1110,7 @@ def check_models(repo: Repo) -> None:
 
     def given(text: str) -> tuple[dict[str, str], str]:
         """Return the model of each role and what --check says."""
-        file.write_text("relay = []\n" + text + "\n", encoding="utf-8")
+        file.write_text('relay = []\ndiscuss = "off"\n' + text + "\n", encoding="utf-8")
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr) and not checked.stdout, checked  # fmt: skip
         return json.loads(read.stdout)["settings"]["models"], checked.stderr
@@ -1164,7 +1166,7 @@ def check_relay(repo: Repo) -> None:
 
     def given(text: str) -> tuple[object, str]:
         """Return the relay as Claude reads it, and what --check says."""
-        file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
+        file.write_text('models = "session"\ndiscuss = "off"\n' + text + "\n", encoding="utf-8")  # fmt: skip
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr), checked
         return json.loads(read.stdout)["settings"].get("relay"), checked.stdout + checked.stderr
@@ -1207,6 +1209,57 @@ def check_relay(repo: Repo) -> None:
     told = json.loads(ask(folder, root, "--session").stdout)["hookSpecificOutput"]
     context = told["additionalContext"]
     assert len(context) < 2 * file.stat().st_size + 2000, len(context)
+
+
+def check_discuss(repo: Repo) -> None:
+    """The session is given the model of the discussion resolved: the first of the relay, at its effort."""
+    root, folder = repo.root, Path(__file__).parent
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    ask(folder, root, "--hook")
+    file = root / "azimut.toml"
+    two = 'relay = ["codex/gpt-6.3-astra high", "agy/gemini-4-neon high"]'
+
+    def given(text: str) -> tuple[object, str]:
+        """Return the model of the discussion as Claude reads it, and what --check says."""
+        file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
+        checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
+        assert checked.returncode == bool(checked.stderr), checked
+        return json.loads(read.stdout)["settings"].get("discuss"), checked.stdout + checked.stderr  # fmt: skip
+
+    # older projects: nothing answered, nothing sent, and it is asked
+    assert given(two) == (None, "New in Azimut: Model in the discussion (/azimut choices)\n")
+    assert given(f'{two}\ndiscuss = "medium"') == ("codex/gpt-6.3-astra medium", "")
+    # it follows the relay, whatever their order in the file; a model without effort gets it
+    assert given(f'discuss = "max"\n{two}') == ("codex/gpt-6.3-astra max", "")
+    assert given('relay = ["fable", "codex high"]\ndiscuss = "low"') == ("fable low", "")
+    # the first entry refused: the first valid one is the critic, the mistake said once
+    model, said = given('relay = ["--yolo", "codex high"]\ndiscuss = "high"')
+    assert model == "codex high" and said.count("\n") == 1 and "relay: 1 not" in said, said
+    for text in (f'{two}\ndiscuss = "off"', 'relay = []\ndiscuss = "medium"', 'relay = ["x"]\ndiscuss = "off"'):  # fmt: skip
+        assert given(text) == (None, ""), text
+    assert given('discuss = "medium"') == (None, "New in Azimut: Relay (/azimut choices)\n")
+    for value in ('"Medium"', '"high low"', '""', '"--yolo"', '"codex high"', "3", "true", '["high"]', '"max\\u001b[2J"', '"' + "a" * 21 + '"'):  # fmt: skip
+        model, said = given(f'{two}\ndiscuss = {value}')
+        assert model is None and said.count("\n") == 1, (value, said)
+        assert 'discuss must be an effort, like "medium", or "off"' in said and "\x1b" not in said, said  # fmt: skip
+    # on the page: the answer and its option, not the model it resolves to
+    def shown(text: str) -> dict[str, object]:
+        given(text)
+        page = ask(folder, root, "--stdout").stdout
+        data = json.loads(re.search(r"^const data = (.*);$", page, re.M)[1])
+        return next(row for row in data["choices"] if row["title"][0] == "Model in the discussion")  # fmt: skip
+
+    row = shown(f'{two}\ndiscuss = "medium"')
+    assert row["value"] == "medium" and row["label"][0] == "Medium effort", row
+    assert shown(f'{two}\ndiscuss = "off"')["label"][0] == "Stay as before"
+    assert shown(f'{two}\ndiscuss = "xhigh"') | {"title": 0} == {"title": 0, "value": "xhigh", "label": None, "unanswered": row["unanswered"], "optional": None}  # fmt: skip
+    # what an older project is told while it has not answered
+    file.write_text(f'models = "session"\n{two}\n', encoding="utf-8")
+    progress = ask(folder, root, "--progress").stdout
+    assert "The discussion stays between you and Claude, as before." in progress, progress
+    assert "recommended: Medium effort" in progress and "OpenAI for Codex" in progress, progress
 
 
 def check_hostile_settings(repo: Repo) -> None:
@@ -1624,6 +1677,7 @@ if __name__ == "__main__":
         check_odd_answers,
         check_models,
         check_relay,
+        check_discuss,
         check_unreadable_settings,
         check_hostile_settings,
         check_choice_in_sheet,

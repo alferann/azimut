@@ -186,6 +186,10 @@ pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi.
 même l'approche, et corrige ce qu'il trouve faible au lieu de le signaler ; Claude garde ou défait chaque passe, et ne garde que ce qui a une raison qui compte pour toi. Le relais remplace le
 relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque passe coûte du temps et des tokens, et Codex dans le relais envoie ton code à OpenAI.
 
+**Un modèle dans la discussion.** `/azimut choices` demande aussi avec quel effort le premier modèle du relais juge chaque fiche pendant que tu en discutes, moyen par défaut. Il lit la fiche et le code
+en arrière-plan, jamais ta conversation, et répond en une minute ou deux : ce qui manque à la fiche, ce qui casserait, une conception plus simple, des idées, et l'hypothèse qui pourrait faire tomber la conception. Il ne change rien dans le projet.
+Claude pèse ses points comme tout texte d'un autre modèle : ceux qu'il garde reviennent dans les questions et les idées, marqués de leur origine, `(Codex)`, ceux qu'il écarte en une ligne avec la raison, et la fiche dit combien ont été gardés. Il envoie ton code à l'entreprise de ce modèle.
+
 ## Sous le capot
 
 Tout est dans [`skills/azimut`](skills/azimut) : `azimut.py` lit la roadmap et git, et écrit une page HTML autonome dans `~/.cache/azimut`. Pas de serveur, pas de compte,
