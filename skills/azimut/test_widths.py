@@ -46,7 +46,8 @@ title = ["The page moved", "{LONG}"]
 unanswered = ["It is elsewhere.", "{WORD}"]
 """
 MACHINE = "Autopilot|The setting of each machine applies."
-SESSION = "Models|The model of the session does all three."
+RELAY = "Relay|No relay: a reviewer reads each feature, as before.|Model in the discussion|The discussion stays between you and Claude, as before."
+SESSION = f"Models|The model of the session does all three.|{RELAY}"
 NEWS = "New in Azimut: 1 choice to make, 1 change to read|/azimut choices|Which model for what?|If you do nothing: One does all.|Recommended: Two models. One builds, another reviews.|The page moved|It is elsewhere."
 # azimut.toml, then the box and the settings on the page, in English
 ANSWERS = [
@@ -64,11 +65,11 @@ ANSWERS = [
     ("moved = 'seen'\nteam = {}", None, f"{MACHINE}|{SESSION}|Team|{{}}"),
     # the models: one line for each role, whatever the answer; what is refused goes to the session
     ("moved = 'seen'\nteam = 1\nmodels = { build = 'session', test = 'session', review = 'codex high' }",
-     None, f"{MACHINE}|Models|build: session|test: session|review: codex high|Team|1"),
+     None, f"{MACHINE}|Models|build: session|test: session|review: codex high|{RELAY}|Team|1"),
     ("moved = 'seen'\nteam = 1\nmodels = 'session'",
-     None, f"{MACHINE}|Models|build: session|test: session|review: session|Team|1"),
+     None, f"{MACHINE}|Models|build: session|test: session|review: session|{RELAY}|Team|1"),
     (f"moved = 'seen'\nteam = 1\n[models]\nreview = '{TRAP}'\nbuild = 'opus high'\n'{TRAP}' = 'opus'",
-     None, f"{MACHINE}|Models|build: opus high|test: session|review: session|Team|1"),
+     None, f"{MACHINE}|Models|build: opus high|test: session|review: session|{RELAY}|Team|1"),
     (f"team = {TRAP}", None, 'The file cannot be read: see "To put right" above. Until then, Azimut works with its defaults, autopilot off.'),
 ]  # fmt: skip
 
@@ -439,8 +440,9 @@ def main() -> int:
         (folder / "repo").mkdir()
         choices = azimut.CHOICES.read_text(encoding="utf-8")
         azimut.CHOICES = folder / "choices.toml"  # an Azimut with more to choose
-        # the models of its own list are not pending: the box is tried with the invented ones
-        choices = choices.replace('id = "models"', 'id = "models"\noptional = true')
+        # the choices of its own list are not pending: the box is tried with the invented ones
+        for name in ("models", "relay", "discuss"):
+            choices = choices.replace(f'\nid = "{name}"', f'\nid = "{name}"\noptional = true')
         azimut.CHOICES.write_text(choices + CHOICES, encoding="utf-8")
         data = example(Repo(str(folder / "repo")))
         pages = looks(data)
