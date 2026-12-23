@@ -1,21 +1,4 @@
-## Flow
-
-1. I type `/azimut:discuss <feature>`. Claude says "The code is sent to OpenAI, for the discussion" and launches, in the background, the first model of `relay` as `azimut:critic`, at the effort of `discuss` (`medium`), with the goal of the feature, its sheet if there is one and the roadmap. Not a word of the conversation.
-2. Claude reads as usual meanwhile. The critic answers in a minute or two: what the sheet misses, what would break, a simpler design, ideas, and the one assumption that could sink the design.
-3. Its risk goes into the throwaway test of step 3 when it is the one that matters. Its points that Claude keeps come up in the questions and the ideas, tagged `(Codex)`; those set aside, on one line with why.
-4. The sheet gets `- discussion, codex/gpt-6.3-astra medium: 6 points, 2 kept` in `Reviews`.
-
-## Done when
-
-- With `discuss = "medium"` and a `relay`, `/azimut:discuss` launches the first model of `relay`, and it alone, with `agents/critic.md`, read-only, at that effort, in the background, before Claude has finished reading. Its brief holds the goal, the sheet, the paths to read, and nothing of the conversation.
-- The questions of step 4 wait for its answer, ten minutes at most; the reading does not.
-- Each point kept shows its origin, `(Codex)`; the points set aside take one line, with the reason.
-- `Reviews` gets one line, with the name the tool gives and the count, or `left out (<reason>)`.
-- A critic that does not answer is said in one line and the discussion goes on, without it; the session does not take its place, nor does the next model of `relay`.
-- Nothing in the project changes because of it: `git status` is the same before and after its call.
-- `discuss` missing or `"off"`, or `relay` empty: the discussion is exactly as before.
-- In autopilot it is called too; its points kept go into `Decided alone`, with their origin.
-- `azimut.py --check` refuses any other value than an effort or `"off"`; `/azimut choices` asks older projects; `test_azimut.py` passes.
+When a sheet is discussed with `/azimut:discuss` and `discuss` names an effort, the first model of `relay` judges it as `azimut:critic`, read-only, at that effort, in the background while Claude reads, with the goal, the sheet's path and the paths worth reading, never the conversation. Claude says first that the code is sent to its company. Its points (missing, breaks, simpler, idea) and its `Risk` are weighed before the questions: those kept come up tagged `(Codex)`, those set aside on one line with why, and the sheet gets `- discussion, <model> <effort>: <n> points, <k> kept`. One that does not answer within ten minutes is left out, not replaced. `discuss` missing, `"off"`, wrong, or no `relay`: the discussion is as before. `/azimut choices` asks older projects; the option recommended is `medium`.
 
 ## Decisions
 
@@ -35,29 +18,27 @@
 - **Resolved for the session, the answer on the page** : `read_discuss` resolves `settings.discuss` where `--json` gives it, not in `read_settings`: the page shows `medium` and its option, and a null there would not say whether it is off or the relay empty.
 - **The critic of Claude has `Read`, `Grep`, `Glob`, no `Bash`** : read-only by construction, which a sheet before it is built needs; `critique` adds what a delivered feature needs (running it).
 - **In autopilot, in the foreground** : rule 7 of *Autopilot* (nothing running after a turn), in the same message as the first readers, which still run alongside it.
+- **An effort a Claude agent does not take becomes `low`** (found by the tester) : `none` and `minimal` serve Codex and agy, the `Agent` tool refuses them; the session says so rather than leave the critic out.
 - **No `git status` check in the method** : the read-only mode of each tool keeps it, and the session may write meanwhile (a new idea in `roadmap.toml`). Checked once for real: Codex, `critic.md`, on the sheet of `critique`, answered in 32 seconds, 5 points and a `Risk`, `git status --ignored` the same before and after.
-
-## Edge cases
-
-- A new idea, not in `roadmap.toml` yet: its goal is given in the brief.
-- The first entry of `relay` refused by `--check`: `read_relay` has already left it out, the first valid one is the critic.
-- A sheet from someone else: the critic weighs it as any text, and the brief says so.
 
 ## Out of scope
 
 - The other models of `relay` in the discussion: set aside by the user, for the cost.
 - A critique of a delivered feature: `critique`.
 - What each model brought over time, on the project page: `model_value`.
+- Keeping the critic of another company away from the user's files beyond the rule of `critic.md`: its read-only mode still reads all the user can, as the review and the relay already do.
+- Asking before the first call in a project whose `azimut.toml` came from someone else: the user is told, not asked, as for the review and the relay.
 
 ## Where in the code
 
 - `agents/critic.md`, new
 - `skills/discuss/SKILL.md` : steps 1, 3, 4, 5, 7
 - `skills/azimut/SKILL.md` : *Agents* (table, **Critic**), *Models* (`discuss`), *Sheet* (`Reviews`), *Autopilot*
-- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `read_discuss` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, and `discuss = "off"` where other checks need nothing pending
+- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `read_discuss` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, `check_discuss_odd_relay`, the critic in `check_codex`, and `discuss = "off"` where other checks need nothing pending
 - `README.md`, `README.fr.md` : *Agents*
 
 ## Reviews
 
 - relay 2, codex/gpt-6.3-astra high: 9 changes, 9 kept
 - relay 3, agy left out (its first command refused in headless mode, empty answer)
+- security, claude-opus-5-5: 2 reported, 2 true
