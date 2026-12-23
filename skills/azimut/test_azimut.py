@@ -1269,6 +1269,46 @@ def check_discuss(repo: Repo) -> None:
     assert "recommended: Medium effort" in progress and "OpenAI for Codex" in progress, progress
 
 
+def check_discuss_odd_relay(repo: Repo) -> None:
+    """A relay written wrong, or a project told in French, never launches a critic by mistake."""
+    root, folder = repo.root, Path(__file__).parent
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    ask(folder, root, "--hook")
+    file = root / "azimut.toml"
+
+    def given(text: str) -> tuple[object, str]:
+        """Return the model of the discussion as Claude reads it, and what --check says."""
+        file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
+        checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
+        assert not read.returncode, read.stderr
+        return json.loads(read.stdout)["settings"]["discuss"], checked.stdout + checked.stderr  # fmt: skip
+
+    # a relay that is not a list, or holds no model: nobody to call, and the effort is not blamed
+    for relay in ('"codex high"', '["--yolo", 3]', '[["codex"]]', '["codex High"]'):
+        model, said = given(f'relay = {relay}\ndiscuss = "medium"')
+        assert model is None and "relay" in said and "discuss" not in said, (relay, said)
+    # spaces or another case are a typo, not an effort
+    for value in ('" medium"', '"medium "', '"OFF"', '"Off"'):
+        model, said = given(f'relay = ["codex high"]\ndiscuss = {value}')
+        assert model is None and "discuss must be an effort" in said, (value, said)
+    # what reaches a command line is always a model, then one effort, whatever the relay
+    for first in ("codex", "codex/gpt-6.3-astra xhigh", "opus", "session high", "agy/gemini-4-neon"):  # fmt: skip
+        for effort in azimut.DISCUSS_EFFORTS:
+            model, said = given(f'relay = ["{first}", "fable"]\ndiscuss = "{effort}"')
+            assert model == f"{first.split(' ')[0]} {effort}" and not said, (first, effort, said)  # fmt: skip
+            assert azimut.MODEL.fullmatch(model), model
+    # in French, the same refusal in French
+    file.write_text('models = "session"\nrelay = ["codex"]\ndiscuss = "medum"\n', encoding="utf-8")  # fmt: skip
+    os.environ["LC_ALL"] = "fr_FR.UTF-8"
+    try:
+        said = ask(folder, root, "--check").stderr
+    finally:
+        os.environ["LC_ALL"] = "C"
+    assert 'discuss doit être un effort, comme "medium", ou "off"' in said, said
+
+
 def check_hostile_settings(repo: Repo) -> None:
     """A repository cannot make Azimut read elsewhere, without end, or drive a terminal."""
     root, folder = repo.root / "project", Path(__file__).parent
@@ -1703,6 +1743,7 @@ if __name__ == "__main__":
         check_models,
         check_relay,
         check_discuss,
+        check_discuss_odd_relay,
         check_unreadable_settings,
         check_hostile_settings,
         check_choice_in_sheet,
