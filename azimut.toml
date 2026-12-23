@@ -1,2 +1,3 @@
 models = { build = "opus high", test = "opus high", review = "codex high" }
 relay = ["codex/gpt-6.3-astra high", "agy/gemini-4-neon high"]
+discuss = "medium"
