@@ -199,9 +199,10 @@ parent = "model_roles"
 id = "discuss_models"
 title = "Another model in the discussion"
 area = "work"
-status = "active"
+status = "done"
 goal = "Have the first model of the relay weigh in on a sheet while it is discussed, at an effort of its own (medium by default), before anything is built."
 parent = "relay"
+delivered = 2026-12-23
 
 [[feature]]
 id = "model_value"

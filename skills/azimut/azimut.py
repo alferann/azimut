@@ -101,6 +101,8 @@ MEMORY = 512 * 1024 * 1024  # of each process: a few lines of TOML can ask for g
 ROLES = ("build", "test", "review")
 # "<model>" or "<model> <effort>". It ends up on a command line: no part of it is an option
 MODEL = re.compile(r"(?!-|\S*/-)[A-Za-z0-9._:/-]+( [a-z]+)?")
+# This choice also turns on a call to another company. A typo must leave it off.
+DISCUSS_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)\((?P<scope>[^)]+)\)!?: ")
 # commits that change nothing for the people who use the project
 IDLE = re.compile(r"(docs|test|ci|style)\b")
@@ -294,6 +296,15 @@ def read_settings(
         if name == "relay":
             settings[name], mistakes = read_relay(value)
             problems += mistakes
+        if name == "discuss" and value != "off" and value not in DISCUSS_EFFORTS:
+            settings[name] = "off"  # nothing sent anywhere for a value nobody meant
+            efforts = ", ".join(DISCUSS_EFFORTS)
+            problems.append(
+                both(
+                    f'azimut.toml: discuss must be an effort, like "medium", or "off" (efforts: {efforts}). No critic meanwhile',
+                    f'azimut.toml : discuss doit être un effort, comme "medium", ou "off" (efforts : {efforts}). Pas de critique en attendant',
+                )
+            )
         offered = [option["value"] for option in choices[name].get("option", [])]
         fits = choices[name].get("open") or any(same(value, o) for o in offered)
         if offered and not fits:
@@ -310,6 +321,19 @@ def read_settings(
         if name not in settings and not choice.get("optional")
     ]
     return settings, pending, problems
+
+
+def read_discuss(settings: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Return the settings with discuss as the session uses it.
+
+    The first model of the relay at the effort of discuss, or None for no other model in
+    the discussion. The page shows the answer instead, so it is resolved apart.
+    """
+    if settings is None:
+        return None
+    relay, effort = settings.get("relay", []), settings.get("discuss", "off")
+    model = f"{relay[0].split(' ')[0]} {effort}" if relay and effort != "off" else None
+    return settings | {"discuss": model}
 
 
 def list_settings(
@@ -1060,7 +1084,7 @@ def build(root: Path, whole: bool = True) -> tuple[dict[str, Any], list[str]]:
         "project": str(roadmap.get("project", root.name)),
         "summary": str(roadmap.get("summary", "")),
         "autopilot": read_autopilot(settings, roadmap),
-        "settings": settings,
+        "settings": read_discuss(settings),
         "pending": pending,
         "choices": list_settings(settings, roadmap),
         "today": dt.date.today(),
