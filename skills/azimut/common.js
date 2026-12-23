@@ -70,7 +70,7 @@ const COMMANDS = [
     ["/azimut auto", say("Goes on alone, feature after feature, without asking you anything.", "Continue seul, feature après feature, sans rien te demander.")],
     ["/azimut deliver <feature>", say("Checks, tests and merges it.", "La vérifie, la teste et la fusionne.")],
     ["/azimut release <x.y>", say("Puts what is delivered into production, with your go.", "Met en production ce qui est livré, avec ton accord.")],
-    ["/azimut improve <feature>", say("Has a critic look for ways to make a delivered feature better. You pick what is built.", "Fait chercher par un critique comment améliorer une feature livrée. Tu choisis ce qui est construit.")]]],
+    ["/azimut improve <feature>", say("A critic suggests changes to a delivered feature. You pick what to build. Autopilot builds the recommendations.", "Un critique propose des améliorations à une feature livrée. Tu choisis quoi construire. L'autopilote applique les recommandations.")]]],
   [say("Start with a project", "Démarrer un projet"), [
     ["/azimut:new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
     ["/azimut auto <description>", say("Creates a project and builds its first version alone.", "Crée un projet et construit seul sa première version.")],
