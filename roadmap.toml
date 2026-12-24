@@ -259,7 +259,7 @@ parent = "agents_md"
 id = "antigravity"
 title = "Azimut from Antigravity"
 area = "work"
-status = "planned"
+status = "active"
 goal = "Run a project with Azimut from Antigravity, as its plugin, without Claude Code, in autopilot too."
 parent = "other_harnesses"
 
