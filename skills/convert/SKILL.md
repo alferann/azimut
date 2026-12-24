@@ -6,8 +6,10 @@ argument-hint: "[project folder]"
 
 # Azimut : convert
 
-The project keeps its code and its history; it gains `roadmap.toml`, the sheets and the git rules. The formats and when an agent is worth it are in
-`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first. Nothing is deleted.
+In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there; without it, no commit goes through.
+
+The project keeps its code and its history; it gains `roadmap.toml`, the sheets and the git rules. The formats are in
+`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. Nothing is deleted.
 
 1. **Check the ground** : uncommitted work, another session at work there (stop and say so), branches, what is on the server, existing git hooks, whether
    the repository is public. Work on a `feature/roadmap` branch.
@@ -22,7 +24,7 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 6. **Switch** : `azimut.py --hook`, and the method's section in `AGENTS.md` in place of the old ones (keep a copy of the old file), with the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`. Instructions still in
    `CLAUDE.md` or `GEMINI.md` : move them to `AGENTS.md`, which Codex reads as it is, then leave one line in each pointer, `@AGENTS.md` in `CLAUDE.md` (Claude Code then reads it even when a `CLAUDE.md` in a folder above would hide it), `@./AGENTS.md` in `GEMINI.md` (Gemini CLI). A pointer missing: create it. If git ignores one of them, it may hold something private: say so first, and never move it into a file that git follows without the user's go. Planning files stay untouched until the user
    validates, then are archived.
-   `azimut.toml` too, on this branch: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says; those without options are `"seen"` without a word, the project never worked otherwise. The answers come before the commit, and a go on the rest is not one of them. Nothing to write: no file.
+   `azimut.toml` too, on this branch: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says; those without options are `"seen"` without a word, the project never worked otherwise. The answers come before the commit, and a go on the rest is not one of them. Nothing to write: no file.
 7. **Check** : `azimut.py --check` clean, test suite green, commit. Open the page and report what the conversion turned up : unpushed work, stale branches, open
    concerns. Merge into `dev` when the user agrees. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,
    then `/azimut:progress`.

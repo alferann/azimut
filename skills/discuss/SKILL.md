@@ -6,15 +6,17 @@ argument-hint: "[feature, or a few words about it]"
 
 # Azimut : discuss
 
+In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there; without it, no commit goes through.
+
 One conversation that ends with a sheet ready to build from. Say so and stop if the feature is a fix or obviously small: it needs no discussion.
 
 Find the feature and `settings.discuss` together with `python3 ${CLAUDE_SKILL_DIR}/../azimut/azimut.py <project> --json`. The user may give an id, part of a title or a
 description. Nothing given : propose, with AskUserQuestion, the next planned features without `Decisions` and the ones with open points. Nothing
-matches : it is a new idea, add it. The sheet's format, the git rules and when an agent is worth it are in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`.
+matches : it is a new idea, add it. The sheet's format and the git rules are in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, when an agent is worth it in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`.
 
-In autopilot (*Autopilot* in the same file), nobody answers: take in 4 the option you would recommend, write it under `Decided alone`, with the points of the critic you keep and their origin, write a short sheet even for a small feature, skip 5, and do not ask for the go in 7.
+In autopilot (*Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`), nobody answers: take in 4 the option you would recommend, write it under `Decided alone`, with the points of the critic you keep and their origin, write a short sheet even for a small feature, skip 5, and do not ask for the go in 7.
 
-1. **Read first** : as soon as the feature is found, if `settings.discuss` names a model, launch it once as the critic (*Agents*, **Critic** and *Models* in the same file).
+1. **Read first** : as soon as the feature is found, if `settings.discuss` names a model, launch it once as the critic (*Agents*, **Critic** in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md` and *Models* in `${CLAUDE_SKILL_DIR}/../azimut/models.md`).
    Otherwise skip every instruction about the critic, its `Reviews` line included.
    Read the sheet, its neighbours in the roadmap and the code concerned without waiting. Never ask what they answer. Check
    on the web only what the design depends on (a tool's real capability, how the best products solve it). Wide code or several outside

@@ -28,6 +28,7 @@ asks_nothing = [
   "paseo_projects", # a badge and a page in Paseo, for whoever has its plugin
   "critique", # a command, used only by whoever types it
   "model_value", # a panel of the page, read from the sheets as they are
+  "other_harnesses", # "other" is one more answer: a project that has answered keeps its own
 ]
 
 [[choice]]
@@ -50,7 +51,8 @@ label = ["Always", "Toujours"]
 changes = ["Claude goes from feature to feature alone, on every machine.", "Claude passe seul d'une feature à l'autre, sur toutes les machines."]
 
 # One model for each role: "<model>", or "<model> <effort>". "session" is the model the command is typed in, and what a
-# role left out gets. read_models, in azimut.py, refuses what is not plain words: it ends up on a command line.
+# role left out gets. "other" is the tool that is not the session: resolve_settings, in azimut.py, says which.
+# read_models, there too, refuses what is not plain words: it ends up on a command line.
 [[choice]]
 id = "models"
 feature = "model_roles"
@@ -61,9 +63,9 @@ unanswered = ["The model of the session does all three.", "Le modèle de la sess
 
 [[choice.option]]
 recommended = true
-value = { build = "session", test = "session", review = "codex high" }
+value = { build = "session", test = "session", review = "other high" }
 label = ["Cross review", "Relecture croisée"]
-changes = ["Codex reviews what Claude built: another model sees other mistakes. The code is sent to OpenAI.", "Codex relit ce que Claude a développé : un autre modèle voit d'autres erreurs. Le code est envoyé à OpenAI."]
+changes = ["The other tool reviews what the session built, Codex in Claude Code, Claude in Codex: another model sees other mistakes. The code is sent to its company, OpenAI for Codex, Anthropic for Claude.", "L'autre outil relit ce que la session a développé, Codex dans Claude Code, Claude dans Codex : un autre modèle voit d'autres erreurs. Le code est envoyé à son entreprise, OpenAI pour Codex, Anthropic pour Claude."]
 
 [[choice.option]]
 value = { build = "sonnet", test = "sonnet", review = "session" }

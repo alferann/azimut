@@ -4,7 +4,7 @@
 
 [English](README.md) · **Français**
 
-Une façon légère de mener un projet avec [Claude Code](https://claude.com/claude-code) : un fichier de roadmap, une courte fiche par feature, et git pour
+Une façon légère de mener un projet avec [Claude Code](https://claude.com/claude-code) ou [Codex](https://github.com/openai/codex) : un fichier de roadmap, une courte fiche par feature, et git pour
 tout ce qui a une date. On en tire une page qui montre où en est le projet, ce qui vient ensuite et ce que chaque version a apporté.
 
 Pour ceux qui travaillent seuls sur plusieurs projets et veulent un cadre sans la paperasse. (L'azimut est la direction à suivre, mesurée depuis l'endroit où l'on est.)
@@ -19,7 +19,14 @@ Dans une session Claude Code :
 /plugin install azimut --marketplace alferann/azimut
 ```
 
-Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous Linux pour l'instant.
+Dans Codex, depuis un terminal ; à la session suivante, il te demande de faire confiance au hook d'Azimut :
+
+```bash
+codex plugin marketplace add alferann/azimut
+codex plugin add azimut@azimut
+```
+
+Il faut git et Python 3.11 ou plus récent, rien d'autre. Testé seulement sous Linux pour l'instant, avec Codex 0.180. Ce qui y change est dans [Dans Codex](#dans-codex).
 
 Avec [Paseo](https://paseo.sh) (0.21.5 ou plus récent), la page est aussi un onglet à côté de tes agents. Sur chaque machine où tourne un daemon Paseo :
 
@@ -83,6 +90,22 @@ avant ton premier message. Rien n'est renommé si Claude Code ne pouvait plus le
 écrit les réponses dans l'`azimut.toml` du projet, que Claude reçoit au début de chaque session. Chaque projet répond pour lui-même, et marche comme avant d'ici là. En autopilote, Claude prend l'option conseillée et tu la revois à la relecture.
 
 Le bouton **Commandes**, en haut de chaque page, en donne la liste, avec celle à taper maintenant ; un clic la copie.
+
+## Dans Codex
+
+La méthode et les fichiers sont les mêmes, donc tu peux changer d'outil au milieu d'une feature, par exemple quand l'un n'a plus de quota : ouvre l'autre dans le même dossier, demande où en est le projet, et il continue à l'étape suivante. Une étape construite dans Codex est marquée `(codex)` dans la fiche.
+Si des fichiers ne sont pas commités, la session qui prend la suite demande si l'autre travaille encore avant d'y toucher.
+
+Les commandes y commencent par `$azimut:` : `/azimut:progress` se tape `$azimut:progress`, `/azimut start <feature>` se tape `$azimut:azimut start <feature>`, et ainsi de suite. Azimut te donne toujours la bonne forme.
+
+- **Le hook** donne à Codex les réglages du projet au début d'une session. C'est dans `/hooks` que tu lui fais confiance. D'ici là, les skills lisent les réglages eux-mêmes. Après `codex plugin marketplace upgrade azimut`, qui met Azimut à jour, Codex redemande cette confiance.
+- **Git** : Codex garde `.git` en lecture seule, et te demande avant chaque commit.
+- **L'autopilote a besoin d'une règle que tu ajoutes toi-même.** Sans elle, `$azimut:azimut auto` s'arrête avant d'écrire quoi que ce soit et te montre les lignes à mettre dans `~/.codex/rules/azimut.rules`. Elles laissent quelques commandes git, et Claude quand il ne fait que lire, tourner hors du bac à sable de Codex, avec tes droits et sans question, **dans tous les dossiers et toutes les sessions**, hooks git du dépôt compris : un hook qui lance les tests exécute le code que Codex vient d'écrire.
+  Elles arrêtent les faux pas, pas un Codex qui veut sortir : un push forcé ou `--no-verify` peut encore passer. Protège `main` et `dev` là où le dépôt est hébergé, et supprime le fichier pour tout refermer.
+- **Avec cette règle en place, n'ouvre pas un projet qui vient de quelqu'un d'autre** : un texte dans ses fichiers pourrait faire exécuter quelque chose à Codex hors de son bac à sable.
+- **Claude relit la sécurité**, puisque Codex refuse de chercher des failles. Claude Code doit être installé et connecté. S'il ne répond pas, la feature est construite et testée, mais pas fusionnée, et on te le dit.
+- **Qui reçoit ton code** : OpenAI, comme dans toute session de Codex, et Anthropic chaque fois que Claude est appelé : pour la sécurité, et pour ce que tu lui as confié dans `$azimut:azimut choices`. Tu es prévenu avant le premier appel. Claude travaille sur une copie et ne lance aucune commande.
+- **En autopilote, Claude ne fait que lire** : il relit et juge les fiches. Il n'y construit pas, et n'y prend pas son tour dans le relais.
 
 ## Ce que tu vois
 
@@ -182,7 +205,7 @@ un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, e
 Claude s'arrête et te demande.
 
 **Un modèle par rôle.** `/azimut choices` demande quel modèle développe, teste et relit, et avec quel effort : celui de la session, un autre modèle de Claude, ou un autre agent de code comme [Codex](https://github.com/openai/codex), installé et connecté.
-Conseillé : Codex relit ce que Claude a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
+Conseillé : l'autre outil relit, Codex ce que Claude a développé et Claude ce que Codex a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, ou à Anthropic depuis Codex, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
 pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi. La fiche d'une feature livrée dit qui l'a relue, combien de problèmes ont été signalés et combien étaient vrais.
 
 **Un relais.** `/azimut choices` demande aussi quels modèles reprennent chaque feature une fois développée, l'un après l'autre, autant que tu en listes. Chacun peut changer le code, les tests,

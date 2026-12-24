@@ -698,7 +698,7 @@ function openFeature(f) {
   const state = { planned: f.ready ? say("To do, ready", "À faire, prête") : say("To do, to discuss first", "À faire, à discuter d'abord"), active: f.steps[1] ? `${STATE.active}, ${f.steps[0]}/${f.steps[1]} ${say("steps", "étapes")}` : STATE.active }[f.status] ?? STATE[f.status];
   key.push(part(say("State", "État"), el("p", "", {}, mark(f), ` ${state}`)));
   const name = copier(commandFor(f));
-  key.push(part(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say("Type in Claude Code", "À taper dans Claude Code"), name));
+  key.push(part(commandFor(f) === f.id ? say("Its name in commands", "Son nom dans les commandes") : say(`Type in ${tool}`, `À taper dans ${tool}`), name));
   if (f.commits.length) block("Dates", el("p", `${say("Started", "Commencée le")} ${show(f.commits[0].date)}`),
     ...(f.status === "done" && f.delivered ? [el("p", `${say("Delivered", "Livrée le")} ${show(f.delivered)}`)] : []), el("p", `${say("Last commit", "Dernier commit le")} ${show(last.date)}`));
   if (f.commits.length) block("Production", el("p", f.waiting ? `${plural(f.waiting, "commit")} ${say("waiting", "en attente")}` : say("All live", "Tout est en ligne")));
