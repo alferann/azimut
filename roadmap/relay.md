@@ -56,3 +56,9 @@ Once a medium or large feature is built, each model listed in `relay` of `azimut
 - security, claude-opus-5-5, ninth reading: 1 reported, 1 true
 - security, claude-opus-5-5, tenth reading: 1 reported, 1 true
 - security, claude-opus-5-5, eleventh reading: 1 reported, 1 true
+- correctness, codex/gpt-6.3-astra high, agy: 6 reported, 6 true
+- correctness, codex/gpt-6.3-astra high, agy, second reading: 4 reported, 4 true
+- correctness, codex/gpt-6.3-astra high, agy, third reading: 3 reported, 3 true (one set aside: a null character in a deleted file hides it from agy only)
+- security, claude-opus-5-6, agy: 5 reported, 4 true
+- security, claude-opus-5-6, agy, second reading: 3 reported, 3 true
+- security, claude-opus-5-6, agy, third reading: 0 reported, 0 true
