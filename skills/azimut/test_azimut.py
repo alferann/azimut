@@ -2144,6 +2144,54 @@ def check_codex_commit(repo: Repo) -> None:
     assert git(origin, "for-each-ref").stdout == pushed and not list(root.rglob("ran"))
 
 
+def check_codex_commit_halfway(repo: Repo) -> None:
+    """A merge stopped halfway, by the user or another session, is told and stays as it is."""
+    text = Path(__file__).with_name("codex_autopilot.md").read_text(encoding="utf-8")
+    probe = re.search(r"```bash\n(.*?)\n```", text, re.S)[1]
+    root, file = repo.root, repo.root / "a"
+    for branch, said in (("main", "one\n"), ("other", "two\n"), ("main", "three\n")):
+        repo.git("checkout", "main") and repo.git("checkout", "-B", branch)
+        file.write_text(said)
+        repo.git("add", "a")
+        repo.commit("chore: a")
+    assert not repo.git("merge", "other"), "no conflict"
+
+    def check() -> str:
+        """Run the check, and return what git says once nothing has moved."""
+        def state() -> list[bytes]:
+            asked = (("status", "--porcelain=v2", "--branch"), ("ls-files", "-s"), ("log", "--all", "--format=%H"))
+            told = [subprocess.run(["git", *args], check=True, cwd=root, capture_output=True).stdout for args in asked]
+            return [*told, *((root / ".git" / name).read_bytes() for name in ("MERGE_HEAD", "MERGE_MSG")), file.read_bytes()]
+
+        before = state()
+        result = subprocess.run(["bash", "-c", probe], check=False, cwd=root, capture_output=True, text=True)
+        assert result.returncode and state() == before, result
+        assert not (root / ".git/index.lock").exists()
+        return result.stderr
+
+    said = check()
+    assert "unresolved conflict" in said and "azimut-check" not in said, said
+    # settled but not committed: git can be written, and the merge of the user is not concluded
+    file.write_text("settled\n")
+    repo.git("add", "a")
+    assert "azimut-check" in check()
+
+
+def check_codex_page(repo: Repo) -> None:
+    """The page writes each of its commands as azimut.py does, in the form of Codex."""
+    script = Path(__file__).with_name("common.js").read_text(encoding="utf-8")
+    found = re.search(r'name\.replace\(/(.+?)/, \(_, colon\) => colon \? "(.+?)" : "(.+?)"\) : name;', script)
+    assert found, "common.js writes the commands in another way: read it here too"
+    pattern, skill, plain = found.groups()
+    commands = re.findall(r'\["(/azimut[^"]*)", say\(', script)
+    assert len(commands) > 10, commands
+    for command in commands:
+        shown = re.sub(pattern, lambda match: skill if match[1] else plain, command, count=1)
+        assert shown == azimut.typed(command, "codex"), command
+        assert re.match(r"\$azimut:(azimut|progress|discuss|new|convert)( |$)", shown), shown
+        assert azimut.typed(command, "claude") == command
+
+
 def check_improve(repo: Repo) -> None:
     """The critic of a delivered feature works in a copy: the project stays as it was."""
     folder = Path(__file__).parent
@@ -2551,6 +2599,8 @@ if __name__ == "__main__":
         check_claude,
         check_codex_rule,
         check_codex_commit,
+        check_codex_commit_halfway,
+        check_codex_page,
         check_handed_over,
         check_improve,
         check_improve_rounds,
