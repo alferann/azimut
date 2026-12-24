@@ -1436,7 +1436,7 @@ def cache_folder() -> Path:
 
     The sandbox of Codex forbids it. Only writing there tells: the folder may exist.
     """
-    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "azimut"
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut"
     try:
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryFile(dir=cache):

@@ -1054,6 +1054,14 @@ def check_harness(repo: Repo) -> None:
     for environment["XDG_CACHE_HOME"] in map(str, (*refused, root / ".git" / "file")):
         page = Path(run("--no-open"))
         assert page.parent.name.startswith("azimut_") and page.is_file(), page
+    # an empty XDG_CACHE_HOME falls back to ~/.cache (and then a temporary folder), never ./azimut
+    empty = environment | {"XDG_CACHE_HOME": "", "HOME": str(root / ".git" / "file")}
+    result = subprocess.run(
+        [sys.executable, str(Path(__file__).with_name("azimut.py")), str(root), "--harness", "codex", "--no-open"],
+        check=True, cwd=root, capture_output=True, text=True, env=empty,
+    )  # fmt: skip
+    page = Path(result.stdout.strip())
+    assert page.parent.name.startswith("azimut_") and not (root / "azimut").exists(), page
     projects = root / ".git" / "projects"
     repo.git("clone", ".", str(projects / "demo"))
     index = Path(run("--all", "--no-open", folder=projects))
