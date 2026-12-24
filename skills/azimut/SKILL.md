@@ -27,7 +27,7 @@ Four sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`
 | *Agents* | `subagents.md` | building, delivering or improving anything, a small feature too; launching any agent |
 | *Models* | `models.md` | building, delivering or improving anything, a small feature too; launching an agent of Azimut or calling another model |
 | *Choices* | `choices.md` | `/azimut choices`; asking, settling or changing anything of `azimut.toml`, in autopilot too |
-| *Autopilot* | `autopilot.md` | anything done in autopilot; going through a `Decided alone` with the user |
+| *Autopilot* | `autopilot.md` | anything done in autopilot; going through a `Decided alone` with the user. In Codex `codex_autopilot.md` with it, in Antigravity `antigravity_autopilot.md`, before any command |
 
 On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut deliver` and `/azimut improve` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
 

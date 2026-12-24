@@ -40,6 +40,17 @@
 - **What the rules open** : the forms of git of `codex_autopilot.md`, git that reads, `azimut.py`, the command of the tests, the folder of the copies, and the whole line of Claude. Never `command(*)`, `command(git)` nor `--dangerously-skip-permissions`.
 - **The user opens that session, never Azimut** : it shows the command and says beside it that these commands run without a sandbox where there is none, with the rights of the user, the tests of code just written included, and that what follows each beginning is free (`--no-verify`, a forced push).
 - **The check at the start is the one of Codex** : a commit with an impossible date, then the other forms. Tried: refused without the rules, nothing written.
+- **The rules, as built** : a table of forms, the one of `codex_autopilot.md` and a few more, and a rule for each. Tried with agy 1.6.4: every part of a line joined with `&&`, `;`, `|` or `&` needs its own rule, `./git` is not `git`, and `git -c`, `*`, `$(...)` are asked for. Two small features went from `/azimut auto` to `dev` pushed in a window, without a question: builder, relay and tester as subagents, a review by Claude.
+- **`git rm -- <files>` added to the forms of Codex** : there is no other way to delete a file there, `rm` having no rule. It only takes files that git has.
+- **The copies in `~/.cache/azimut_copies/`** : `write_file` takes a whole folder, never a pattern, and `~/.cache` holds what other tools run. They stay there after a run, and the user is told: a rule on `rm -r` would let through any folder written after the first.
+- **Claude, a rule on the whole line with its `cd`** : the name of the copy changes each time, so the rule is a regular expression, which agy compares with the whole line as soon as it sets `HOME`. Checked at the start with a folder that does not exist: nothing is sent.
+- **The command of the tests** : shown alone too, with where it was read, the user changes it if it is not theirs. Never one that runs whatever follows it (`bash`, `python3 -c`).
+- **`tr` around the rules** : the window of agy cuts long lines, and a line break inside a rule is no JSON. An apostrophe is written `\u0027`, or it would close the quotes of the shell.
+- **`agentMode` and `artifactReviewPolicy` for that session too** : otherwise each file written, or a plan, waits for a yes.
+- **A no ends the turn, a yes hides that the rules are missing** : in a window the check is asked for, not refused. The user is told before it to answer no, then to write `rules`.
+- **No `/azimut auto <description>` there** : the rules name the tests of the project, which does not exist yet. `/azimut:new` first.
+- **What nobody can start is said** : only the command of the tests runs the project. No server nor browser in autopilot: a test proves it, or it is said at the end.
+- **The file is named in the table of `SKILL.md`** : named in `antigravity.md` and `autopilot.md` only, it was not read before the first command, which then waited for a yes (seen twice).
 - **`GEMINI.md` is no longer created** : Antigravity read `AGENTS.md` in a project without it. Those that exist stay, see `gemini_pointer`.
 - **Handing over** : a step built there ends with `(antigravity)`; the rest as `codex.md` says.
 
@@ -47,6 +58,7 @@
 
 - **No sandbox** : on this machine AppArmor forbids it, and the mode `auto` is then not offered. Where it exists, commands pass in the sandbox, without network: never tried, say so in the README.
 - **A Google account of a company** can refuse commands whatever the rules: said, and stopped, never a way around.
+- **The settings of the user** : the `allow` rules of the session take the place of theirs, `deny` and `ask` are kept, and win (seen the other way round, with a session that only gives `deny`: the settings of the user were not touched).
 - **Rules** : a command with `$(...)`, a heredoc, or that sets `HOME` or `PATH` only passes when the rule is its whole line. So briefs are written with the file tool, and the command of Claude is a rule of its own, for one model and one effort.
 - **A folder opened for the first time in a session with rules** : the answer to the question of trust is saved in the settings of the user, the rules are not (tried).
 - **After a compaction** no hook runs: `antigravity.md` asks to read `azimut.toml` again.
@@ -54,7 +66,7 @@
 - **The copy** : a submodule is an empty folder in it, and what a tool writes there does not come back. In a clone made without all its objects (`--filter`), what is missing is not fetched: an error, no copy.
 - **The files of the plugin, once installed** : read without a question, in the main conversation and in a subagent, without `--add-dir` nor a rule (tried, with another file outside the project that did ask, and was lost after 60 seconds in the subagent). `/tmp` does not ask either.
 - **Installed from a folder**, `agy` copies all of it, `node_modules` and `.git` included (268 MB here): install from a clean copy.
-- **Not tried** : the installation from GitHub, which needs this version there; a compaction; a refusal in autopilot in the window; Claude called through its rule (called with a yes of the user, it answered).
+- **Not tried** : the installation from GitHub, which needs this version there; a compaction; a `deny` rule of the user during an autopilot; a machine with a sandbox.
 
 ## Steps
 
@@ -63,7 +75,7 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 - [x] `--copy` and `--patch` in `azimut.py`; `models.md` and `codex.md` use them; the tests of the shell blocks, hostile projects included, now on the script
 - [x] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
 - [x] Installed for real, see whether reading the files of the plugin asks; then `antigravity.md`, the line of each `SKILL.md`, no more `GEMINI.md`, *In Antigravity* in both README
-- [ ] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
+- [x] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
 - [ ] With the user at the terminal: a medium feature up to its merge, then the autopilot with a feature that needs the review for security
 
 ## Out of scope
@@ -74,11 +86,12 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 
 ## Where in the code
 
-- `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `make_copy`, `make_patch`, `git_apart` (`--copy`, `--patch`); `skills/azimut/common.js` : `tool`
+- `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `make_copy` (`azimut_copies`), `make_patch`, `git_apart` (`--copy`, `--patch`); `skills/azimut/common.js` : `tool`
 - `skills/azimut/models.md` : *agy*, which calls `--copy` and `--patch`, *Claude from another tool*, its command and the review for security; `codex.md`, `antigravity.md` : *Claude*, *Agents*; `codex_autopilot.md` : *Check*, *Commands*
+- `skills/azimut/antigravity_autopilot.md` : *Check*, *Commands*, *The rules*; `skills/azimut/SKILL.md` : *Files to read*
 - `README.md`, `README.fr.md` : *In Antigravity*; the pointers to `AGENTS.md` in `skills/azimut/SKILL.md` (*Git*), `skills/new/SKILL.md`, `skills/convert/SKILL.md`
 - `hooks.json` and `.antigravity-plugin/` (Antigravity), `hooks/`, `.claude-plugin/`, `.codex-plugin/`, `agents/*.md`; `azimut.py` : `read_workspace`, the folder given to the hook
-- `skills/azimut/test_azimut.py` : `check_harness`, `check_antigravity` (manifest, hook, broken input), `check_agents` (headers), `check_skill_files`, `check_agy`, `check_copy` (hostile projects), `check_claude`, `check_codex_rule`, `check_handed_over` (a step marked with its tool)
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_antigravity` (manifest, hook, broken input), `check_agents` (headers), `check_skill_files`, `check_agy`, `check_copy` (hostile projects), `check_claude`, `check_codex_rule`, `check_antigravity_rules`, `check_handed_over` (a step marked with its tool)
 - Documentation of Antigravity: `https://antigravity.google/docs/<page>.md` (`build-plugins`, `hooks`, `permissions`, `subagents`)
 
 ## Reviews

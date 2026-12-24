@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import tomllib
 import unicodedata
 from pathlib import Path
@@ -1700,7 +1701,7 @@ def check_skill_files(repo: Repo) -> None:
     assert "`GEMINI.md`" not in "".join((folder.parent / name / "SKILL.md").read_text(encoding="utf-8") for name in ("azimut", "new"))
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
     named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
-    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex_autopilot.md", *layers}, named
+    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex_autopilot.md", "antigravity_autopilot.md", *layers}, named
     for file in folder.parent.glob("*/SKILL.md"):  # before anything else in the skill
         first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
         paths = re.match(r"In Codex, first read `([\w./]+)`, in Antigravity `([\w./]+)`", first).groups()
@@ -1870,7 +1871,7 @@ def check_agy(repo: Repo) -> None:
         )  # fmt: skip
 
     work = Path(run(prepare).stdout.strip())
-    assert work.parent == cache, work
+    assert work.parent == cache / "azimut_copies", work
     changes = (work / "given/changes.diff").read_text()
     assert "feat(a): two" in changes and "\n+two\n" in changes, changes
     assert "decrypted" not in changes, "what the user decrypts to read a diff is not sent"
@@ -1949,7 +1950,7 @@ def check_copy(repo: Repo) -> None:
         done = azimut("--copy", "a", where=where, **more)
         assert done.returncode == 0 and not done.stderr, done.stderr
         folder = Path(done.stdout.removesuffix("\n"))
-        assert folder.parent == cache and sorted(p.name for p in folder.iterdir()) == ["base", "copy", "given"]  # fmt: skip
+        assert folder.parent == cache / "azimut_copies" and sorted(p.name for p in folder.iterdir()) == ["base", "copy", "given"]  # fmt: skip
         assert folder.stat().st_mode & 0o077 == 0, "nobody else on the machine reads it"
         return folder
 
@@ -2249,6 +2250,14 @@ def check_claude(repo: Repo) -> None:
     assert not (work / "given/brief.md").exists()
 
 
+def codex_forms(text: str) -> list[str]:
+    """The commands of git in the table of codex_autopilot.md, which Antigravity types too."""
+    table = text[text.index("| For |"):text.index("- **No `git fetch`**")]
+    forms = re.findall(r"`(git [^`]+)`", "".join(row.split("|", 2)[2] for row in table.splitlines() if "|" in row))  # fmt: skip
+    assert len(forms) == 14, "the table is not read whole"
+    return [form.replace("\\|", "|") for form in forms]
+
+
 def check_codex_rule(repo: Repo) -> None:
     """The rule shown to the user lets through what the autopilot types in Codex, and no more."""
     folder = Path(__file__).parent
@@ -2280,12 +2289,8 @@ def check_codex_rule(repo: Repo) -> None:
     # the check, each part of it: with one left out, the whole call stays in the sandbox
     parts = [shlex.split(part) for part in probe.split(" && ")]
     typed = [*parts]
-    # the table, which is all that the autopilot types: a pipe there is escaped, and stays inside
-    table = text[text.index("| For |"):text.index("- **No `git fetch`**")]
-    for form in re.findall(r"`(git [^`]+)`", "".join(row.split("|", 2)[2] for row in table.splitlines() if "|" in row)):  # fmt: skip
-        if "\\|" not in form:
-            typed.append(shlex.split(form))
-    assert len(typed) == len(parts) + 13, "the table is not read whole"
+    # the table, which is all that the autopilot types: a pipe stays inside
+    typed += [shlex.split(form) for form in codex_forms(text) if "|" not in form]
     forms = list(typed)
     # Claude reading, as models.md has it typed, at every model and effort that it names
     call = re.search(r"```bash\n(env -i .*?)\n```", models, re.S)[1]
@@ -2349,6 +2354,124 @@ def check_codex_rule(repo: Repo) -> None:
             check=True, env=environment, capture_output=True, text=True, timeout=20,
         )  # fmt: skip
         assert (json.loads(result.stdout).get("decision") == "allow") == expected, (words, result.stdout)
+
+
+def check_antigravity_rules(repo: Repo) -> None:
+    """The command shown to the user opens what the autopilot types in Antigravity, and no more."""
+    folder = Path(__file__).parent
+    models, codex, text = (
+        (folder / name).read_text(encoding="utf-8")
+        for name in ("models.md", "codex_autopilot.md", "antigravity_autopilot.md")
+    )
+    probe, shown = re.findall(r"```bash\n(.*?)\n```", text, re.S)
+    plain = {"home": "/home/u", "bin": "/home/u/.local/bin", "copies": "/home/u/.cache/azimut_copies"}
+    said = plain | {"azimut": "/home/u/l'outil; touch gone '/azimut", "tests": "python3 -m unittest",
+                    "model": "opus", "effort": "high"}  # fmt: skip
+
+    def fill(command: str, values: dict[str, str]) -> str:
+        for mark, value in values.items():
+            command = command.replace(f"<{mark}>", value)
+        assert not re.search(r"<\w+>", command), command
+        return command
+
+    # filled in as the file says: an apostrophe does not close the quotes, a point is only one
+    first, last = shown.split("command(regex:")
+    escaped = {mark: value.replace("'", r"\u0027") for mark, value in said.items()}
+    points = {mark: value.replace(".", "[.]") for mark, value in plain.items()}
+    shown = f"{fill(first, escaped)}command(regex:{fill(last, escaped | points)}"
+    fake = repo.root / "agy"
+    fake.write_text(f"#!{sys.executable}\nimport json, sys\nprint(json.dumps(sys.argv[1:]))\n")
+    fake.chmod(0o755)
+    # as it is, then as a narrow terminal has it copied
+    copied = "\n".join(textwrap.fill(line, 90, initial_indent="    ", subsequent_indent="    ", break_on_hyphens=False) for line in shown.splitlines())
+    environment = os.environ | {"PATH": f"{repo.root}:{os.environ['PATH']}"}
+    asked = [subprocess.run(["bash", "-c", command], check=True, cwd=repo.root, env=environment, capture_output=True, text=True)
+             for command in (shown, copied)]  # fmt: skip
+    assert copied.count("\n") > shown.count("\n") + 3 and asked[0].stdout == asked[1].stdout, asked
+    assert not asked[0].stderr and not (repo.root / "gone").exists(), "a path is not run"
+    option, settings = json.loads(asked[0].stdout)
+    settings = json.loads(settings)
+    assert option == "--settings" and settings.pop("agentMode") == "accept-edits"
+    assert settings.pop("artifactReviewPolicy") == "always-proceed"
+    rules = [re.fullmatch(r"(\w+)\((.*)\)", rule).groups() for rule in settings["permissions"].pop("allow")]
+    assert settings == {"permissions": {}}, "no mode that opens more, no rule of the user undone"
+    assert [rule for rule in rules if rule[0] != "command"] == [("write_file", said["copies"])], rules
+    commands = [target for kind, target in rules if kind == "command"]
+    (whole,) = (target.removeprefix("regex:") for target in commands if target.startswith("regex:"))
+    prefixes = [shlex.split(target) for target in commands if not target.startswith("regex:")]
+
+    def passes(line: str) -> bool:
+        """What agy 1.6.4 lets through, as seen with it: every part of a line needs its rule."""
+        if re.fullmatch(whole, line):
+            return True
+        lexer = shlex.shlex(line, posix=True, punctuation_chars="|&;<>")
+        lexer.whitespace_split, lexer.commenters = True, ""
+        words = list(lexer)
+        # what hides a command, or sets where one is found, only passes as a whole line
+        if re.search(r"[`*]|\$\(|<<", re.sub(r"'[^']*'", "", line)) or any(w.startswith(("HOME=", "PATH=")) for w in words):
+            return False
+        parts = [[]]
+        for word in words:
+            parts.append([]) if word in ("&&", "||", "|", ";", "&") else parts[-1].append(word)
+        # cd passes, and so does a file that the shell writes in the folder of artifacts
+        parts = [part[:part.index(">")] if ">" in part else part for part in parts if part[:1] != ["cd"]]
+        return all(any(part[: len(rule)] == rule for rule in prefixes) for part in parts)
+
+    quoted = said | {
+        "files": "a 'b c'", "file": "/home/u/artifacts/a", "folder": f"{said['copies']}/tmpa_1", "id": "a",
+        "branch": "feature/a", "hash": "0" * 40, "hash of its parent": "1" * 40, "subject": "feat(a): b",
+        "body, on several lines": "one; $(two)\n`three` && four *", "files that git does not follow": "d",
+        "what the method says": "'/a b' --check",
+    }  # fmt: skip
+    section = text[text.index("## Commands"):text.index("## The rules")]
+    table = "".join(row.split("|", 2)[2] for row in section.splitlines() if row.startswith("| "))
+    typed = [*codex_forms(codex), *re.findall(r"`((?:git|python3|cd|<tests>)[^`]*)`", table)]
+    typed += re.findall(r"`(git [^`]*(?: > |--output)[^`]*)`", section)
+    assert len(typed) == 14 + 15 + 4, typed
+    call = re.search(r"```bash\n(env -i .*?)\n```", models, re.S)[1]
+    claude = re.search(r"after `(cd .*? && )`", section)[1] + call
+    checked = claude.replace("<folder>", re.search(r"`(<copies>/\w+)/copy` as its folder", text)[1])
+    for line in (probe, *typed, claude, checked):
+        assert passes(fill(line, quoted)), line
+    call, claude = fill(call, quoted), fill(claude, quoted)
+
+    kept = [
+        # what the method never does, or not without the user
+        "git push", "git push origin main", "git push origin dev", "git push origin dev --force",
+        "git push --force origin dev", "git push origin --tags", "git push origin dev --receive-pack=x",
+        "git push --dry-run origin dev --no-dry-run", "git commit --no-verify -m x", "git commit --amend",
+        "git add .", "git add -f .env", "git rm -rf .", "git branch -D x", "git branch -f main",
+        "git merge -s x dev", "git tag v1", "git reset --hard", "git clean -fdx", "git fetch", "git init",
+        "git config alias.x '!x'", "git -c core.hooksPath=x commit -m x", "git -C /x commit -m x",
+        "git clone x", "git remote add x y", "git", "./git status", "rm -r x", "bash x", "python3 x.py",
+        "python3 -c x", "claude -p x", "agy -p x",
+        # one part without a rule
+        "git status && touch x", "git status; touch x", "git status | sh", "git status & touch x",
+        # Claude elsewhere, on another model, with a protection less, or with something around it
+        call, claude.replace(said["copies"], "/home/u/project"), claude.replace("/tmpa_1/", "/../"),
+        claude.replace("/.local/", "/xlocal/"), claude.replace("--model opus", "--model fable"),
+        claude.replace("Glob", "Glob,Bash"), claude.replace(" -- ", " --dangerously-skip-permissions -- "),
+        *(claude.replace(f" {word}", "", 1) for word in re.findall(r" (--[a-z-]+)", claude)),
+        f"{claude}; touch x", f"touch x; {claude}",
+    ]  # fmt: skip
+    for line in kept:
+        assert not passes(line), line
+
+    # a command of git that the method types has a rule, or the file says what takes its place
+    known = {rule[1] for rule in prefixes if rule[0] == "git"} | {"tag"}  # a release waits for the user
+    from_codex = codex[codex.index("| For |"):codex.index("- **No worktree**")]
+    known |= set(re.findall(r"`git ([a-z-]+)", section + from_codex))
+    replaced = {"clone": "not in a clone", "symbolic-ref": "the branch: `git rev-parse", "init": "`/azimut:new`"}
+    for file in (*folder.glob("*.md"), *folder.parent.glob("*/SKILL.md"), *folder.parents[1].glob("agents/*.md")):
+        if file.name.startswith("codex"):  # what is typed in Codex alone
+            continue
+        for name in re.findall(r"`git ([a-z][a-z-]+)", file.read_text(encoding="utf-8")):
+            assert name in known or replaced.get(name, "?") in text, f"{file.name}: no form of git {name}"
+
+    # what the user must know before typing it
+    beside = text[text.index("Say this beside it"):]
+    for told in ("this session only", "No sandbox", "--no-verify", "+dev", "--output=", "`deny`", "`PATH`", "Anthropic"):
+        assert told in beside, told
 
 
 def check_handed_over(repo: Repo) -> None:
@@ -2929,6 +3052,7 @@ if __name__ == "__main__":
         check_codex_commit,
         check_codex_commit_halfway,
         check_codex_page,
+        check_antigravity_rules,
         check_handed_over,
         check_improve,
         check_improve_rounds,

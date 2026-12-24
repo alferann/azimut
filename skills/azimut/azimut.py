@@ -1561,10 +1561,11 @@ def make_copy(root: Path, name: str) -> Path:
     if not dev:
         sys.exit("No branch dev: nothing to compare the feature with")
     head, dev = (git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip() for ref in ("HEAD", dev))  # fmt: skip
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
     try:
         cache.mkdir(parents=True, exist_ok=True)
-        made = tempfile.mkdtemp(prefix="azimut_copy.", dir=cache)
+        made = tempfile.mkdtemp(dir=cache)
     except OSError:  # the sandbox of Codex forbids it
         made = tempfile.mkdtemp(prefix="azimut_copy.")
     folder = Path(made).resolve()
