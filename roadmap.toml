@@ -248,8 +248,24 @@ parent = "model_value"
 
 [[feature]]
 id = "other_harnesses"
-title = "Azimut from Codex and Antigravity"
+title = "Azimut from Codex"
+area = "work"
+status = "planned"
+goal = "Run a project with Azimut from Codex, as its plugin, without Claude Code, or go from one to the other halfway."
+parent = "agents_md"
+
+[[feature]]
+id = "antigravity"
+title = "Azimut from Antigravity"
 area = "work"
 status = "idea"
-goal = "Run a project with Azimut from Codex or Antigravity, as a plugin of each, without Claude Code."
-parent = "agents_md"
+goal = "Run a project with Azimut from Antigravity, as its plugin, without Claude Code."
+parent = "other_harnesses"
+
+[[feature]]
+id = "paseo_codex"
+title = "Paseo writes the command of the agent on screen"
+area = "work"
+status = "idea"
+goal = "Press a command in the Azimut tab and get it in the form that agent understands, Codex included."
+parent = "other_harnesses"
