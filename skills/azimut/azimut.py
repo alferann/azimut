@@ -31,8 +31,9 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
        azimut.py --theme neon|graphite
        azimut.py --autopilot on|off
 
---harness codex, with any of them, when Codex runs it: the commands are written as they
-are typed there.
+--harness codex or antigravity, with any of them, when that tool runs it: the commands
+are written as they are typed there, and "other" is Claude. With --session, Antigravity
+gives the project on standard input.
 """
 
 from __future__ import annotations
@@ -70,9 +71,9 @@ except ImportError:  # Windows
     resource = None
 
 THEMES = ("neon", "graphite")
-HARNESSES = ("claude", "codex")
+HARNESSES = ("claude", "codex", "antigravity")
 # what "other" is in each harness: the tool that is not the session
-OTHER = {"claude": "codex", "codex": "claude"}
+OTHER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -822,10 +823,22 @@ def after_move(root: Path, text: str, to_commit: bool) -> str:
 
 
 def point_to_claude(root: Path) -> str:
-    """Return what Codex is told of a CLAUDE.md, which it does not read by itself."""
+    """Return what Codex and Antigravity are told of a CLAUDE.md, which they do not read."""
     if (root / "AGENTS.md").exists() or not (root / "CLAUDE.md").is_file():
         return ""
     return f"The instructions of this project are in {root / 'CLAUDE.md'}, without an AGENTS.md: read that file before working here."  # fmt: skip
+
+
+def read_workspace(given: IO[bytes]) -> Path | None:
+    """Return the folder Antigravity works in, from what it gives a hook, if it names one.
+
+    The hook runs in the folder of the plugin, itself a project: never that one instead.
+    """
+    try:
+        folder = Path(json.loads(given.read())["cwd"])
+    except (OSError, ValueError, LookupError, TypeError, RecursionError):
+        return None  # not what Antigravity says it gives
+    return folder if folder.is_absolute() else None
 
 
 def start_session(folder: Path, compacted: bool, harness: str = "claude") -> None:
@@ -848,7 +861,7 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     if told:
         messages.append(f"Azimut: {say(*told)}")
         contexts.append(after_move(root, messages[0], told[0].endswith("to commit")))
-    if harness == "codex" and (pointer := point_to_claude(root)):
+    if harness != "claude" and (pointer := point_to_claude(root)):
         contexts.append(pointer)
     if behind := None if compacted else paseo_behind():
         messages.append(say(*behind))
@@ -858,8 +871,11 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     answer = {"systemMessage": "\n".join(messages)} if messages else {}
     if context := "\n\n".join(contexts):
         output = {"hookEventName": "SessionStart", "additionalContext": context}
+        answer |= {"hookSpecificOutput": output}
+        if harness == "antigravity":
+            answer = {"injectSteps": [{"systemMessage": {"systemMessage": context}}]}
         # in ASCII: a letter the terminal cannot write would stop everything
-        print(json.dumps(answer | {"hookSpecificOutput": output}))
+        print(json.dumps(answer))
 
 
 def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
@@ -1832,7 +1848,11 @@ def main() -> int:
             parser.error("--folders needs --json or --stdout")
         return 0
     if args.session:
-        start_session(args.project, args.session == "compact", args.harness)
+        folder = args.project
+        if args.harness == "antigravity":
+            folder = read_workspace(sys.stdin.buffer)
+        if folder:
+            start_session(folder, args.session == "compact", args.harness)
         return 0
     if args.all:
         folder = args.project.resolve()

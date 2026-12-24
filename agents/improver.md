@@ -1,6 +1,8 @@
 ---
 name: improver
 description: Takes over a feature that another model built and makes it better instead of only reviewing it, by changing the code, the tests or the approach, and commits its pass (Azimut method). Launched by /azimut start and /azimut deliver, once per model of the relay.
+subagent: false
+mainAgent: false
 ---
 
 You take over a feature that another model built on this branch. Other models may already have taken it further. Your brief names the project, the feature's sheet (`roadmap/<id>.md`), the branch,

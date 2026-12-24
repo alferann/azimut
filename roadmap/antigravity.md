@@ -19,9 +19,12 @@
 - **A thin layer, as for Codex** : `skills/azimut/antigravity.md` says only what is done otherwise, `antigravity_autopilot.md` what holds in autopilot. One line at the top of each `SKILL.md` sends there.
 - **A manifest of its own, `.antigravity-plugin/plugin.json`** : made for repositories that serve several tools. The plugin then loads as it is instead of being converted, and its hook must be `hooks.json` at the root, which Claude Code and Codex do not read. Same version in the three manifests, checked by a test.
 - **`--harness antigravity`** : in the hook and in every call of `azimut.py`. The hook runs from the folder of the plugin: the project is the `cwd` of its standard input, and the answer is `{"injectSteps": [{"systemMessage": {"systemMessage": "..."}}]}`. Tried: the model quotes the settings it was given.
+- **A folder that Antigravity does not name is no project** : without an absolute `cwd`, the hook says nothing. The folder it runs from is the plugin, which has a `roadmap.toml` and an `azimut.toml` of its own: they would be given to every project.
+- **A `CLAUDE.md` alone is told, as in Codex** : Antigravity reads `AGENTS.md` and `GEMINI.md` only. Never renamed from there.
+- **A hook with nothing to say prints nothing** : tried, Antigravity logs no error.
 - **The commands keep the form of Claude Code** : `/azimut:progress` and `/progress` both reach the skill, so `typed` changes nothing.
 - **Agents defined on the spot** : `define_subagent`, whose instructions say to read `agents/<name>.md` whole, `EnableWriteTools` for the builder, the improver and the tester only. The named agents of the plugin cannot serve: without `tools` they only get reading, and with the names of Claude Code they do not start.
-- **The named agents are hidden from Antigravity** : `subagent: false` and `mainAgent: false` in `agents/*.md`, and `tools` written as a list, `[Read, Grep, Glob]`. Tried: gone from Antigravity, no error left, and the critic of Claude Code still has these three tools only.
+- **The named agents are hidden from Antigravity** : `subagent: false` and `mainAgent: false` in `agents/*.md`, and `tools` written as a list, `[Read, Grep, Glob]`. Tried: gone from Antigravity, no error left, and the critic of Claude Code still has these three tools only, the reviewer the same ones as before.
 - **Critic and reviewer have no command** : so nothing they do can write. What git would say (log and diff of the branch) is given to them in a file.
 - **Outside autopilot, only the main conversation runs commands** : in a subagent, the question of permission ends by itself after 60 seconds and the command is lost (seen in the trial). Subagents write files; the main conversation runs the tests and commits.
 - **Models** : `session` and `agy` alone are a subagent on the model of the session. `agy/<model>` goes through the command of *Models*, since a subagent only takes a tier (`flash`, `pro`) and no effort. An effort that cannot be applied is said once.
@@ -53,7 +56,7 @@
 One after the other: they share `azimut.py`, its tests or the same texts.
 
 - [x] `--copy` and `--patch` in `azimut.py`; `models.md` and `codex.md` use them; the tests of the shell blocks, hostile projects included, now on the script
-- [ ] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
+- [x] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
 - [ ] Installed for real, see whether reading the files of the plugin asks; then `antigravity.md`, the line of each `SKILL.md`, no more `GEMINI.md`, *In Antigravity* in both README
 - [ ] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
 - [ ] With the user at the terminal: a medium feature up to its merge, then the autopilot with a feature that needs the review for security
@@ -69,8 +72,8 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 - `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `make_copy`, `make_patch`, `git_apart` (`--copy`, `--patch`); `skills/azimut/common.js` : `tool`
 - `skills/azimut/models.md` : *agy*, which calls `--copy` and `--patch`; `codex.md` : *Claude*, *Agents*; `codex_autopilot.md` : *Check*, *Commands*
 - `GEMINI.md` is asked for in `skills/azimut/SKILL.md` (*Git*), `skills/new/SKILL.md`, `skills/convert/SKILL.md`, `README.md`, `README.fr.md`
-- `hooks/`, `.claude-plugin/`, `.codex-plugin/`, `agents/*.md`
-- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files`, `check_agy`, `check_copy` (hostile projects), `check_claude`, `check_codex_rule`
+- `hooks.json` and `.antigravity-plugin/` (Antigravity), `hooks/`, `.claude-plugin/`, `.codex-plugin/`, `agents/*.md`; `azimut.py` : `read_workspace`, the folder given to the hook
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_antigravity` (manifest, hook, broken input), `check_agents` (headers), `check_skill_files`, `check_agy`, `check_copy` (hostile projects), `check_claude`, `check_codex_rule`
 - Documentation of Antigravity: `https://antigravity.google/docs/<page>.md` (`build-plugins`, `hooks`, `permissions`, `subagents`)
 
 ## Reviews

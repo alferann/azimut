@@ -1070,6 +1070,89 @@ def check_harness(repo: Repo) -> None:
     (cache / "azimut").chmod(0o755)
 
 
+def check_antigravity(repo: Repo) -> None:
+    """In Antigravity: its own manifest and hook, which reads the project on standard input."""
+    root, plugin = repo.root, Path(__file__).parents[2]
+    ours, theirs = (
+        json.loads((plugin / folder / "plugin.json").read_text(encoding="utf-8"))
+        for folder in (".antigravity-plugin", ".claude-plugin")
+    )
+    assert ours == theirs, "the two manifests, their version included"
+    hooks = json.loads((plugin / "hooks.json").read_text(encoding="utf-8"))
+    (hook,) = hooks["azimut"]["SessionStart"]
+
+    def answer(given: bytes) -> str:
+        """Run the hook as Antigravity does, from the folder of the plugin."""
+        result = subprocess.run(
+            hook["command"], shell=True, check=False, cwd=plugin, input=given,
+            capture_output=True, env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"},
+        )  # fmt: skip
+        assert result.returncode == 0 and not result.stderr, (given[:80], result)
+        return result.stdout.decode("ascii")
+
+    def start(folder: object = str(root)) -> str:
+        """Return what the model is told of the project in this folder."""
+        shown = answer(json.dumps({"hookEventName": "SessionStart", "cwd": folder}).encode())
+        if not shown:
+            return ""
+        (step,) = json.loads(shown).pop("injectSteps")
+        assert list(step) == ["systemMessage"] == list(step["systemMessage"]), step
+        return step["systemMessage"]["systemMessage"]
+
+    file, chosen = root / "azimut.toml", "# décidé → ensemble\nautopilot = false\n"
+    file.write_text(chosen, encoding="utf-8")
+    assert start() == "", "not a project of Azimut"
+    (root / "roadmap.toml").write_text(ROADMAP)
+    file.unlink()
+    assert start() == "", "nothing was chosen"
+    file.write_text(chosen, encoding="utf-8")
+    (root / "sub").mkdir()
+    for folder in (root, root / "sub"):
+        before, content = start(str(folder)).split("\n\n", 1)
+        assert content == chosen and str(file.resolve()) in before, before
+        assert "a file of the project" in before, before
+    # the plugin is a project with settings of its own: they are given to no other one
+    for folder in (None, "", ".", "skills", "--help", 5, ["/"], "/nowhere", "/\0", "/\ud800", "/" + "a" * 300_000):  # fmt: skip
+        assert start(folder) == "", str(folder)[:80]
+    for given in (b"", b"{", b"[]", b"null", b'"/"', b"{}", b"\xff", b"[" * 100_000):
+        assert answer(given) == "", given[:80]
+    # it reads AGENTS.md by itself, never CLAUDE.md, and does not rename it
+    old = root / "CLAUDE.md"
+    old.write_text("Tests: make test\n")
+    told = start()
+    assert f"are in {old}, without an AGENTS.md: read that file" in told, told
+    assert told.endswith(f"\n\n{chosen}") and old.exists(), told
+    (root / "AGENTS.md").write_text("Tests: make test\n")
+    assert "CLAUDE.md" not in start()
+
+    # the commands keep their form, and the pages name the tool
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    folder = Path(__file__).parent
+    shown = ask(folder, root, "--next", "--harness", "antigravity").stdout
+    assert shown == "/azimut:discuss couleurs\n", shown
+    assert '"harness": "antigravity"' in ask(folder, root, "--stdout", "--harness", "antigravity").stdout
+    script = (folder / "common.js").read_text(encoding="utf-8")
+    names = re.search(r"const tool = \{(.*?)\}\[data\.harness\]", script)[1]
+    assert {"claude", *re.findall(r"(\w+):", names)} == set(azimut.HARNESSES), names
+
+
+def check_agents(_: Repo) -> None:
+    """The header of each agent: its tools in Claude Code, and hidden from Antigravity."""
+    tools = {"critic": "[Read, Grep, Glob]", "reviewer": "[Read, Grep, Glob, Bash]"}
+    files = list((Path(__file__).parents[2] / "agents").glob("*.md"))
+    assert len(files) == 5, files
+    for file in files:
+        header = file.read_text(encoding="utf-8").split("---\n")[1]
+        fields = dict(line.split(": ", 1) for line in header.splitlines())
+        assert fields.pop("name") == file.stem and fields.pop("description"), file
+        # none named: all of them, for those who build
+        assert fields.pop("tools", None) == tools.get(file.stem), file
+        # Antigravity would start them without the tools they need
+        assert fields == {"subagent": "false", "mainAgent": "false"}, (file, fields)
+
+
 def check_paseo_behind(repo: Repo) -> None:
     """The copy of Azimut that Paseo keeps is said to be old, and only when it is."""
     root, script = repo.root, Path(__file__).parent
@@ -1441,7 +1524,7 @@ def check_other(repo: Repo) -> None:
         'models = { build = "other", test = "other low", review = "other high" }\n'
         'relay = ["other high", "fable high", "other"]\ndiscuss = "medium"'
     )
-    for harness, tool in (("claude", "codex"), ("codex", "claude")):
+    for harness, tool in (("claude", "codex"), ("codex", "claude"), ("antigravity", "claude")):  # fmt: skip
         assert given(every, harness) == {
             "models": {"build": tool, "test": f"{tool} low", "review": f"{tool} high"},
             "relay": [f"{tool} high", "fable high", tool],
@@ -2828,6 +2911,8 @@ if __name__ == "__main__":
         check_command_list,
         check_session,
         check_harness,
+        check_antigravity,
+        check_agents,
         check_paseo_behind,
         check_each_project,
         check_mark,
