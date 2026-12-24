@@ -26,6 +26,9 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
        azimut.py --lang en|fr
        azimut.py --theme neon|graphite
        azimut.py --autopilot on|off
+
+--harness codex, with any of them, when Codex runs it: the commands are written as they
+are typed there.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -62,6 +66,7 @@ except ImportError:  # Windows
     resource = None
 
 THEMES = ("neon", "graphite")
+HARNESSES = ("claude", "codex")
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -794,7 +799,14 @@ def after_move(root: Path, text: str, to_commit: bool) -> str:
     return context
 
 
-def start_session(folder: Path, compacted: bool) -> None:
+def point_to_claude(root: Path) -> str:
+    """Return what Codex is told of a CLAUDE.md, which it does not read by itself."""
+    if (root / "AGENTS.md").exists() or not (root / "CLAUDE.md").is_file():
+        return ""
+    return f"The instructions of this project are in {root / 'CLAUDE.md'}, without an AGENTS.md: read that file before working here."  # fmt: skip
+
+
+def start_session(folder: Path, compacted: bool, harness: str = "claude") -> None:
     """Print what a session is told, for the hook: nothing most of the time."""
     try:
         root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
@@ -804,7 +816,9 @@ def start_session(folder: Path, compacted: bool) -> None:
         return  # not a repository
     try:
         # never in the middle of a conversation, where work is in progress
-        told = None if compacted else move_instructions(root, folder.resolve())
+        # and only by Claude Code: it checks what Claude Code would read
+        skipped = compacted or harness != "claude"
+        told = None if skipped else move_instructions(root, folder.resolve())
     except (OSError, ValueError, subprocess.CalledProcessError):
         told = None  # a state that is not ours to judge
     say = speak(read_lang())
@@ -812,6 +826,8 @@ def start_session(folder: Path, compacted: bool) -> None:
     if told:
         messages.append(f"Azimut: {say(*told)}")
         contexts.append(after_move(root, messages[0], told[0].endswith("to commit")))
+    if harness == "codex" and (pointer := point_to_claude(root)):
+        contexts.append(pointer)
     if behind := None if compacted else paseo_behind():
         messages.append(say(*behind))
         contexts.append(f"{say(*behind)}. Tell the user in your first answer, in one line; the update is theirs to run.")  # fmt: skip
@@ -1187,6 +1203,14 @@ def command(feature: dict[str, Any]) -> str | None:
     return None
 
 
+def typed(command: str, harness: str) -> str:
+    """Return a command as it is typed in the harness: a skill is $plugin:skill in Codex."""
+    if harness != "codex":
+        return command
+    rest = command.removeprefix("/azimut")
+    return f"$azimut{rest}" if rest.startswith(":") else f"$azimut:azimut{rest}"
+
+
 def translate(choice: dict[str, Any], say: Say) -> dict[str, Any]:
     """Return a choice, or one of its options, with its texts in one language."""
     texts = ("title", "question", "unanswered", "label", "changes")
@@ -1287,7 +1311,7 @@ def finite(value: Any) -> Any:
     return str(value) if isinstance(value, float) and not math.isfinite(value) else value  # fmt: skip
 
 
-def progress(summary: dict[str, Any], say: Say) -> str:
+def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
     """Tell in a few lines where the project stands and what to type next."""
     by_status: dict[str, list[dict[str, Any]]] = {status: [] for status in STATUSES}
     for feature in summary["features"]:
@@ -1315,7 +1339,7 @@ def progress(summary: dict[str, Any], say: Say) -> str:
             label = say("recommended:", "recommandé :")
             lines.append(f"    {label} {best['label']}. {best['changes']}")
     if summary["pending"]:
-        lines.append(f"  {say('to settle:', 'pour régler :')} /azimut choices")
+        lines.append(f"  {say('to settle:', 'pour régler :')} {typed('/azimut choices', harness)}")  # fmt: skip
     if behind := paseo_behind():
         lines.append(f"\n{say(*behind)}")
 
@@ -1363,7 +1387,8 @@ def progress(summary: dict[str, Any], say: Say) -> str:
     if waiting:
         lines.append(f"\n{say('Git:', 'Git :')} {waiting}")
     lines += [f"! {problem}" for problem in summary["problems"]]
-    lines.append(f"\n{say('Next command:', 'Commande suivante :')} {suggest(summary)}")
+    following = typed(suggest(summary), harness)
+    lines.append(f"\n{say('Next command:', 'Commande suivante :')} {following}")
     return "\n".join(lines)
 
 
@@ -1383,22 +1408,35 @@ def render(data: dict[str, Any], template: str = "project.html") -> str:
     return page.replace("__DATA__", payload)
 
 
-def write_page(name: str, html: str) -> Path:
-    """Write a page in the cache folder and return its path."""
-    page = cache_folder() / f"{name}.html"
+def write_page(folder: Path, name: str, html: str) -> Path:
+    """Write a page in the folder of the pages and return its path."""
+    page = folder / f"{name}.html"
     page.write_text(html, encoding="utf-8")
     return page
 
 
 def cache_folder() -> Path:
-    """Return the folder of the generated pages."""
+    """Return the folder of the generated pages, a new temporary one if it is refused.
+
+    The sandbox of Codex forbids it. Only writing there tells: the folder may exist.
+    """
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "azimut"
-    cache.mkdir(parents=True, exist_ok=True)
-    return cache
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=cache):
+            return cache
+    except OSError:
+        try:
+            return Path(tempfile.mkdtemp(prefix="azimut_"))
+        except OSError as error:  # a session that is read-only
+            sys.exit(f"The page cannot be written: {error}")
 
 
 def render_all(
-    projects: list[dict[str, Any]], others: list[Any], broken: list[Any]
+    projects: list[dict[str, Any]],
+    others: list[Any],
+    broken: list[Any],
+    harness: str = "claude",
 ) -> str:
     """Return the page that gathers projects, the last one worked on first.
 
@@ -1406,6 +1444,7 @@ def render_all(
     """
     everything = {
         "lang": read_lang(),
+        "harness": harness,
         "today": dt.date.today(),
         "projects": sorted(projects, key=lambda p: p["last"] or "", reverse=True),
         "others": others,
@@ -1414,9 +1453,10 @@ def render_all(
     return render(everything, "projects.html")
 
 
-def write_all(folder: Path) -> Path:
+def write_all(folder: Path, harness: str = "claude") -> Path:
     """Write the page of every project of a folder, and the one that gathers them."""
     projects, broken = [], []
+    pages = cache_folder()
     for path in sorted(folder.glob("*/roadmap.toml")):
         root = path.parent
         try:
@@ -1424,7 +1464,8 @@ def write_all(folder: Path) -> Path:
         except (tomllib.TOMLDecodeError, subprocess.CalledProcessError) as error:
             broken.append(f"{root.name}: {error}")
             continue
-        write_page(root.name, render(data | {"index": True}))
+        page = render(data | {"index": True, "harness": harness})
+        write_page(pages, root.name, page)
         projects.append(summarize(data) | {"page": f"{root.name}.html"})
     others = [
         path.parent.name
@@ -1433,7 +1474,8 @@ def write_all(folder: Path) -> Path:
     ]
     for problem in broken:
         print(f"! {problem}", file=sys.stderr)
-    return write_page("index", render_all(projects, sorted(others), broken))
+    index = render_all(projects, sorted(others), broken, harness)
+    return write_page(pages, "index", index)
 
 
 def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
@@ -1587,6 +1629,7 @@ def main() -> int:
     mode.add_argument("--json", action="store_true", help="print a summary as JSON")
     mode.add_argument("--all", action="store_true", help="all projects of a folder")
     mode.add_argument("--stdout", action="store_true", help="print the page")
+    parser.add_argument("--harness", choices=HARNESSES, default="claude", help="the tool that runs this")  # fmt: skip
     parser.add_argument("--no-open", action="store_true", help="write, do not open")
     parser.add_argument("--folders", nargs="*", type=Path, help="for Paseo: these projects, with --json or --stdout")  # fmt: skip
     mode.add_argument("--lang", choices=("en", "fr"), help="set your language")
@@ -1613,13 +1656,13 @@ def main() -> int:
             parser.error("--folders needs --json or --stdout")
         return 0
     if args.session:
-        start_session(args.project, args.session == "compact")
+        start_session(args.project, args.session == "compact", args.harness)
         return 0
     if args.all:
         folder = args.project.resolve()
         if (folder / ".git").exists():  # run from a project: its neighbours
             folder = folder.parent
-        return show(write_all(folder), args.no_open)
+        return show(write_all(folder, args.harness), args.no_open)
     root = Path(git(args.project, "rev-parse", "--show-toplevel").rstrip("\n"))
     if not (root / "roadmap.toml").exists():
         print(f"No roadmap.toml in {root}", file=sys.stderr)
@@ -1632,15 +1675,19 @@ def main() -> int:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")
         return 0
     if args.progress:
-        print(progress(summarize(data), speak(data["lang"])))
+        print(progress(summarize(data), speak(data["lang"]), args.harness))
         return 0
     if args.next:
         say = speak(data["lang"])
         nothing = say("Nothing left that can move without you", "Plus rien ne peut avancer sans toi")  # fmt: skip
-        print(upcoming(summarize(data)) or nothing)
+        following = upcoming(summarize(data))
+        print(typed(following, args.harness) if following else nothing)
         return 0
     if args.json:
-        json.dump(finite(summarize(data)), sys.stdout, ensure_ascii=False, default=str)
+        summary = summarize(data)
+        for told in (summary, *summary["features"]):
+            told["command"] = told["command"] and typed(told["command"], args.harness)
+        json.dump(finite(summary), sys.stdout, ensure_ascii=False, default=str)
         return 0
     for problem in problems:
         print(f"! {problem}", file=sys.stderr)
@@ -1648,13 +1695,16 @@ def main() -> int:
         # not a mistake: a project that has not chosen yet works as before
         for choice in summarize(data)["pending"]:
             label = speak(data["lang"])("New in Azimut:", "Nouveau dans Azimut :")
-            print(f"{label} {choice['title']} (/azimut choices)")
+            settle = typed("/azimut choices", args.harness)
+            print(f"{label} {choice['title']} ({settle})")
         return 1 if problems else 0
+    data["harness"] = args.harness
     if args.stdout:
         sys.stdout.write(render(data))
         return 0
-    data["index"] = (cache_folder() / "index.html").exists()
-    return show(write_page(root.name, render(data)), args.no_open)
+    pages = cache_folder()
+    data["index"] = (pages / "index.html").exists()
+    return show(write_page(pages, root.name, render(data)), args.no_open)
 
 
 if __name__ == "__main__":

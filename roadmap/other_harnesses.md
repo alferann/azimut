@@ -24,6 +24,9 @@
 - **Four files, and *Files to read* in `SKILL.md`** : `subagents.md` (*Agents*; `agents.md` would be `AGENTS.md` on a disk that ignores case), `models.md`, `choices.md`, `autopilot.md`. The sections keep their names, a table says before what each file is read. Building or delivering asks for the first two, a small feature too: the exceptions for security and the `TMPDIR` that serves after Codex are there. How the autopilot is turned on and who reviews for security stay in `SKILL.md`, always loaded.
 - **`<azimut>` in the commands of `models.md`** : Claude Code replaces `${CLAUDE_SKILL_DIR}` only in a `SKILL.md` it loads. It is filled by hand like `<folder>` and `<project>`, with the folder of the file just read, so Codex needs nothing more there. Left as it is or empty, `test -s` stops the command before the other tool starts.
 - **A manifest and a hook file for Codex** (`.codex-plugin/plugin.json`) : it reads the ones of Claude Code, but its hook must say that it runs in Codex. An option given by the caller, not a guess from the environment: a tool started by another one inherits its variables. Same version in both manifests, checked by a test.
+- **`--harness codex`, in every call of `azimut.py`** : in `hooks/codex.json`, and `codex.md` asks for it. The commands it prints, `--json` and the pages included, are then in the form of Codex; without it, nothing changes. The files of the project keep `/azimut`, both read them.
+- **One line at the top of each `SKILL.md` sends Codex to `codex.md`** : Codex gives the model the folder of a skill, not `${CLAUDE_SKILL_DIR}`, so the path is written from there.
+- **Until Claude can be called from Codex** (next step), `codex.md` says that a model of Claude does not answer there, and that a feature waiting for a review for security stays on its branch, not merged.
 - **From Codex, `CLAUDE.md` is not renamed** (Codex) : that rename checks what Claude Code would read. A project that only has a `CLAUDE.md`: Codex is told to read it.
 - **The agents of Azimut are subagents that read `agents/<name>.md`** : a plugin brings no named agent to Codex. They start without the conversation (`fork_turns="none"`), with the model and the effort asked for. Codex gives no read-only subagent (Codex): for the critic and the reviewer the brief says it, and `git status` and the branches are compared before and after.
 - **A question waits for its answer** : with the question tool of Codex when it is there, otherwise in the chat, ending the turn. No answer is never the recommended option, except in autopilot.
@@ -32,7 +35,7 @@
 - **A model of the session's own tool**, in `relay` or a role, runs as a subagent: no Codex inside Codex.
 - **Handing over** : a step ticked by Codex ends with `(codex)`. Files not committed that this session did not write may belong to another one still open: outside autopilot, ask before finishing or undoing them.
 - **Autopilot in Codex if commits go through** (answer of the user) : checked at the start with a real write in git, undone at once. Set aside: no autopilot in Codex for now.
-- **The page is written elsewhere when `~/.cache` is refused** : the sandbox of Codex forbids it and `azimut.py` ends in a traceback. It then goes to a new temporary folder, and its path is given.
+- **The page is written elsewhere when `~/.cache` is refused** : the sandbox of Codex forbids it and `azimut.py` ends in a traceback. It then goes to a new temporary folder, and its path is given. Only a try at writing tells: the folder may exist and be refused.
 
 Security:
 
@@ -46,15 +49,16 @@ Security:
 - Claude Code installed but signed out or out of quota: *Not answering*, as for any tool.
 - Codex in read-only: `progress` works, `start` says at once that it cannot write.
 - The two plugins at different versions: a key that the older one does not know stays in the file, as today.
-- Tried on Codex 0.180: the plugin installs as it is; `progress` finds its script and answers; `git commit` fails in the sandbox and passes with the rule, with `approval_policy = "never"`; the output of the hook reaches the model (hook put in the project, not in the plugin). Tried on Claude Code 2.1.358: the call above reads files and has no command.
-- Not tried: the hook from the plugin itself, and Claude started by Codex, which has no network in its sandbox. Step 2 and step 3 begin with that.
+- Tried on Codex 0.180: the plugin installs as it is; `progress` finds its script and answers; `git commit` fails in the sandbox and passes with the rule, with `approval_policy = "never"`; the output of the hook reaches the model, from the plugin itself too: at the start and after `/compact`, once trusted in the window that Codex opens by itself; not trusted, it is skipped and `$azimut:progress` reads the settings alone. An update of the plugin may ask for that trust again: Codex keeps a hash of its content. Tried on Claude Code 2.1.358: the call above reads files and has no command.
+- A command that the sandbox refuses may pass without the user: `codex exec` had its own automatic reviewer allow the writing of the commit-msg hook in `.git`. To look at for the autopilot (step 4).
+- Not tried: the subagents of `codex.md` (the quota of Codex was nearly used up), and Claude started by Codex, which has no network in its sandbox. Step 3 begins with that.
 
 ## Steps
 
 One after the other: they share `SKILL.md` and `azimut.py`.
 
 - [x] Cut `SKILL.md` into files under 24,000 bytes, with the test, nothing changed in what they say
-- [ ] The plugin of Codex: manifest, hook, `codex.md`, commands in its form, page outside `~/.cache`, settings read without the hook
+- [x] The plugin of Codex: manifest, hook, `codex.md`, commands in its form, page outside `~/.cache`, settings read without the hook
 - [ ] `other`, and Claude called from Codex to review, criticize, build and improve
 - [ ] Autopilot in Codex: the check at the start, the rule to add
 - [ ] Hand over a feature between Claude Code and Codex, both ways, on a trial project; `README.md` and `README.fr.md`
@@ -66,9 +70,10 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 ## Where in the code
 
 - `skills/azimut/SKILL.md` : *Files to read*; beside it `choices.md`, `subagents.md`, `models.md`, `autopilot.md`; `skills/*/SKILL.md` : `${CLAUDE_SKILL_DIR}`, `AskUserQuestion`
-- `skills/azimut/azimut.py` : `start_session`, `move_instructions`, `command`, `suggest`, `upcoming`, `read_models`, `read_relay`, `write_page`; `skills/azimut/choices.toml` : `models`
+- `skills/azimut/codex.md` : what differs in Codex; `.codex-plugin/plugin.json`, `hooks/codex.json`
+- `skills/azimut/azimut.py` : `typed` (the form of a command), `start_session`, `point_to_claude`, `cache_folder`, `move_instructions`, `read_models`, `read_relay`; `common.js` : `copier`; `skills/azimut/choices.toml` : `models`
 - `hooks/hooks.json`, `.claude-plugin/`, `agents/*.md`
-- `skills/azimut/test_azimut.py` : `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`
 
 ## Reviews
 

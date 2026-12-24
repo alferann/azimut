@@ -6,6 +6,8 @@ argument-hint: "[project folder]"
 
 # Azimut : progress
 
+In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there.
+
 1. Run `python3 ${CLAUDE_SKILL_DIR}/../azimut/azimut.py <project> --progress`. No page is opened: `/azimut` does that.
 2. If a feature is active, read its sheet, `git log --oneline -5` and `git status` : the sheet and git hold everything the last conversation knew. Files not committed
    are work that stopped halfway, say what they are.

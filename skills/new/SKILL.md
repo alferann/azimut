@@ -6,6 +6,8 @@ argument-hint: "[the idea, in a few words]"
 
 # Azimut : new
 
+In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there.
+
 From an idea to a repository where the first feature can start, in one conversation. The formats and the git rules are in
 `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. The user's own instructions (`~/.claude/CLAUDE.md`, `AGENTS.md`) say where projects live and how they are named.
 

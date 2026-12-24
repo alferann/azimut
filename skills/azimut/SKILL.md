@@ -6,6 +6,8 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 
 # Azimut
 
+In Codex, first read `codex.md`, from the folder of this file: it says what is done otherwise there.
+
 - `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
   brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.

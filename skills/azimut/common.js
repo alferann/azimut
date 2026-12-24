@@ -38,7 +38,10 @@ const cap = (text) => el("h4", text, { className: "cap" });
 // In Paseo, the plugin writes a command in the prompt of the agent on screen, and never sends it.
 // The page of all projects has no agent next to it: the plugin copies the command instead.
 const prompted = inPaseo && !data.projects;
-const copier = (command) => {
+const inCodex = data.harness === "codex", tool = inCodex ? "Codex" : "Claude Code";
+const copier = (name) => {
+  // azimut.py gives /azimut, a skill is typed $plugin:skill in Codex
+  const command = inCodex ? name.replace(/^\/azimut(:?)/, (_, colon) => colon ? "$azimut:" : "$azimut:azimut") : name;
   const written = inPaseo && command.startsWith("/azimut");
   const button = el("button", command, { type: "button", className: "button", title: written && prompted ? say("Write in the prompt", "Écrire dans le prompt") : say("Copy", "Copier") });
   button.onclick = async () => {
@@ -89,7 +92,7 @@ const commands = el("dialog", "", { id: "commands", ariaLabel: say("Commands", "
   ...(data.command ? [lines(say("Now, for this project", "Maintenant, pour ce projet"), [[data.command, say("The next step, from the roadmap and git.", "La suite, d'après la roadmap et git.")]], "now")] : []),
   el("section", prompted
     ? say("A click writes the command in the prompt of your agent: read it, then press Enter. For a bug, no command: describe it.", "Un clic écrit la commande dans le prompt de ton agent : relis-la, puis appuie sur Entrée. Pour un bug, pas de commande : décris-le.")
-    : say("A click copies the command, to paste in Claude Code. For a bug, no command: describe it.", "Un clic copie la commande, à coller dans Claude Code. Pour un bug, pas de commande : décris-le."), { className: "muted" }),
+    : say(`A click copies the command, to paste in ${tool}. For a bug, no command: describe it.`, `Un clic copie la commande, à coller dans ${tool}. Pour un bug, pas de commande : décris-le.`), { className: "muted" }),
   ...COMMANDS.map(([title, list]) => lines(title, list)));
 document.body.append(commands);
 closable(commands);

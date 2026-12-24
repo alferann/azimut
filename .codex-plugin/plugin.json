@@ -1,0 +1,10 @@
+{
+  "name": "azimut",
+  "version": "1.4.1",
+  "description": "Run a project from one roadmap file and git: overview, timeline, versions, all projects at a glance, in the browser or in a tab of Paseo. English and French.",
+  "author": { "name": "Alferann" },
+  "repository": "https://github.com/alferann/azimut",
+  "license": "CC-BY-NC-4.0",
+  "skills": "./skills/",
+  "hooks": "./hooks/codex.json"
+}

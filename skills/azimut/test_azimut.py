@@ -961,6 +961,105 @@ def check_session(repo: Repo) -> None:
     assert told["additionalContext"].endswith(f"\n\n{chosen}")
 
 
+def check_harness(repo: Repo) -> None:
+    """In Codex: its own hook, its form of the commands, a page where it may write."""
+    root, plugin = repo.root, Path(__file__).parents[2]
+    ours, theirs = (
+        json.loads((plugin / folder / "plugin.json").read_text(encoding="utf-8"))
+        for folder in (".codex-plugin", ".claude-plugin")
+    )
+    assert theirs.items() <= ours.items(), "the two manifests, their version included"
+    hooks = json.loads((plugin / ours["hooks"]).read_text(encoding="utf-8"))
+    config, cache = root / ".git" / "claude", root / ".git" / "cache"
+    config.mkdir()
+    # Claude Code would rename CLAUDE.md with these settings
+    entry = {"options": {"instructionFiles": "claude-md-and-agents-md"}}
+    plugins = {"pluginConfigs": {"cc-plugin-agents-md@builtin": entry}}
+    (config / "settings.json").write_text(json.dumps(plugins))
+    environment = os.environ | {
+        "PLUGIN_ROOT": str(plugin),
+        "CLAUDE_CONFIG_DIR": str(config),
+        "XDG_CACHE_HOME": str(cache),
+        "TMPDIR": str(root / ".git"),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+    def start(source: str) -> str:
+        """Run what the hook file of Codex says for this source."""
+        (command,) = [
+            hook["command"]
+            for entry in hooks["hooks"]["SessionStart"]
+            if source in entry["matcher"].split("|")
+            for hook in entry["hooks"]
+        ]
+        shown = subprocess.run(
+            command, shell=True, check=True, cwd=root, capture_output=True,
+            text=True, env=environment,
+        ).stdout  # fmt: skip
+        if not shown:
+            return ""
+        answer = json.loads(shown)
+        assert "systemMessage" not in answer, answer
+        return answer["hookSpecificOutput"]["additionalContext"]
+
+    def run(*args: str, code: int = 0, folder: Path = root) -> str:
+        script = Path(__file__).with_name("azimut.py")
+        result = subprocess.run(
+            [sys.executable, str(script), str(folder), "--harness", "codex", *args],
+            check=False, capture_output=True, text=True, env=environment,
+        )  # fmt: skip
+        assert result.returncode == code, result
+        return result.stdout.strip()
+
+    sources = ("startup", "resume", "clear", "fork", "compact")
+    old = root / "CLAUDE.md"
+    old.write_text("Tests: make test\n")
+    (root / "roadmap.toml").write_text(ROADMAP)
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    for source in sources:
+        told = start(source)
+        assert f"are in {old}, without an AGENTS.md: read that file" in told, told
+    assert old.exists() and not (root / "AGENTS.md").exists(), "renamed from Codex"
+    (root / "azimut.toml").write_text("autopilot = false\n")
+    for source in sources:
+        assert start(source).endswith(":\n\nautopilot = false\n"), source
+    (root / "AGENTS.md").write_text("Tests: make test\n")
+    assert "CLAUDE.md" not in start("startup"), "it reads AGENTS.md by itself"
+    (root / "azimut.toml").unlink()
+    assert start("startup") == ""
+
+    text = run("--progress")
+    assert "to settle: $azimut:azimut choices" in text, text
+    assert text.endswith("Next command: $azimut:discuss couleurs"), text
+    assert "($azimut:azimut choices)" in run("--check", code=1)
+    assert run("--next") == "$azimut:discuss couleurs"
+    summary = json.loads(run("--json"))
+    commands = [summary["command"], *(f["command"] for f in summary["features"])]
+    assert commands == ["$azimut:discuss couleurs", None, "$azimut:discuss couleurs", "$azimut:discuss perdue"]  # fmt: skip
+    (root / "roadmap").mkdir()
+    (root / "roadmap" / "couleurs.md").write_text("## Decisions\n- one\n")
+    assert run("--next") == "$azimut:azimut start couleurs"
+
+    # the folder of the pages, then a temporary one when nothing can be written there
+    page = Path(run("--no-open"))
+    assert page.parent == cache / "azimut" and '"harness": "codex"' in page.read_text()
+    page.unlink()
+    (cache / "azimut").chmod(0o555)
+    refused = [cache] if os.geteuid() else []  # nothing is refused to root
+    (root / ".git" / "file").touch()
+    for environment["XDG_CACHE_HOME"] in map(str, (*refused, root / ".git" / "file")):
+        page = Path(run("--no-open"))
+        assert page.parent.name.startswith("azimut_") and page.is_file(), page
+    projects = root / ".git" / "projects"
+    repo.git("clone", ".", str(projects / "demo"))
+    index = Path(run("--all", "--no-open", folder=projects))
+    assert (index.parent / "demo.html").is_file(), "all the pages together"
+    assert '"harness": "codex"' in index.read_text()
+    (cache / "azimut").chmod(0o755)
+
+
 def check_paseo_behind(repo: Repo) -> None:
     """The copy of Azimut that Paseo keeps is said to be old, and only when it is."""
     root, script = repo.root, Path(__file__).parent
@@ -1446,7 +1545,9 @@ def check_skill_files(repo: Repo) -> None:
         assert file.stat().st_size < 24_000, f"{name} is too long: move a section to its own file"
         # the variable is replaced in a SKILL.md that is loaded, not in a file read with a tool
         mark = "${CLAUDE_SKILL_DIR}" if file.name == "SKILL.md" else "<azimut>"
-        assert file.name == "SKILL.md" or "CLAUDE_SKILL_DIR" not in text, name
+        # codex.md alone names it, to say what it is there
+        own = file.name in ("SKILL.md", "codex.md")
+        assert own or "CLAUDE_SKILL_DIR" not in text, name
         for path in re.findall(re.escape(mark) + r"/([\w./]+)", text):
             assert (file.parent / path).is_file(), f"{name} sends to {path}"
         # *Section* in `file`: that section is in that file, and not in the one it was in before
@@ -1457,7 +1558,11 @@ def check_skill_files(repo: Repo) -> None:
             assert re.search(rf"^#+ {section}$", sent, re.M), f"{name}: no {section} in {path}"
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
     named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
-    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md"}, named
+    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex.md"}, named
+    for file in folder.parent.glob("*/SKILL.md"):  # before anything else in the skill
+        first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
+        path = re.match(r"In Codex, first read `([\w./]+)`", first)[1]
+        assert (file.parent / path).resolve() == (folder / "codex.md").resolve(), file
 
 
 def check_codex(repo: Repo) -> None:
@@ -2069,6 +2174,7 @@ if __name__ == "__main__":
         check_older_projects,
         check_command_list,
         check_session,
+        check_harness,
         check_paseo_behind,
         check_each_project,
         check_mark,
