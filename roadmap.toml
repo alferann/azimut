@@ -259,8 +259,8 @@ parent = "agents_md"
 id = "antigravity"
 title = "Azimut from Antigravity"
 area = "work"
-status = "idea"
-goal = "Run a project with Azimut from Antigravity, as its plugin, without Claude Code."
+status = "planned"
+goal = "Run a project with Azimut from Antigravity, as its plugin, without Claude Code, in autopilot too."
 parent = "other_harnesses"
 
 [[feature]]
@@ -270,3 +270,27 @@ area = "work"
 status = "idea"
 goal = "Press a command in the Azimut tab and get it in the form that agent understands, Codex included."
 parent = "other_harnesses"
+
+[[feature]]
+id = "agy_launch"
+title = "The autopilot of Antigravity, ready to paste"
+area = "work"
+status = "idea"
+goal = "Get from azimut.py the command that opens a session of Antigravity with the rules of the autopilot, the real paths and the tests of the project filled in."
+parent = "antigravity"
+
+[[feature]]
+id = "gemini_pointer"
+title = "GEMINI.md files that no longer serve"
+area = "work"
+status = "idea"
+goal = "Be told by --check of a GEMINI.md that only points to AGENTS.md, with the command to delete it."
+parent = "antigravity"
+
+[[feature]]
+id = "tools_table"
+title = "What works in which tool"
+area = "see"
+status = "idea"
+goal = "See in the README what works in Claude Code, Codex and Antigravity, to know which one to open."
+parent = "antigravity"

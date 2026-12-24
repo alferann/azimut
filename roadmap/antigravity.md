@@ -1,16 +1,74 @@
+## Flow
+
+1. `agy plugin install https://github.com/alferann/azimut`, then `agy` in a project. The session is told the settings of the project, as in Claude Code.
+2. `/azimut:progress`, `/azimut start <feature>`, `/azimut:discuss <feature>`: the same commands. A feature begun in another tool goes on at its next step.
+3. Antigravity asks before each command. The user says yes, or "always in this conversation" for a kind of command.
+4. `/azimut auto` without the rules stops before writing anything, and shows the command that opens a session with them: `agy --settings '<rules>'`. Closed, that session leaves nothing open.
+5. What needs the review for security goes to Claude, on a copy. No answer: built, tested, not merged, and said.
+
 ## Done when
 
-- Installed with `agy plugin install`, the skills run on a project without Claude Code, `git commit` included.
-- `agy plugin validate` finds no error.
-- `AGENTS.md` is read by Antigravity, seen for real. Azimut then stops creating `GEMINI.md`, which only the old Gemini CLI still needs.
+- Installed for real with `agy plugin install`, a medium feature goes from `start` to its merge without Claude Code building anything, commits included.
+- `agy plugin validate` finds no error, and Claude Code and Codex see the same skills, agents and hooks as before.
+- In a session opened with the rules, `/azimut auto <feature>` builds, tests, commits and merges without a question, a feature reviewed by Claude for security included. Without them, it stops with nothing written.
+- The copy for `agy` or Claude, and the patch that comes back, are made by `azimut.py`, from the three tools, with every protection the shell had, each one tested.
+- Azimut no longer creates `GEMINI.md`.
+
+## Decisions
+
+- **A thin layer, as for Codex** : `skills/azimut/antigravity.md` says only what is done otherwise, `antigravity_autopilot.md` what holds in autopilot. One line at the top of each `SKILL.md` sends there.
+- **A manifest of its own, `.antigravity-plugin/plugin.json`** : made for repositories that serve several tools. The plugin then loads as it is instead of being converted, and its hook must be `hooks.json` at the root, which Claude Code and Codex do not read. Same version in the three manifests, checked by a test.
+- **`--harness antigravity`** : in the hook and in every call of `azimut.py`. The hook runs from the folder of the plugin: the project is the `cwd` of its standard input, and the answer is `{"injectSteps": [{"systemMessage": {"systemMessage": "..."}}]}`. Tried: the model quotes the settings it was given.
+- **The commands keep the form of Claude Code** : `/azimut:progress` and `/progress` both reach the skill, so `typed` changes nothing.
+- **Agents defined on the spot** : `define_subagent`, whose instructions say to read `agents/<name>.md` whole, `EnableWriteTools` for the builder, the improver and the tester only. The named agents of the plugin cannot serve: without `tools` they only get reading, and with the names of Claude Code they do not start.
+- **The named agents are hidden from Antigravity** : `subagent: false` and `mainAgent: false` in `agents/*.md`, and `tools` written as a list, `[Read, Grep, Glob]`. Tried: gone from Antigravity, no error left, and the critic of Claude Code still has these three tools only.
+- **Critic and reviewer have no command** : so nothing they do can write. What git would say (log and diff of the branch) is given to them in a file.
+- **Outside autopilot, only the main conversation runs commands** : in a subagent, the question of permission ends by itself after 60 seconds and the command is lost (seen in the trial). Subagents write files; the main conversation runs the tests and commits.
+- **Models** : `session` and `agy` alone are a subagent on the model of the session. `agy/<model>` goes through the command of *Models*, since a subagent only takes a tier (`flash`, `pro`) and no effort. An effort that cannot be applied is said once.
+- **`other` is Claude, and so is the review for security** (answer of the user) : as from Codex. Set aside: Codex as `other`, two tools to have; Gemini reading its own code.
+- **The copy and the patch made by `azimut.py`** (idea kept by the user) : `--copy <id>` and `--patch <folder>` replace the two shell blocks of `models.md`, for the three tools. The shell uses `$(...)`, which no rule of Antigravity lets through by its beginning. Same limits: no `.git`, no live link, none of the folders where agy finds hooks, what was left out given as text, git's objects outside the project.
+- **The command of Claude goes from `codex.md` to `models.md`** : two tools use it now. Each layer only says how it gets out.
+- **Autopilot, with rules for one session** (answer of the user) : `--settings` is never saved, so nothing stays open, unlike the rule of Codex. Tried: the listed commands pass, in a subagent too, one that is not listed is refused, and the settings of the user do not change. Set aside: rules in `settings.json`, open in every project.
+- **What the rules open** : the forms of git of `codex_autopilot.md`, git that reads, `azimut.py`, the command of the tests, the folder of the copies, and the whole line of Claude. Never `command(*)`, `command(git)` nor `--dangerously-skip-permissions`.
+- **The user opens that session, never Azimut** : it shows the command and says beside it that these commands run without a sandbox where there is none, with the rights of the user, the tests of code just written included, and that what follows each beginning is free (`--no-verify`, a forced push).
+- **The check at the start is the one of Codex** : a commit with an impossible date, then the other forms. Tried: refused without the rules, nothing written.
+- **`GEMINI.md` is no longer created** : Antigravity read `AGENTS.md` in a project without it. Those that exist stay, see `gemini_pointer`.
+- **Handing over** : a step built there ends with `(antigravity)`; the rest as `codex.md` says.
 
 ## Edge cases
 
-Tried on agy 1.6.4, before any work:
+- **No sandbox** : on this machine AppArmor forbids it, and the mode `auto` is then not offered. Where it exists, commands pass in the sandbox, without network: never tried, say so in the README.
+- **A Google account of a company** can refuse commands whatever the rules: said, and stopped, never a way around.
+- **Rules** : a command with `$(...)`, a heredoc, or that sets `HOME` or `PATH` only passes when the rule is its whole line. So briefs are written with the file tool, and the command of Claude is a rule of its own, for one model and one effort.
+- **After a compaction** no hook runs: `antigravity.md` asks to read `azimut.toml` again.
+- Headless (`agy -p`), a refused command ends the answer with code 0: not a way to run the autopilot.
+- **Not tried** : the files of the plugin once installed, outside the project (a question may come for each reading, and end after 60 seconds in a subagent); a refusal in autopilot in the window; Claude called through its rule.
 
-- The plugin installs, converted from the one of Claude Code. `${CLAUDE_SKILL_DIR}` is not replaced; the model finds the folder by itself.
-- Only the first 24,000 bytes of a skill are loaded: settled by the first step of `other_harnesses`.
-- `critic` and `reviewer` are skipped: `tools: Read, Grep, Glob` must be a list, with the names of Antigravity (`read_file`).
-- The hook says nothing: it runs from the folder of the plugin, the project is in `cwd` of its standard input, and the answer expected is `injectSteps`. Nothing runs after a compaction.
-- It has `ask_question` and `invoke_subagent`, which takes a model (`inherit`, `flash_lite`, `flash`, `pro`) but no effort.
-- Not tried: commands and commits. Without a terminal it refuses every command, so this needs a session with the user.
+## Steps
+
+One after the other: they share `azimut.py`, its tests or the same texts.
+
+- [ ] `--copy` and `--patch` in `azimut.py`; `models.md` and `codex.md` use them; the tests of the shell blocks, hostile projects included, now on the script
+- [ ] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
+- [ ] Installed for real, see whether reading the files of the plugin asks; then `antigravity.md`, the line of each `SKILL.md`, no more `GEMINI.md`, *In Antigravity* in both README
+- [ ] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
+- [ ] With the user at the terminal: a medium feature up to its merge, then the autopilot with a feature that needs the review for security
+
+## Out of scope
+
+- The Antigravity app, its IDE extensions and its agents in the cloud: only `agy` is tried.
+- The marketplace of Google, `/swarm`, `/boost`, the tiers of models for simple steps (`cheaper_steps`).
+- Kept as ideas: `agy_launch`, `gemini_pointer`, `tools_table`.
+
+## Where in the code
+
+- `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `skills/azimut/common.js` : `tool`
+- `skills/azimut/models.md` : *agy*, the two shell blocks; `codex.md` : *Claude*, *Agents*; `codex_autopilot.md` : *Check*, *Commands*
+- `GEMINI.md` is asked for in `skills/azimut/SKILL.md` (*Git*), `skills/new/SKILL.md`, `skills/convert/SKILL.md`, `README.md`, `README.fr.md`
+- `hooks/`, `.claude-plugin/`, `.codex-plugin/`, `agents/*.md`
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files`, `check_agy`, `check_claude`, `check_codex_rule`
+- Documentation of Antigravity: `https://antigravity.google/docs/<page>.md` (`build-plugins`, `hooks`, `permissions`, `subagents`)
+
+## Reviews
+
+- discussion, codex/gpt-6.3-astra medium left out (out of credits)
