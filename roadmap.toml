@@ -250,7 +250,7 @@ parent = "model_value"
 id = "other_harnesses"
 title = "Azimut from Codex"
 area = "work"
-status = "planned"
+status = "active"
 goal = "Run a project with Azimut from Codex, as its plugin, without Claude Code, or go from one to the other halfway."
 parent = "agents_md"
 
