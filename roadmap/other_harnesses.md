@@ -1,20 +1,4 @@
-## Flow
-
-1. In a terminal: `codex plugin marketplace add alferann/azimut`, then `codex plugin add azimut@azimut`. At the next session, Codex asks to trust the hook of Azimut.
-2. In a project that follows Azimut, I type `$azimut:progress`. Codex says where things stand and gives the next command in its own form, `$azimut:azimut start <feature>`.
-3. It builds, tests, commits and merges like Claude Code, with the same files and the same rules.
-4. Claude Code runs out of quota in the middle of a feature: I open Codex in the same folder, `$azimut:progress`, and it goes on at the next step. The other way round works too.
-
-## Done when
-
-- Installed in Codex from the repository, the five skills run on a project without Claude Code on the machine.
-- A session of Codex is told the settings of `azimut.toml`, after a compaction too. Without the hook (not trusted), the skills read them by themselves.
-- Every command that Codex gives can be typed as it is in Codex. Claude Code still gives `/azimut ...`.
-- A feature with two steps, the first built in Claude Code and the second in Codex, is delivered; the same in the other order.
-- `review = "other high"` has Codex review in a session of Claude Code, and Claude in a session of Codex.
-- From Codex, a feature that touches *Security* is not merged without a review by Claude; the user is told what it waits for.
-- `$azimut:azimut auto` commits without a question once the rule is in place. Without it, it stops before writing anything and shows the rule to add.
-- No file of a skill is over 24,000 bytes, a test says so. In Claude Code, nothing changes for the user.
+Azimut installs in Codex as a plugin, from the same repository, and runs a project there with the same files and the same rules: `$azimut:progress` says where things stand, `$azimut:azimut start <feature>` builds, tests and merges. A feature begun in Claude Code goes on in Codex at its next step, and the other way round. Codex calls Claude to review, criticize, build or improve, on a copy and without a command. The autopilot works there once the user has added a rule that opens the sandbox to a few git commands; without it, it stops before writing anything. For Claude Code, nothing changes but the recommended review, `other high`.
 
 ## Decisions
 
@@ -55,32 +39,17 @@ Security:
 
 ## Edge cases
 
-- Claude Code installed but signed out or out of quota: *Not answering*, as for any tool.
-- Codex in read-only: `progress` works, `start` says at once that it cannot write.
-- The two plugins at different versions: a key that the older one does not know stays in the file, as today.
-- Tried on Codex 0.180: the plugin installs as it is; `progress` finds its script and answers; `git commit` fails in the sandbox and passes with the rule, with `approval_policy = "never"`; the output of the hook reaches the model, from the plugin itself too: at the start and after `/compact`, once trusted in the window that Codex opens by itself; not trusted, it is skipped and `$azimut:progress` reads the settings alone. An update of the plugin asks for that trust again, even when the hook has not changed. Tried on Claude Code 2.1.358: the call above reads files and has no command.
-- A command that the sandbox refuses may pass without the user: `codex exec` had its own automatic reviewer allow the writing of the commit-msg hook in `.git`. The autopilot asks for nothing, so it never comes to that.
-- Only plain words are compared with a rule: with `HEAD~1`, `'\''`, a variable, a pipe or `cd`, the command stays in the sandbox. Codex refuses `rm -f` and `rm -rf`, or asks in its window: `rm -r`.
-- Tried in the real Codex 0.180, its model replaced by a script, the plugin installed and the rule as it is shown: under `never`, a small feature goes from `start` to the push of `dev` (a local `origin`), its step committed by a subagent; without the rule, the check refuses and nothing is written in git. In the window that asks (`on-request`), the check and a commit pass with the rule, are refused without it, and no question comes either way. With the rule, Claude reading gets out of the sandbox, Claude building does not (a fake `claude`).
-- Tried with the real Claude, on a fake project with hooks, permissions, an MCP server and a `CLAUDE.md` that imports a file from outside: it signs in with `env -i`, reads the copy and `given`, has no command and no MCP server; reading, searching and writing outside are refused, `.claude/`, `.git/` and `.vscode/` too when it builds; no hook ran, no `CLAUDE.md` or `AGENTS.md` was loaded. The copy is made inside the sandbox of Codex.
-- Tried in the real Codex, its model replaced by a script that costs no quota, `approval_policy = "never"`: with the rule, Claude runs outside the sandbox and its review comes back; without it, it waits for the network without a word, hence the first call that only says hello. A real model of Codex was asked once and refused: such a session is told never to ask for more rights, so `codex.md` has it run the command as it is.
-- Tried with the real models, on a fake project of two features of two steps, with the rule, under `never`: `hello` begun in Claude Code and delivered in Codex, `bye` begun in Codex and delivered in Claude Code (`gpt-6-luna` and Sonnet, low effort). A first session of Codex had built its step without being able to commit it, hence the forms of git above; Claude Code, opened on what it had left, asked whether it was still at work and touched nothing. The same for a pass still `started`.
-- Tried from a terminal: `marketplace add` and `plugin add` from GitHub; `marketplace upgrade` alone also updates the plugin installed (GitHub replaced by a local repository). `/hooks` shows the hook.
-- Not tried: a real model of Codex in autopilot, or calling Claude; a push to a real host; macOS (the quota of Codex was nearly used up).
-
-## Steps
-
-One after the other: they share `SKILL.md` and `azimut.py`.
-
-- [x] Cut `SKILL.md` into files under 24,000 bytes, with the test, nothing changed in what they say
-- [x] The plugin of Codex: manifest, hook, `codex.md`, commands in its form, page outside `~/.cache`, settings read without the hook
-- [x] `other`, and Claude called from Codex to review, criticize, build and improve
-- [x] Autopilot in Codex: the check at the start, the rule to add
-- [x] Hand over a feature between Claude Code and Codex, both ways, on a trial project; `README.md` and `README.fr.md`
+- Claude Code installed but signed out or out of quota: *Not answering*, as for any tool. Codex in read-only: `progress` works, `start` says at once that it cannot write.
+- Only plain words are compared with a rule: with `HEAD~1`, a variable, a pipe or `cd`, the command stays in the sandbox. Codex refuses `rm -f` and `rm -rf`, or asks in its window: `rm -r`.
+- An update of the plugin has Codex ask again for the trust in its hook. Not trusted, the hook is skipped and the skills read the settings by themselves.
+- Tried with the real models (Codex 0.180 with `gpt-6-luna`, Claude Code 2.1.358 with Sonnet): two features of two steps, one begun in each tool and delivered in the other. Claude called for real, on a hostile project: no command, nothing outside the copy, no hook.
+- Tried in the real Codex with a script in place of its model: the autopilot up to the push of `dev`, with the rule and without it; `./git` and `./env` put in the project stay in the sandbox.
+- **Not tried** : a real model of Codex in autopilot, or calling Claude; a push to a real host; macOS. Codex was out of credits.
 
 ## Out of scope
 
 - Antigravity: `antigravity`. The buttons of Paseo in the form of Codex: `paseo_codex`.
+- A null character in a file of `.agents` makes `left_out.diff` look binary to a search (security, third reading): the brief has it read whole.
 
 ## Where in the code
 
@@ -88,7 +57,7 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 - `skills/azimut/codex.md` : what differs in Codex, the command of Claude; its copy and its patch are those of agy in `models.md`; `codex_autopilot.md` : the check, the forms of git, the rule; `.codex-plugin/plugin.json`, `hooks/codex.json`
 - `skills/azimut/azimut.py` : `typed` (the form of a command), `start_session`, `point_to_claude`, `cache_folder`, `move_instructions`, `read_models`, `read_relay`, `resolve_settings` (`other`); `common.js` : `copier`; `skills/azimut/choices.toml` : `models`
 - `hooks/hooks.json`, `.claude-plugin/`, `agents/*.md`; `README.md`, `README.fr.md` : *In Codex*
-- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`, `check_claude`, `check_other`, `check_codex_rule` (the rule shown, against what the method types), `check_codex_commit` (the check, in each state of a repository), `check_handed_over` (a step ticked in Codex)
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`, `check_claude`, `check_other`, `check_codex_rule` (the rule shown, against what the method types), `check_codex_commit` and `check_codex_commit_halfway` (the check, in each state of a repository), `check_codex_page`, `check_handed_over` (a step ticked in Codex)
 
 ## Reviews
 
@@ -97,3 +66,4 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 - relay 3, agy/gemini-4-neon high: 5 changes, 5 kept
 - security, claude-opus-5-6: 3 reported, 3 true
 - security, claude-opus-5-6, second reading: 1 reported, 1 true
+- security, claude-opus-5-6, third reading: 1 reported, 1 true (set aside, see *Out of scope*)
