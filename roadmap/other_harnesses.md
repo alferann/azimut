@@ -35,16 +35,21 @@
 - **A model of the session's own tool**, in `relay` or a role, runs as a subagent: no Codex inside Codex.
 - **Handing over** : a step ticked by Codex ends with `(codex)`. Files not committed that this session did not write may belong to another one still open: outside autopilot, ask before finishing or undoing them.
 - **Autopilot in Codex if commits go through** (answer of the user) : checked at the start with a real write in git, undone at once. Set aside: no autopilot in Codex for now.
+- **The check is a commit with an impossible date** : git locks its index for writing, stops at the date, before any hook, and removes the lock. No commit can come out of it, even interrupted, in an empty repository, in a worktree or with files not committed. The other commands of the rule follow it with `&&` and never run: Codex keeps the whole call in its sandbox when one part has no rule, so a rule copied in part shows at the start. `push` is not in it: without its two lines, `dev` just stays on this machine.
+- **In autopilot, Codex never asks to leave its sandbox** : in its window, the request would wait for ever. A command passes by a rule or not at all.
+- **`codex_autopilot.md`, a file of its own** : read only in autopilot, and by the subagents that commit, for the forms that the rule lets through.
+- **What the rule does not open is done otherwise** : `reset --hard` by `git checkout -f -B`, `revert` by a patch applied backwards, `rm` by deleting then `git add`. No `git fetch`: a `git push --dry-run` tells at the start that `origin` is ahead, and the autopilot stops there. No worktree. The user installs the commit-msg hook.
+- **A new project needs no rule when Codex is opened in the folder above it** : its sandbox only protects the `.git` of the folder where it was opened. Opened in the empty folder itself, `git init` is refused: the autopilot stops and says what to type.
 - **The page is written elsewhere when `~/.cache` is refused** : the sandbox of Codex forbids it and `azimut.py` ends in a traceback. It then goes to a new temporary folder, and its path is given. Only a try at writing tells: the folder may exist and be refused.
 
 Security:
 
 - **The review for security stays with Claude** (Codex) (answer of the user) : Codex refuses to look for holes. From Codex, Claude is called; if it does not answer, the feature is built and tested but waits, parked in autopilot. Set aside: a Codex reviewer, whose soft answer could pass for a real one; asking the user each time.
 - **Claude called from Codex never runs a command** : `claude -p --restricted --strict-mcp-config --disable-slash-commands --no-session-persistence --tools "Read,Grep,Glob"`, with `env -i`, in a copy of the last commit made as for `agy`, the diff beside it. The copy and the patch keep git's objects in their own folder: `.git` is read-only in Codex. To build or improve, `Edit` and `Write` are added and only a patch comes back, read first. It cannot be the tester. The user is told that the code goes to Anthropic.
-- **The user adds the rule, never Azimut** : Codex keeps `.git` read-only and asks for each commit. Azimut shows the lines for `~/.codex/rules/azimut.rules`: `git add`, `commit`, `checkout`, `merge`, `branch`, and `push origin dev` for the autopilot, nothing else of git. For Claude, the rule holds the whole start of the command, its protections included: a call without them asks.
+- **The user adds the rule, never Azimut** : Codex keeps `.git` read-only and asks for each commit. Azimut shows the lines for `~/.codex/rules/azimut.rules`: `git add --`, `commit -m`, `checkout`, `merge` with the four options used, `branch -d --`, and `push origin dev --` for the autopilot, with its `--dry-run`, nothing else of git. After that last `--` no option can be added, neither a forced push nor `--receive-pack`, which runs a program. Set aside: `forbidden` rules, which only see the words right after the beginning, one more option in between is enough to pass; the same file in `.codex/rules/` of the project, narrower and read once Codex trusts the project, but it shows in `git status` and a commit would hand it to whoever clones. For Claude, the rule holds the whole start of the command, its protections included: a call without them asks.
 - **The command of Claude is plain words, its protections first, the free text after `--`** : Codex only compares such a command with its rules, and what follows a prefix is free: `--tools Bash` added at the end would undo the rest. So the model and the effort are always written, and can be listed in the rule; the brief is a file that Claude reads.
-- **For the rule of step 4** : it cannot hold the folder the command starts from, which is all that Claude may read, and write when it builds. Reading, that adds little to what Codex reads already, but it goes to Anthropic. With `Edit` and `Write`, Claude started from the home folder would write there, outside the sandbox of Codex. Advice: a rule for reading only, and building asks each time.
-- **Not protected** : what a rule allows runs outside the sandbox of Codex, the git hooks of the project included. A project from someone else is not one to open these rules on; the README says it.
+- **The rule of Claude is for reading only** : it cannot hold the folder the command starts from, which is all that Claude may read, and write when it builds. Reading, that adds little to what Codex reads already, but it goes to Anthropic. With `Edit` and `Write`, Claude started from the home folder would write there, outside the sandbox of Codex. So building or improving asks each time, and in autopilot, where nobody answers, that role or pass is *Not answering* at once, without a call: the session builds, the pass is left out. The same for agy, which has no rule.
+- **Not protected** : what a rule allows runs outside the sandbox of Codex, the git hooks of the project included, in any folder of the machine. Tried: a hook that Codex writes in a repository it has just made runs outside too, so the rule stops slips, not a Codex that wants out. What follows each beginning is free: `--no-verify` or `--amend` after a message, another branch or a forced one (`+dev`) after `push origin dev --`. The user is told all of it beside the rule, and to protect `main` and `dev` where the repository is hosted. A project from someone else is not one to open these rules on; the README says it.
 
 ## Edge cases
 
@@ -52,10 +57,12 @@ Security:
 - Codex in read-only: `progress` works, `start` says at once that it cannot write.
 - The two plugins at different versions: a key that the older one does not know stays in the file, as today.
 - Tried on Codex 0.180: the plugin installs as it is; `progress` finds its script and answers; `git commit` fails in the sandbox and passes with the rule, with `approval_policy = "never"`; the output of the hook reaches the model, from the plugin itself too: at the start and after `/compact`, once trusted in the window that Codex opens by itself; not trusted, it is skipped and `$azimut:progress` reads the settings alone. An update of the plugin may ask for that trust again: Codex keeps a hash of its content. Tried on Claude Code 2.1.358: the call above reads files and has no command.
-- A command that the sandbox refuses may pass without the user: `codex exec` had its own automatic reviewer allow the writing of the commit-msg hook in `.git`. To look at for the autopilot (step 4).
+- A command that the sandbox refuses may pass without the user: `codex exec` had its own automatic reviewer allow the writing of the commit-msg hook in `.git`. The autopilot asks for nothing, so it never comes to that.
+- Only plain words are compared with a rule: with `HEAD~1`, `'\''`, a variable, a pipe or `cd`, the command stays in the sandbox. Codex refuses `rm -f` and `rm -rf`, or asks in its window: `rm -r`.
+- Tried in the real Codex 0.180, its model replaced by a script, the plugin installed and the rule as it is shown: under `never`, a small feature goes from `start` to the push of `dev` (a local `origin`), its step committed by a subagent; without the rule, the check refuses and nothing is written in git. In the window that asks (`on-request`), the check and a commit pass with the rule, are refused without it, and no question comes either way. With the rule, Claude reading gets out of the sandbox, Claude building does not (a fake `claude`).
 - Tried with the real Claude, on a fake project with hooks, permissions, an MCP server and a `CLAUDE.md` that imports a file from outside: it signs in with `env -i`, reads the copy and `given`, has no command and no MCP server; reading, searching and writing outside are refused, `.claude/`, `.git/` and `.vscode/` too when it builds; no hook ran, no `CLAUDE.md` or `AGENTS.md` was loaded. The copy is made inside the sandbox of Codex.
 - Tried in the real Codex, its model replaced by a script that costs no quota, `approval_policy = "never"`: with the rule, Claude runs outside the sandbox and its review comes back; without it, it waits for the network without a word, hence the first call that only says hello. A real model of Codex was asked once and refused: such a session is told never to ask for more rights, so `codex.md` has it run the command as it is.
-- Not tried: the subagents of `codex.md`, a real model of Codex that follows `codex.md` up to the answer of Claude, and the question that Codex asks its user without the rule (the quota of Codex was nearly used up).
+- Not tried: a real model of Codex that follows `codex.md` and `codex_autopilot.md`, up to the answer of Claude; a push to a real host; macOS (the quota of Codex was nearly used up).
 
 ## Steps
 
@@ -64,7 +71,7 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 - [x] Cut `SKILL.md` into files under 24,000 bytes, with the test, nothing changed in what they say
 - [x] The plugin of Codex: manifest, hook, `codex.md`, commands in its form, page outside `~/.cache`, settings read without the hook
 - [x] `other`, and Claude called from Codex to review, criticize, build and improve
-- [ ] Autopilot in Codex: the check at the start, the rule to add
+- [x] Autopilot in Codex: the check at the start, the rule to add
 - [ ] Hand over a feature between Claude Code and Codex, both ways, on a trial project; `README.md` and `README.fr.md`
 
 ## Out of scope
@@ -74,10 +81,10 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 ## Where in the code
 
 - `skills/azimut/SKILL.md` : *Files to read*; beside it `choices.md`, `subagents.md`, `models.md`, `autopilot.md`; `skills/*/SKILL.md` : `${CLAUDE_SKILL_DIR}`, `AskUserQuestion`
-- `skills/azimut/codex.md` : what differs in Codex, the command of Claude; its copy and its patch are those of agy in `models.md`; `.codex-plugin/plugin.json`, `hooks/codex.json`
+- `skills/azimut/codex.md` : what differs in Codex, the command of Claude; its copy and its patch are those of agy in `models.md`; `codex_autopilot.md` : the check, the forms of git, the rule; `.codex-plugin/plugin.json`, `hooks/codex.json`
 - `skills/azimut/azimut.py` : `typed` (the form of a command), `start_session`, `point_to_claude`, `cache_folder`, `move_instructions`, `read_models`, `read_relay`, `resolve_settings` (`other`); `common.js` : `copier`; `skills/azimut/choices.toml` : `models`
 - `hooks/hooks.json`, `.claude-plugin/`, `agents/*.md`
-- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`, `check_claude`, `check_other`
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`, `check_claude`, `check_other`, `check_codex_rule` (the rule shown, against what the method types), `check_codex_commit` (the check, in each state of a repository)
 
 ## Reviews
 
