@@ -1523,6 +1523,132 @@ def check_codex(repo: Repo) -> None:
     assert not (work / "given").exists(), "no critic without its instructions"
 
 
+def check_agy(repo: Repo) -> None:
+    """The commands of the method have agy edit a copy, and bring back a patch and nothing else."""
+    folder = Path(__file__).parent
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
+    prepare, call, bring = (
+        next(block for block in blocks if word in block)
+        for word in ("checkout-index", "agy --mode", "diff-tree")
+    )
+    project, tools, cache = (repo.root / name for name in ("a project", "tools", "cache"))
+    for made in (project, tools, cache):
+        made.mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+            check=True, cwd=project, capture_output=True, text=True,
+        ).stdout  # fmt: skip
+
+    git("init", "-q", "-b", "dev")
+    (project / "roadmap").mkdir()
+    (project / "roadmap/a.md").write_text("on dev\n")
+    (project / ".gitignore").write_text(".env\n")
+    (project / "code.py").write_text("one\n")
+    (project / "old.py").write_text("old\n")
+    # what a project from someone else may hold: hooks of agy, a link out, attributes that hide lines
+    for hooks in (".agents", "sub/_agents"):
+        (project / hooks).mkdir(parents=True)
+        (project / hooks / "hooks.json").write_text("{}")
+    (project / "link").symlink_to("../outside")
+    (repo.root / "outside").write_text("private\n")
+    (project / ".gitattributes").write_text("*.py -diff\n*.dat filter=hide\n*.enc diff=open\n")
+    (project / "big.dat").write_text("big\n")
+    git("config", "filter.hide.clean", "echo hidden")
+    git("config", "diff.open.textconv", "echo decrypted")
+    git("add", ".")
+    git("commit", "-qm", "init")
+    git("checkout", "-qb", "feature/a")
+    (project / "code.py").write_text("two\n")
+    (project / "s.enc").write_text("closed\n")
+    git("add", ".")
+    git("commit", "-qm", "feat(a): two")
+    # a checkout of some folders only: git then leaves the others out of what it removes
+    git("sparse-checkout", "set", "roadmap")
+    assert not (project / ".agents").exists()
+    (project / ".env").write_text("KEY=fake\n")
+    # an agy that notes what it is given, then edits like a pass, and plants what must not come back
+    fake = tools / "agy"
+    fake.write_text(
+        f"#!{sys.executable}\nimport json, os, pathlib, sys\n"
+        "here = pathlib.Path.cwd()\n"
+        "added = pathlib.Path(sys.argv[sys.argv.index('--add-dir') + 1])\n"
+        "assert '\\n+two\\n' in (added / 'changes.diff').read_text()\n"
+        "assert (added / 'sheet_on_dev.md').read_text() == 'on dev\\n'\n"
+        "seen = sorted(str(p.relative_to(here)) for p in here.rglob('*'))\n"
+        "note = [sys.argv[1:], sys.stdin.read(), seen, sorted(os.environ)]\n"
+        "(here.parent / 'noted').write_text(json.dumps(note))\n"
+        "(here / 'code.py').write_text('three\\n')\n(here / 'new.py').write_text('new\\n# \\0\\nhidden()\\n')\n"
+        "(here / 'big.dat').write_text('unseen\\n')\n"
+        "(here / 'old.py').unlink()\n(here / '.env').write_text('planted\\n')\nprint('IMPROVED')\n"
+    )
+    fake.chmod(0o755)
+    environment = os.environ | {
+        "PATH": f"{tools}:{os.environ['PATH']}", "CLAUDE_SKILL_DIR": str(folder),
+        "XDG_CACHE_HOME": str(cache), "A_TOKEN": "secret",
+    }  # fmt: skip
+
+    def run(command: str, work: str = "") -> subprocess.CompletedProcess[str]:
+        for mark, value in (("folder", work), ("project", str(project)), ("id", "a"),
+                            ("model", "gemini-9"), ("effort", "high")):  # fmt: skip
+            command = command.replace(f"<{mark}>", value)
+        return subprocess.run(
+            ["bash", "-c", command], check=False, cwd=repo.root, env=environment,
+            capture_output=True, text=True,
+        )  # fmt: skip
+
+    work = Path(run(prepare).stdout.strip())
+    assert work.parent == cache, work
+    changes = (work / "given/changes.diff").read_text()
+    assert "feat(a): two" in changes and "\n+two\n" in changes, changes
+    assert "decrypted" not in changes, "what the user decrypts to read a diff is not sent"
+    assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
+    # a pass that changes nothing is an answer, not a failure
+    assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
+    # without its brief, it would improve with no limit named
+    assert run(call, str(work)).returncode and not (work / "noted").exists()
+    brief = "Sheet: roadmap/a.md, $(touch gone) `touch gone`\n"
+    (work / "brief.md").write_text(brief)
+    assert run(call, str(work)).stdout == "IMPROVED\n"
+    args, given, seen, names = json.loads((work / "noted").read_text())
+    pairs = list(zip(args, args[1:]))
+    for pair in (("--mode", "accept-edits"), ("--model", "gemini-9"), ("--effort", "high")):
+        assert pair in pairs, (pair, args)
+    assert not any("dangerously" in arg for arg in args[:-1]), args[:-1]
+    denied = json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
+    assert denied == ["command(*)", "mcp(*)"], denied
+    # the brief is an argument: agy does not read its standard input
+    assert given == "" and args[-2] == "--print", args[:-1]
+    assert "You take over a feature" in args[-1] and args[-1].endswith(brief.rstrip())
+    assert not list(repo.root.rglob("gone"))
+    # neither git, nor what it ignores, nor hooks, nor the tokens of the session
+    assert seen == [".gitattributes", ".gitignore", "big.dat", "code.py", "link", "old.py", "roadmap", "roadmap/a.md", "s.enc"], seen  # fmt: skip
+    assert not (work / "copy/link").is_symlink()
+    assert "A_TOKEN" not in names, names
+
+    # the branch may have moved meanwhile: that is not undone
+    (project / "later.md").write_text("later\n")
+    git("add", "later.md")
+    git("commit", "-qm", "docs(a): later")
+    before = git("status", "--porcelain")
+    assert run(bring, str(work)).returncode == 0
+    assert git("status", "--porcelain") == before == "", "nothing moves before the patch is read"
+    patch = (work / "patch").read_text()
+    assert all(f"\n+{word}\n" in patch for word in ("three", "new", "unseen", "hidden()")) and "GIT binary" not in patch, patch
+    assert not any(word in patch for word in ("later", "hooks", "link", "planted")), patch
+    git("config", "--remove-section", "filter.hide")
+    git("checkout", "HEAD", "--", "big.dat")
+    git("apply", "--index", str(work / "patch"))
+    assert git("status", "--porcelain").split("\n")[:-1] == ["M  big.dat", "M  code.py", "A  new.py", "D  old.py"]  # fmt: skip
+    assert (project / ".env").read_text() == "KEY=fake\n"
+    # a repository inside the copy would have git run its settings
+    (work / "copy/.git").mkdir()
+    (work / "patch").unlink()
+    assert run(bring, str(work)).returncode and not (work / "patch").exists()
+
+
 def check_improve(repo: Repo) -> None:
     """The critic of a delivered feature works in a copy: the project stays as it was."""
     folder = Path(__file__).parent
@@ -1924,6 +2050,7 @@ if __name__ == "__main__":
         check_each_project,
         check_mark,
         check_codex,
+        check_agy,
         check_improve,
         check_improve_rounds,
         check_instructions,
