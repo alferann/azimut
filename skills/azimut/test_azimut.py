@@ -1437,12 +1437,35 @@ def check_mark(repo: Repo) -> None:
     assert len({mark(text) for text in texts}) == len(texts)
 
 
+def check_skill_files(repo: Repo) -> None:
+    """Every file of a skill is short enough to be read whole, and what it sends to exists."""
+    folder = Path(__file__).parent
+    for file in folder.parent.glob("*/*.md"):
+        text, name = file.read_text(encoding="utf-8"), f"{file.parent.name}/{file.name}"
+        # Antigravity loads the first 24,000 bytes of a skill and drops the rest without a word
+        assert file.stat().st_size < 24_000, f"{name} is too long: move a section to its own file"
+        # the variable is replaced in a SKILL.md that is loaded, not in a file read with a tool
+        mark = "${CLAUDE_SKILL_DIR}" if file.name == "SKILL.md" else "<azimut>"
+        assert file.name == "SKILL.md" or "CLAUDE_SKILL_DIR" not in text, name
+        for path in re.findall(re.escape(mark) + r"/([\w./]+)", text):
+            assert (file.parent / path).is_file(), f"{name} sends to {path}"
+        # *Section* in `file`: that section is in that file, and not in the one it was in before
+        for section, path in re.findall(
+            r"\*(\w[\w ]+)\*(?:, \*\*\w+\*\*)? (?:in|of|\|) `(?:\$\{CLAUDE_SKILL_DIR\}/)?([\w./]+\.md)`", text
+        ):  # fmt: skip
+            sent = (file.parent / path).read_text(encoding="utf-8")
+            assert re.search(rf"^#+ {section}$", sent, re.M), f"{name}: no {section} in {path}"
+    main = (folder / "SKILL.md").read_text(encoding="utf-8")
+    named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
+    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md"}, named
+
+
 def check_codex(repo: Repo) -> None:
     """The command of the method has Codex review without a right to write, or says why not."""
     folder = Path(__file__).parent
-    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    text = (folder / "models.md").read_text(encoding="utf-8")
     found = re.search(r"```bash\n(.*?codex exec.*?)```", text, re.S)
-    assert found, "the command of Codex is not in SKILL.md"
+    assert found, "the command of Codex is not in models.md"
     # a word known in advance, in a text from outside, would close the brief: the rest would be run
     ends = re.findall(r"brief\.md\" <<'(.*?)'`", text)
     assert ends == ["<name of the folder>"], ends
@@ -1461,14 +1484,14 @@ def check_codex(repo: Repo) -> None:
     brief = "Sheet: roadmap/a.md, $(touch gone) `touch gone`\n"
     (work / "brief.md").write_text(brief)
     command = found[1]
-    for mark, value in (("folder", work), ("project", project), ("effort", "high"), ("model", "gpt-9")):  # fmt: skip
+    for mark, value in (("azimut", folder), ("folder", work), ("project", project), ("effort", "high"), ("model", "gpt-9")):  # fmt: skip
         assert f"<{mark}>" in command, mark
         command = command.replace(f"<{mark}>", str(value))
 
     def call(answer: str, said: str, status: int) -> str:
         """Return what Claude reads once the command has run."""
         environment = os.environ | {
-            "PATH": f"{tools}:{os.environ['PATH']}", "CLAUDE_SKILL_DIR": str(folder),
+            "PATH": f"{tools}:{os.environ['PATH']}",
             "GIVEN": str(work / "given"), "ANSWER": answer, "SAID": said, "STATUS": str(status),
         }  # fmt: skip
         return subprocess.run(
@@ -1526,7 +1549,7 @@ def check_codex(repo: Repo) -> None:
 def check_agy(repo: Repo) -> None:
     """The commands of the method have agy edit a copy, and bring back a patch and nothing else."""
     folder = Path(__file__).parent
-    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    text = (folder / "models.md").read_text(encoding="utf-8")
     blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
     prepare, call, bring = (
         next(block for block in blocks if word in block)
@@ -1586,12 +1609,12 @@ def check_agy(repo: Repo) -> None:
     )
     fake.chmod(0o755)
     environment = os.environ | {
-        "PATH": f"{tools}:{os.environ['PATH']}", "CLAUDE_SKILL_DIR": str(folder),
+        "PATH": f"{tools}:{os.environ['PATH']}",
         "XDG_CACHE_HOME": str(cache), "A_TOKEN": "secret",
     }  # fmt: skip
 
     def run(command: str, work: str = "") -> subprocess.CompletedProcess[str]:
-        for mark, value in (("folder", work), ("project", str(project)), ("id", "a"),
+        for mark, value in (("azimut", str(folder)), ("folder", work), ("project", str(project)), ("id", "a"),
                             ("model", "gemini-9"), ("effort", "high")):  # fmt: skip
             command = command.replace(f"<{mark}>", value)
         return subprocess.run(
@@ -2049,6 +2072,7 @@ if __name__ == "__main__":
         check_paseo_behind,
         check_each_project,
         check_mark,
+        check_skill_files,
         check_codex,
         check_agy,
         check_improve,

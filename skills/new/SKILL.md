@@ -6,8 +6,8 @@ argument-hint: "[the idea, in a few words]"
 
 # Azimut : new
 
-From an idea to a repository where the first feature can start, in one conversation. The formats, the git rules and when an agent is worth it are in
-`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first. The user's own instructions (`~/.claude/CLAUDE.md`, `AGENTS.md`) say where projects live and how they are named.
+From an idea to a repository where the first feature can start, in one conversation. The formats and the git rules are in
+`${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. The user's own instructions (`~/.claude/CLAUDE.md`, `AGENTS.md`) say where projects live and how they are named.
 
 ## In autopilot
 
@@ -33,7 +33,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
      The details are written before that commit in `security_findings.md`, at the root of the project, once `git check-ignore` says that git ignores it (a line of `.gitignore`, on `dev` first: from step 5, or in the commit of the findings); the brief of the builder and of the reviewer gives that file.
      An entry goes once its fix is on `dev`, the file with the last one. Lost with a worktree: the reviewer reads the place again before it is fixed;
   3. a builder for each, then the reviewer once more on the findings.
-- Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` until `--next` says nothing is left.
+- Step 6 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md` until `--next` says nothing is left.
 
 ## Steps
 
@@ -48,7 +48,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
    the list, adjust, then write `roadmap.toml` and the first feature's sheet.
 5. **Lay the ground**, after the user's go : the folder, `git init` with `main` and `dev`, `.gitignore` (secrets, `security_findings.md`, and Claude's files if the user keeps them out), a short
    `AGENTS.md` (context, constraints, how to run and test, what is sensitive, "Method: Azimut, see /azimut", and the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`), the skeleton with one passing test and one command that runs everything.
-   `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says; those without options are `"seen"` without a word, nothing changed for a new project. The answers come before the first commit, and a go on the rest is not one of them. Nothing to write: no file.
+   `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says; those without options are `"seen"` without a word, nothing changed for a new project. The answers come before the first commit, and a go on the rest is not one of them. Nothing to write: no file.
    Every instruction lives in `AGENTS.md`, which Codex reads as it is. Two pointers of one line each send the others to it: `CLAUDE.md` with `@AGENTS.md` (Claude Code then reads it even when a `CLAUDE.md` in a folder above would hide it), `GEMINI.md` with `@./AGENTS.md` (Gemini CLI). Nothing else ever goes in them.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
 6. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then

@@ -21,6 +21,8 @@
 - **Codex first, Antigravity in its own feature** : Codex runs the plugin almost as it is; Antigravity needs its own agents and hook. Both need the first step.
 - **One method, a thin layer for Codex** (Codex) : the skills, the agents' files and `azimut.py` are shared. `skills/azimut/codex.md`, read first when the harness is Codex, only says what differs: `${CLAUDE_SKILL_DIR}` is the folder of the `SKILL.md` being read; how to ask, to launch an agent, to name a command.
 - **`SKILL.md` cut into short files** : the choices, the models and the autopilot are read only when they serve. It weighs 49 KB; Antigravity loads the first 24,000 bytes of a skill, and every session of Claude Code pays for all of it.
+- **Four files, and *Files to read* in `SKILL.md`** : `subagents.md` (*Agents*; `agents.md` would be `AGENTS.md` on a disk that ignores case), `models.md`, `choices.md`, `autopilot.md`. The sections keep their names, a table says before what each file is read. Building or delivering asks for the first two, a small feature too: the exceptions for security and the `TMPDIR` that serves after Codex are there. How the autopilot is turned on and who reviews for security stay in `SKILL.md`, always loaded.
+- **`<azimut>` in the commands of `models.md`** : Claude Code replaces `${CLAUDE_SKILL_DIR}` only in a `SKILL.md` it loads. It is filled by hand like `<folder>` and `<project>`, with the folder of the file just read, so Codex needs nothing more there. Left as it is or empty, `test -s` stops the command before the other tool starts.
 - **A manifest and a hook file for Codex** (`.codex-plugin/plugin.json`) : it reads the ones of Claude Code, but its hook must say that it runs in Codex. An option given by the caller, not a guess from the environment: a tool started by another one inherits its variables. Same version in both manifests, checked by a test.
 - **From Codex, `CLAUDE.md` is not renamed** (Codex) : that rename checks what Claude Code would read. A project that only has a `CLAUDE.md`: Codex is told to read it.
 - **The agents of Azimut are subagents that read `agents/<name>.md`** : a plugin brings no named agent to Codex. They start without the conversation (`fork_turns="none"`), with the model and the effort asked for. Codex gives no read-only subagent (Codex): for the critic and the reviewer the brief says it, and `git status` and the branches are compared before and after.
@@ -51,7 +53,7 @@ Security:
 
 One after the other: they share `SKILL.md` and `azimut.py`.
 
-- [ ] Cut `SKILL.md` into files under 24,000 bytes, with the test, nothing changed in what they say
+- [x] Cut `SKILL.md` into files under 24,000 bytes, with the test, nothing changed in what they say
 - [ ] The plugin of Codex: manifest, hook, `codex.md`, commands in its form, page outside `~/.cache`, settings read without the hook
 - [ ] `other`, and Claude called from Codex to review, criticize, build and improve
 - [ ] Autopilot in Codex: the check at the start, the rule to add
@@ -63,9 +65,10 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 
 ## Where in the code
 
-- `skills/azimut/SKILL.md` : *Choices*, *Agents*, *Models*, *Autopilot*; `skills/*/SKILL.md` : `${CLAUDE_SKILL_DIR}`, `AskUserQuestion`
+- `skills/azimut/SKILL.md` : *Files to read*; beside it `choices.md`, `subagents.md`, `models.md`, `autopilot.md`; `skills/*/SKILL.md` : `${CLAUDE_SKILL_DIR}`, `AskUserQuestion`
 - `skills/azimut/azimut.py` : `start_session`, `move_instructions`, `command`, `suggest`, `upcoming`, `read_models`, `read_relay`, `write_page`; `skills/azimut/choices.toml` : `models`
 - `hooks/hooks.json`, `.claude-plugin/`, `agents/*.md`
+- `skills/azimut/test_azimut.py` : `check_skill_files` (size, files and sections named), `check_codex`, `check_agy`
 
 ## Reviews
 
