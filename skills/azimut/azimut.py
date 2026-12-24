@@ -67,6 +67,8 @@ except ImportError:  # Windows
 
 THEMES = ("neon", "graphite")
 HARNESSES = ("claude", "codex")
+# what "other" is in each harness: the tool that is not the session
+OTHER = {"claude": "codex", "codex": "claude"}
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -345,17 +347,29 @@ def read_settings(
     return settings, pending, problems
 
 
-def read_discuss(settings: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Return the settings with discuss as the session uses it.
+def resolve_settings(
+    settings: dict[str, Any] | None, harness: str
+) -> dict[str, Any] | None:
+    """Return the settings with the models to call from this harness, "other" replaced.
 
-    The first model of the relay at the effort of discuss, or None for no other model in
-    the discussion. The page shows the answer instead, so it is resolved apart.
+    discuss becomes the first model of the relay at its effort, or None for no other model
+    in the discussion. The page shows the answers instead, so they are resolved apart.
     """
     if settings is None:
         return None
-    relay, effort = settings.get("relay", []), settings.get("discuss", "off")
+
+    def called(model: str) -> str:
+        name, *effort = model.split(" ")
+        return " ".join([OTHER[harness] if name == "other" else name, *effort])
+
+    resolved = dict(settings)
+    if "models" in settings:
+        resolved["models"] = {r: called(m) for r, m in settings["models"].items()}
+    if "relay" in settings:
+        resolved["relay"] = [called(model) for model in settings["relay"]]
+    relay, effort = resolved.get("relay", []), settings.get("discuss", "off")
     model = f"{relay[0].split(' ')[0]} {effort}" if relay and effort != "off" else None
-    return settings | {"discuss": model}
+    return resolved | {"discuss": model}
 
 
 def list_settings(
@@ -980,7 +994,9 @@ def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
     }
 
 
-def build(root: Path, whole: bool = True) -> tuple[dict[str, Any], list[str]]:
+def build(
+    root: Path, whole: bool = True, harness: str = "claude"
+) -> tuple[dict[str, Any], list[str]]:
     """Merge roadmap.toml with git; return the page data and the problems found.
 
     Not `whole`, it is quicker, without the pictures nor the lines of the releases:
@@ -1167,7 +1183,7 @@ def build(root: Path, whole: bool = True) -> tuple[dict[str, Any], list[str]]:
         "project": str(roadmap.get("project", root.name)),
         "summary": str(roadmap.get("summary", "")),
         "autopilot": read_autopilot(settings, roadmap),
-        "settings": read_discuss(settings),
+        "settings": resolve_settings(settings, harness),
         "pending": pending,
         "choices": list_settings(settings, roadmap),
         "today": dt.date.today(),
@@ -1669,7 +1685,7 @@ def main() -> int:
         return 2
     if args.hook:
         return install_hook(root, speak(read_lang()))
-    data, problems = build(root, whole=not args.json)
+    data, problems = build(root, whole=not args.json, harness=args.harness)
     if args.list:
         for feature in data["features"]:
             print(f"{feature['id']:24} {feature['status']:8} {feature['title']}")

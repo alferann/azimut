@@ -4,6 +4,7 @@ import json
 import os
 import re
 import resource
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1409,6 +1410,53 @@ def check_discuss_odd_relay(repo: Repo) -> None:
     assert 'discuss doit être un effort, comme "medium", ou "off"' in said, said
 
 
+def check_other(repo: Repo) -> None:
+    """"other" is the tool that is not the session, wherever a model is named; the answer stays."""
+    root, folder = repo.root, Path(__file__).parent
+    (root / "roadmap.toml").write_text('project = "demo"\n')
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    ask(folder, root, "--hook")
+    file = root / "azimut.toml"
+
+    def given(text: str, harness: str) -> dict[str, object]:
+        """Return the settings as a session of this harness reads them."""
+        file.write_text(text + "\n", encoding="utf-8")
+        checked = ask(folder, root, "--check", "--harness", harness)
+        assert not checked.stderr and not checked.returncode, checked
+        read = json.loads(ask(folder, root, "--json", "--harness", harness).stdout)
+        assert not read["pending"], "answered, so not asked again"
+        return read["settings"]
+
+    every = (
+        'models = { build = "other", test = "other low", review = "other high" }\n'
+        'relay = ["other high", "fable high", "other"]\ndiscuss = "medium"'
+    )
+    for harness, tool in (("claude", "codex"), ("codex", "claude")):
+        assert given(every, harness) == {
+            "models": {"build": tool, "test": f"{tool} low", "review": f"{tool} high"},
+            "relay": [f"{tool} high", "fable high", tool],
+            "discuss": f"{tool} medium",
+        }
+        # an older answer names its tool: it is kept in both, and nothing else is "other"
+        old = 'models = { review = "codex high" }\nrelay = ["another high", "x/other"]\ndiscuss = "off"'
+        assert given(old, harness) == {
+            "models": {"build": "session", "test": "session", "review": "codex high"},
+            "relay": ["another high", "x/other"], "discuss": None,
+        }  # fmt: skip
+        # the page shows what was answered, not the tool it stands for today
+        file.write_text(every, encoding="utf-8")
+        page = ask(folder, root, "--stdout", "--harness", harness).stdout
+        data = json.loads(re.search(r"^const data = (.*);$", page, re.M)[1])
+        shown = {row["title"][0]: row.get("value") for row in data["choices"]}
+        assert shown["Models"]["review"] == "other high" and shown["Relay"][0] == "other high", shown
+    shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
+    models = next(choice for choice in shipped["choice"] if choice["id"] == "models")
+    advised = models["option"][0]
+    assert advised["value"]["review"] == "other high", advised
+    assert all("OpenAI" in text and "Anthropic" in text for text in advised["changes"])
+
+
 def check_hostile_settings(repo: Repo) -> None:
     """A repository cannot make Azimut read elsewhere, without end, or drive a terminal."""
     root, folder = repo.root / "project", Path(__file__).parent
@@ -1775,6 +1823,114 @@ def check_agy(repo: Repo) -> None:
     (work / "copy/.git").mkdir()
     (work / "patch").unlink()
     assert run(bring, str(work)).returncode and not (work / "patch").exists()
+
+
+def check_claude(repo: Repo) -> None:
+    """The command of codex.md has Claude read a copy without a tool that runs anything."""
+    folder = Path(__file__).parent
+    codex, models = ((folder / name).read_text(encoding="utf-8") for name in ("codex.md", "models.md"))  # fmt: skip
+    shared = re.findall(r"```bash\n(.*?)```", models, re.S)
+    prepare = next(block for block in shared if "checkout-index" in block)
+    bring = next(block for block in shared if "diff-tree" in block)
+    write, call = re.findall(r"```bash\n(.*?)```", codex, re.S)
+    # what codex.md adds to the first command of agy: ~/.cache is refused in the sandbox
+    export = re.search(r"with `(export XDG_CACHE_HOME=.*?)` before it", codex)[1]
+    project, tools, tmp, home = (repo.root / name for name in ("a project", "tools", "tmp", "home"))
+    for made in (project, tools, tmp, home):
+        made.mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+            check=True, cwd=project, capture_output=True, text=True,
+        ).stdout  # fmt: skip
+
+    git("init", "-q", "-b", "dev")
+    (project / ".gitignore").write_text(".env\n")
+    (project / "code.py").write_text("one\n")
+    git("add", ".")
+    git("commit", "-qm", "init")
+    git("checkout", "-qb", "feature/a")
+    (project / "code.py").write_text("two\n")
+    git("commit", "-qam", "feat(a): two")
+    (project / ".env").write_text("KEY=fake\n")
+    # a claude that notes what it is given, and edits when it has the tool for it
+    fake = tools / "claude"
+    fake.write_text(
+        f"#!{sys.executable}\nimport json, os, pathlib, sys\n"
+        "here = pathlib.Path.cwd()\n"
+        "brief = (here / '../given/brief.md').read_text()\n"
+        "seen = sorted(str(p.relative_to(here)) for p in here.rglob('*'))\n"
+        "note = [sys.argv[1:], brief, seen, dict(os.environ)]\n"
+        "(here.parent / 'noted').write_text(json.dumps(note))\n"
+        "if 'Write' in sys.argv[sys.argv.index('--tools') + 1]:\n"
+        "    (here / 'code.py').write_text('three\\n')\n"
+        "print('PASS : fine')\n"
+    )
+    fake.chmod(0o755)
+    environment = os.environ | {"TMPDIR": str(tmp), "XDG_CACHE_HOME": str(repo.root / "refused"), "A_TOKEN": "secret"}  # fmt: skip
+
+    def fill(command: str, work: Path = tmp, brief: str = "") -> str:
+        for mark, value in (("azimut", folder), ("name of the folder", work.name), ("folder", work),
+                            ("project", project), ("id", "a"), ("home", home), ("bin", tools),
+                            ("model", "opus"), ("effort", "high"), ("brief", brief)):  # fmt: skip
+            command = command.replace(f"<{mark}>", str(value))
+        return command
+
+    def run(command: str, where: Path = repo.root) -> str:
+        return subprocess.run(
+            ["bash", "-c", command], check=True, cwd=where, env=environment,
+            capture_output=True, text=True,
+        ).stdout  # fmt: skip
+
+    # the sandbox of Codex keeps .git read-only: neither the copy nor the patch writes there
+    folders = [project / ".git", *(p for p in (project / ".git").rglob("*") if p.is_dir())]
+    for closed in folders:
+        closed.chmod(0o555)
+    try:
+        work = Path(run(f"{export}\n{fill(prepare)}").strip())
+        assert work.parent == tmp, work
+        brief = "Sheet: roadmap/a.md, $(touch gone) `touch gone`"
+        run(fill(write, work, brief))
+        command = fill(call, work)
+        assert run(command, work / "copy") == "PASS : fine\n"
+        args, given, seen, names = json.loads((work / "noted").read_text())
+        builds = re.search(r"`(--permission-mode acceptEdits --tools .*?)` takes the place of `(--tools .*?)`", codex)  # fmt: skip
+        assert builds[2] in command, builds[2]
+        assert not run(fill(bring, work)) and not (work / "patch").read_text(), "a review changes nothing"
+        run(command.replace(builds[2], builds[1]), work / "copy")
+        building = json.loads((work / "noted").read_text())[0]
+        assert "code.py" in run(fill(bring, work))
+    finally:
+        for closed in folders:
+            closed.chmod(0o755)
+    assert (project / "code.py").read_text() == "two\n", "the patch is read before it is applied"
+    git("apply", str(work / "patch"))
+    assert (project / "code.py").read_text() == "three\n"
+
+    # every protection, and nothing that runs a command, reading or building
+    protected = ["-p", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]  # fmt: skip
+    asked = ["--add-dir", "../given", "--model", "opus", "--effort", "high", "--"]
+    assert args[:-1] == [*protected, "--tools", "Read,Grep,Glob", *asked], args
+    assert building[:-1] == [*protected, "--permission-mode", "acceptEdits", "--tools", "Read,Grep,Glob,Edit,Write", *asked], building  # fmt: skip
+    # a rule of Codex holds the start of a command, as long as it is made of plain words: a
+    # variable, a pipe or a redirection has it asked for. What is free comes after "--"
+    words = shlex.split(command, comments=False)
+    assert not set("$`|&;<>()*?~{}\n") & set(command.strip()), command
+    assert words[:2] == ["env", "-i"] and words[words.index("claude") + 1:] == args, words
+    assert words[words.index("timeout") + 1] == "590", words
+    # the instructions, then the brief, of which nothing is run
+    assert "\nYou review code you did not write." in given and given.endswith(f"{brief}\n"), given[-80:]
+    assert not list(repo.root.rglob("gone"))
+    assert seen == [".gitignore", "code.py"], seen
+    assert "\n+two\n" in (work / "given/changes.diff").read_text()
+    # no token of the session: bash and Python may add their own (PWD, LC_CTYPE...)
+    assert names["HOME"] == str(home) and "A_TOKEN" not in names and "TMPDIR" not in names, names
+    # without its instructions, Claude would get a brief that says nothing of the limits
+    (work / "given/brief.md").unlink()
+    missing = fill(write, work, brief).replace("reviewer.md", "missing.md")
+    assert subprocess.run(["bash", "-c", missing], check=False, cwd=work).returncode
+    assert not (work / "given/brief.md").exists()
 
 
 def check_improve(repo: Repo) -> None:
@@ -2181,6 +2337,7 @@ if __name__ == "__main__":
         check_skill_files,
         check_codex,
         check_agy,
+        check_claude,
         check_improve,
         check_improve_rounds,
         check_instructions,
@@ -2191,6 +2348,7 @@ if __name__ == "__main__":
         check_relay,
         check_discuss,
         check_discuss_odd_relay,
+        check_other,
         check_unreadable_settings,
         check_hostile_settings,
         check_choice_in_sheet,

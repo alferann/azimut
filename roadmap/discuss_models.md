@@ -15,7 +15,7 @@ When a sheet is discussed with `/azimut:discuss` and `discuss` names an effort, 
 - **Every discussion, once** : a sheet discussed again calls the critic again, with the sheet as it is; its line in `Reviews` says `second reading`.
 - **An effort from a closed list** (relay 2, Codex) : `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or `"off"`, the efforts of the tools the method knows. This key alone turns on a call that sends the code to another company: an open rule let `"codex"`, `"medum"` or `"false"` launch a critic. A wrong value counts as `"off"`. Set aside: lowercase letters as for the effort of a model, which a new effort name would not need to wait for.
 - **Three options, the others written by hand** : `medium`, `high`, `"off"`; AskUserQuestion takes four at most, so the choice is open and `low`, `xhigh` or `max` are accepted as answers out of the list.
-- **Resolved for the session, the answer on the page** : `read_discuss` resolves `settings.discuss` where `--json` gives it, not in `read_settings`: the page shows `medium` and its option, and a null there would not say whether it is off or the relay empty.
+- **Resolved for the session, the answer on the page** : `resolve_settings` resolves `settings.discuss` where `--json` gives it, not in `read_settings`: the page shows `medium` and its option, and a null there would not say whether it is off or the relay empty.
 - **The critic of Claude has `Read`, `Grep`, `Glob`, no `Bash`** : read-only by construction, which a sheet before it is built needs; `critique` adds what a delivered feature needs (running it).
 - **In autopilot, in the foreground** : rule 7 of *Autopilot* (nothing running after a turn), in the same message as the first readers, which still run alongside it.
 - **An effort a Claude agent does not take becomes `low`** (found by the tester) : `none` and `minimal` serve Codex and agy, the `Agent` tool refuses them; the session says so rather than leave the critic out.
@@ -34,7 +34,7 @@ When a sheet is discussed with `/azimut:discuss` and `discuss` names an effort, 
 - `agents/critic.md`, new
 - `skills/discuss/SKILL.md` : steps 1, 3, 4, 5, 7
 - `skills/azimut/SKILL.md` : *Agents* (table, **Critic**), *Models* (`discuss`), *Sheet* (`Reviews`), *Autopilot*
-- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `read_discuss` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, `check_discuss_odd_relay`, the critic in `check_codex`, and `discuss = "off"` where other checks need nothing pending
+- `skills/azimut/choices.toml` : `discuss`; `skills/azimut/azimut.py` : `EFFORT`, `read_settings` (refuses), `resolve_settings` (resolves, in `--json`); `skills/azimut/test_azimut.py` : `check_discuss`, `check_discuss_odd_relay`, the critic in `check_codex`, and `discuss = "off"` where other checks need nothing pending
 - `README.md`, `README.fr.md` : *Agents*
 
 ## Reviews

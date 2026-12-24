@@ -16,6 +16,7 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
    `relay` names its efforts in its options; one written without effort gets the same second call, for it alone.
    For `discuss`, save only the effort (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) or `"off"`. Even `none` calls the model. To show the answer, use the saved effort, which still applies if a relay is added later.
    Then call each model named, in `models` and `relay`, `session` aside, once and for real, as *Models* says but with `Say only: hello` as the whole brief. One that does not answer: say why at once, and ask whether to keep it or name another.
+   `other` is written, and shown, as it is, with the tool it is in this session: `settings` gives that one, and that one is called.
    A change without options is not a question: say what changed, it is then `"seen"`.
 4. **Show** each setting with its answer. An `optional` one is shown with what applies meanwhile, and asked only if the user names it; its key taken out, it is as before.
 5. **Write** each answer in `azimut.toml`, "stay as before" included, above the first `[table]` unless it is one. The rest of the file stays as it is, keys Azimut does not know included. With it: the line of `AGENTS.md`, given at the top of `SKILL.md`, whenever that file exists and does not name `azimut.toml`, the line of a `Decided alone` about that choice taken out, `autopilot` taken out of `roadmap.toml` if it is the one changed.

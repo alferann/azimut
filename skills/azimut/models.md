@@ -8,9 +8,11 @@ In the commands, `<azimut>` is the folder of this file: write its whole path, no
 `discuss`, an effort or `"off"`, says at what effort the first model of `relay` judges a sheet while it is discussed (`azimut:critic`); it follows `relay` when that changes. Nothing answered, an invalid effort, `"off"` or no `relay`: no critic, the discussion as before.
 Take them from `settings.models`, `settings.relay` and `settings.discuss` of `azimut.py --json`, never from the file: it may come from someone else, and only the command takes out what is not a model. `settings.discuss` is already the model to call, at its effort (`"codex/gpt-6.3-astra medium"`), or null.
 
-- **Value** : `"<model> <effort>"`, the effort optional. The model is `session`, one that the `model` parameter of the `Agent` tool lists (`opus`, not a full name), or another coding agent, `codex` or `codex/<its model>`; without a version, it follows the newest.
+- **Value** : `"<model> <effort>"`, the effort optional. The model is `session`, `other`, one that the `model` parameter of the `Agent` tool lists (`opus`, not a full name), or another coding agent, `codex` or `codex/<its model>`; without a version, it follows the newest.
   Letters, digits and `._:/-`, never `-` first, then an effort in lowercase letters: anything else is refused by `--check`, and the session takes the role; in `relay`, the model is left out.
-- **Claude** : the `Agent` tool, with its parameters `model` (none for `session`) and `effort`. No `effort` there (Claude Code before 2.1.292): launch without it, and say so. An effort it does not list (`none`, `minimal`, which `discuss` accepts for other tools): `low`, and say so.
+- **`other`** : the tool that is not the session, so that a project answers once, whoever opens it. `settings` already gives the one to call in its place, `codex` in Claude Code, `claude` in Codex. Only `azimut.toml` and what the user is shown of it say `other`: a line of `Reviews` never does, or the page would add up two tools as one model.
+  In a relay taken up again in another tool than the one that began it, a pass of `other` already made, by either, is not made again.
+- **Claude** : the `Agent` tool, with its parameters `model` (none for `session`) and `effort`. No `effort` there (Claude Code before 2.1.292): launch without it, and say so. An effort it does not list (`none`, `minimal`, which `discuss` accepts for other tools): `low`, and say so. `claude` is for a session of Codex: here it is `session`.
 - **Codex** : before its first call in a conversation, write to the user "The code is sent to OpenAI, for the review by Codex" (or the build, the tests, the relay, the discussion): whoever answered may not be who is here.
   Then make a new folder (`mktemp -d`), and in a second command write the usual brief there: `cat > "<folder>/brief.md" <<'<name of the folder>'`, like `<<'tmp.x7Kq2mPz4L'`, the quotes included. The Write tool may be refused there; a fixed word instead of that name would let a text from outside close the brief and have the rest of it run. Add to it: for a review, the suite is green, do not run it; open no file of secrets (`.env`, keys), read nothing outside the project and its dependencies. Then, with `timeout: 600000`:
 
@@ -28,8 +30,9 @@ grep -m1 '^model:' "<folder>/log"
   So it only reads and edits files, in a copy of the last commit, and only a patch comes back. The copy has no `.git`, nothing git ignores, no live link, and none of the folders where agy finds hooks: those of a project (`.agents/hooks.json`) run without a question. Prepare it:
 
 ```bash
-cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut_agy.XXXXXXXX) && mkdir "$folder/copy" "$folder/given" && (
+cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut_copy.XXXXXXXX) && mkdir "$folder/copy" "$folder/given" "$folder/objects" && (
   export GIT_INDEX_FILE="$folder/index" GIT_ATTR_SOURCE="$(git hash-object -t tree /dev/null)"
+  export GIT_ALTERNATE_OBJECT_DIRECTORIES="$(git rev-parse --path-format=absolute --git-path objects)" GIT_OBJECT_DIRECTORY="$folder/objects"
   g() { git -c core.symlinks=false -c core.sparseCheckout=false "$@"; }
   g read-tree HEAD && g rm --sparse -rqf --cached --ignore-unmatch -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} &&
   g write-tree > "$folder/base" && g checkout-index -a --prefix="$folder/copy/" &&
@@ -49,6 +52,7 @@ cd "<folder>/copy" && test -s "<folder>/brief.md" && test -s "<azimut>/../../age
 ```bash
 cd "<project>" && test -z "$(find "<folder>/copy" -name .git)" && (
   export GIT_INDEX_FILE="<folder>/index" GIT_ATTR_SOURCE="$(git hash-object -t tree /dev/null)"
+  export GIT_ALTERNATE_OBJECT_DIRECTORIES="$(git rev-parse --path-format=absolute --git-path objects)" GIT_OBJECT_DIRECTORY="<folder>/objects"
   g() { git -c core.symlinks=false -c core.sparseCheckout=false "$@"; }
   g --work-tree="<folder>/copy" add -A &&
   g diff-tree -p --binary --text --no-ext-diff --no-textconv "$(cat "<folder>/base")" "$(g write-tree)" > "<folder>/patch"
