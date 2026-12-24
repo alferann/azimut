@@ -93,4 +93,5 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 ## Reviews
 
 - discussion, codex/gpt-6.3-astra medium: 7 points, 7 kept
-- relay 2, codex/gpt-6.3-astra high: started
+- relay 2, codex/gpt-6.3-astra high left out (out of credits)
+- relay 3, agy/gemini-4-neon high: started
