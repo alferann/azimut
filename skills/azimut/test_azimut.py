@@ -1584,6 +1584,8 @@ def check_agy(repo: Repo) -> None:
     assert work.parent == cache, work
     assert "feat(a): two" in (work / "given/changes.diff").read_text()
     assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
+    # a pass that changes nothing is an answer, not a failure
+    assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
     # without its brief, it would improve with no limit named
     assert run(call, str(work)).returncode and not (work / "noted").exists()
     brief = "Sheet: roadmap/a.md, $(touch gone) `touch gone`\n"
