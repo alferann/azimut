@@ -1678,15 +1678,15 @@ def check_mark(repo: Repo) -> None:
 
 def check_skill_files(repo: Repo) -> None:
     """Every file of a skill is short enough to be read whole, and what it sends to exists."""
-    folder = Path(__file__).parent
+    folder, layers = Path(__file__).parent, ("codex.md", "antigravity.md")
     for file in folder.parent.glob("*/*.md"):
         text, name = file.read_text(encoding="utf-8"), f"{file.parent.name}/{file.name}"
         # Antigravity loads the first 24,000 bytes of a skill and drops the rest without a word
         assert file.stat().st_size < 24_000, f"{name} is too long: move a section to its own file"
         # the variable is replaced in a SKILL.md that is loaded, not in a file read with a tool
         mark = "${CLAUDE_SKILL_DIR}" if file.name == "SKILL.md" else "<azimut>"
-        # codex.md alone names it, to say what it is there
-        own = file.name in ("SKILL.md", "codex.md")
+        # the file of another tool names it, to say what it is there
+        own = file.name in ("SKILL.md", *layers)
         assert own or "CLAUDE_SKILL_DIR" not in text, name
         for path in re.findall(re.escape(mark) + r"/([\w./]+)", text):
             assert (file.parent / path).is_file(), f"{name} sends to {path}"
@@ -1696,13 +1696,15 @@ def check_skill_files(repo: Repo) -> None:
         ):  # fmt: skip
             sent = (file.parent / path).read_text(encoding="utf-8")
             assert re.search(rf"^#+ {section}$", sent, re.M), f"{name}: no {section} in {path}"
+    # every tool reads AGENTS.md but Claude Code: no other pointer is made
+    assert "`GEMINI.md`" not in "".join((folder.parent / name / "SKILL.md").read_text(encoding="utf-8") for name in ("azimut", "new"))
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
     named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
-    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex.md", "codex_autopilot.md"}, named
+    assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex_autopilot.md", *layers}, named
     for file in folder.parent.glob("*/SKILL.md"):  # before anything else in the skill
         first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
-        path = re.match(r"In Codex, first read `([\w./]+)`", first)[1]
-        assert (file.parent / path).resolve() == (folder / "codex.md").resolve(), file
+        paths = re.match(r"In Codex, first read `([\w./]+)`, in Antigravity `([\w./]+)`", first).groups()
+        assert [(file.parent / path).resolve() for path in paths] == [folder.resolve() / name for name in layers], file
 
 
 def check_codex(repo: Repo) -> None:
@@ -1777,7 +1779,6 @@ def check_codex(repo: Repo) -> None:
         'effort="high"', 'effort="medium"'
     )
     critic = (folder / "../../agents/critic.md").read_text(encoding="utf-8")
-    assert "tools: Read, Grep, Glob" in critic.split("---", 2)[1].splitlines()
     brief = "Goal: show today's agenda. Read roadmap/agenda.md and roadmap.toml.\n"
     (work / "brief.md").write_text(brief)
     assert call("POINTS : 0\n", "model: gpt-9-x", 0) == "POINTS : 0\nmodel: gpt-9-x\n"
@@ -2139,13 +2140,14 @@ def check_copy(repo: Repo) -> None:
 
 
 def check_claude(repo: Repo) -> None:
-    """The command of codex.md has Claude read a copy without a tool that runs anything."""
+    """The command of models.md has Claude read a copy without a tool that runs anything."""
     folder = Path(__file__).parent
-    codex, models = ((folder / name).read_text(encoding="utf-8") for name in ("codex.md", "models.md"))  # fmt: skip
+    models = (folder / "models.md").read_text(encoding="utf-8")
     shared = re.findall(r"```bash\n(.*?)```", models, re.S)
     prepare = next(block for block in shared if "--copy" in block)
     bring = next(block for block in shared if "--patch" in block)
-    write, call = re.findall(r"```bash\n(.*?)```", codex, re.S)
+    write = next(block for block in shared if "/given/brief.md" in block)
+    call = next(block for block in shared if " claude -p " in block)
     project, tools, tmp, home = (repo.root / name for name in ("a project", "tools", "tmp", "home"))
     for made in (project, tools, tmp, home):
         made.mkdir()
@@ -2208,7 +2210,7 @@ def check_claude(repo: Repo) -> None:
         command = fill(call, work)
         assert run(command, work / "copy") == "PASS : fine\n"
         args, given, seen, names = json.loads((work / "noted").read_text())
-        builds = re.search(r"`(--permission-mode acceptEdits --tools .*?)` takes the place of `(--tools .*?)`", codex)  # fmt: skip
+        builds = re.search(r"`(--permission-mode acceptEdits --tools .*?)` takes the place of `(--tools .*?)`", models)  # fmt: skip
         assert builds[2] in command, builds[2]
         assert not run(fill(bring, work)) and not (work / "patch").read_text(), "a review changes nothing"
         run(command.replace(builds[2], builds[1]), work / "copy")
@@ -2237,7 +2239,7 @@ def check_claude(repo: Repo) -> None:
     assert not list(repo.root.rglob("gone"))
     assert seen == [".gitignore", "code.py", "roadmap.toml"], seen
     assert "\n+two\n" in (work / "given/changes.diff").read_text()
-    assert not (work / "given/left_out.diff").read_text() and "../given/left_out.diff" in codex
+    assert not (work / "given/left_out.diff").read_text() and "../given/left_out.diff" in models
     # no token of the session: bash and Python may add their own (PWD, LC_CTYPE...)
     assert names["HOME"] == str(home) and "A_TOKEN" not in names and "TMPDIR" not in names, names
     # without its instructions, Claude would get a brief that says nothing of the limits
@@ -2250,7 +2252,7 @@ def check_claude(repo: Repo) -> None:
 def check_codex_rule(repo: Repo) -> None:
     """The rule shown to the user lets through what the autopilot types in Codex, and no more."""
     folder = Path(__file__).parent
-    codex, text = ((folder / name).read_text(encoding="utf-8") for name in ("codex.md", "codex_autopilot.md"))  # fmt: skip
+    models, text = ((folder / name).read_text(encoding="utf-8") for name in ("models.md", "codex_autopilot.md"))  # fmt: skip
     probe = re.search(r"```bash\n(.*?)\n```", text, re.S)[1]
     rules = re.search(r"```python\n(.*?)```", text, re.S)[1]
     real = {name: shutil.which(name) for name in ("git", "env")}
@@ -2285,10 +2287,10 @@ def check_codex_rule(repo: Repo) -> None:
             typed.append(shlex.split(form))
     assert len(typed) == len(parts) + 13, "the table is not read whole"
     forms = list(typed)
-    # Claude reading, as codex.md has it typed, at every model and effort that it names
-    call = re.search(r"```bash\n(env -i .*?)\n```", codex, re.S)[1]
+    # Claude reading, as models.md has it typed, at every model and effort that it names
+    call = re.search(r"```bash\n(env -i .*?)\n```", models, re.S)[1]
     call = call.replace("<home>", "/home/u").replace("<bin>", "/opt/claude")
-    named = re.search(r"- \*\*Claude\*\* \((.*?), or", codex)[1]
+    named = re.search(r"- \*\*Claude from another tool\*\* \((.*?), or", models)[1]
     for model in ("default", *re.findall(r"`(\w+)`", named)):
         for effort in ("low", "medium", "high", "xhigh", "max"):
             typed.append(shlex.split(call.replace("<model>", model).replace("<effort>", effort)))
@@ -2311,7 +2313,7 @@ def check_codex_rule(repo: Repo) -> None:
         [word.replace("Glob", "Glob,Bash") for word in claude],
         [*claude[:-2], "--dangerously-skip-permissions", *claude[-2:]],
     ]  # fmt: skip
-    building = re.search(r"`(--permission-mode acceptEdits --tools .*?)` takes", codex)[1]
+    building = re.search(r"`(--permission-mode acceptEdits --tools .*?)` takes", models)[1]
     kept.append(shlex.split(" ".join(claude[:-1]).replace("--tools Read,Grep,Glob", building)))
     for words, expected in [*((words, True) for words in typed), *((words, False) for words in kept)]:
         assert passes(words) == expected, (words, expected)
@@ -2350,16 +2352,18 @@ def check_codex_rule(repo: Repo) -> None:
 
 
 def check_handed_over(repo: Repo) -> None:
-    """A step ticked in Codex is read like any other, in the form codex.md gives it."""
+    """A step ticked in another tool is read like any other, in the form its file gives it."""
     folder = Path(__file__).parent
     (repo.root / "roadmap.toml").write_text(
         '[[feature]]\nid = "export"\ntitle = "Export"\nstatus = "active"\n'
     )
     (repo.root / "roadmap").mkdir()
     sheet = repo.root / "roadmap" / "export.md"
-    form = re.search(r"`(- \[x\] <the step>.*?)`", (folder / "codex.md").read_text(encoding="utf-8"))[1]
-    marked = form.replace("<the step>", "read")
-    assert marked.endswith(" (codex)"), form
+    ticked = ["- [x] read"]
+    for tool in ("codex", "antigravity"):
+        form = re.search(r"`(- \[x\] <the step>.*?)`", (folder / f"{tool}.md").read_text(encoding="utf-8"))[1]
+        ticked.append(form.replace("<the step>", "read"))
+        assert ticked[-1].endswith(f" ({tool})"), form
     repo.git("add", "roadmap.toml")
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
@@ -2367,13 +2371,13 @@ def check_handed_over(repo: Repo) -> None:
     repo.commit("feat(export): read")
     for rest, counted in (("- [ ] write", [1, 2]), ("- [x] write", [2, 2])):
         told = []
-        for done in ("- [x] read", marked):
+        for done in ticked:
             sheet.write_text(f"## Steps\n{done}\n{rest}\n")
             told.append((run_progress(repo), ask(folder, repo.root, "--next").stdout))
             assert read_sheet(repo.root, "export")["steps"] == counted, done
-        assert told[0] == told[1], told
+        assert told[0] == told[1] == told[2], told
     page = ask(folder, repo.root, "--stdout").stdout
-    assert "- [x] read (codex)" in json.loads(re.search(r"^const data = (.*);$", page, re.M)[1])["features"][0]["sheet"]
+    assert "- [x] read (antigravity)" in json.loads(re.search(r"^const data = (.*);$", page, re.M)[1])["features"][0]["sheet"]
 
 
 def check_codex_commit(repo: Repo) -> None:

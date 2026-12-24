@@ -29,6 +29,7 @@ asks_nothing = [
   "critique", # a command, used only by whoever types it
   "model_value", # a panel of the page, read from the sheets as they are
   "other_harnesses", # "other" is one more answer: a project that has answered keeps its own
+  "antigravity", # one more tool to open a project with; a GEMINI.md already there still works
 ]
 
 [[choice]]

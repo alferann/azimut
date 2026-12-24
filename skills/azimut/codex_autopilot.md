@@ -48,7 +48,7 @@ These forms are the only ones the rule lets through, chained with `&&` between t
 
 ## The rule
 
-Azimut never writes this file, nor suggests it to Codex in a request (`prefix_rule`): only the user opens the sandbox. Show them these lines, for `~/.codex/rules/azimut.rules` (a new file; `$CODEX_HOME/rules/` if they set it), `<home>` and `<bin>` filled in as `codex.md` says, `<git>` and `<env>` with what `command -v git` and `command -v env` print; one of them in the project, in a temporary folder or anywhere Codex can write is not the real one: show no rule, and say why. Without Claude Code on the machine, leave the last rule out. The rule counts from the next session: they close this one, then give the same command again.
+Azimut never writes this file, nor suggests it to Codex in a request (`prefix_rule`): only the user opens the sandbox. Show them these lines, for `~/.codex/rules/azimut.rules` (a new file; `$CODEX_HOME/rules/` if they set it), `<home>` and `<bin>` filled in as `models.md` says, `<git>` and `<env>` with what `command -v git` and `command -v env` print; one of them in the project, in a temporary folder or anywhere Codex can write is not the real one: show no rule, and say why. Without Claude Code on the machine, leave the last rule out. The rule counts from the next session: they close this one, then give the same command again.
 
 ```python
 host_executable(name="git", paths=["<git>"])

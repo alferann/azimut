@@ -4,7 +4,7 @@
 
 **English** · [Français](README.fr.md)
 
-A light way to run a project with [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex): one roadmap file, one short sheet per feature, and git for
+A light way to run a project with [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) or [Antigravity](https://antigravity.google): one roadmap file, one short sheet per feature, and git for
 everything that has a date. From that, you get a page that shows where the project stands, what comes next and what each version brought.
 
 Made for people who work alone on several projects and want a frame without the paperwork. (An *azimuth* is the direction to follow, measured from where you stand.)
@@ -26,7 +26,13 @@ codex plugin marketplace add alferann/azimut
 codex plugin add azimut@azimut
 ```
 
-You need git and Python 3.11 or later, nothing else. Tested on Linux only so far, with Codex 0.180. What changes there is in [In Codex](#in-codex).
+In Antigravity, from a terminal:
+
+```bash
+agy plugin install https://github.com/alferann/azimut
+```
+
+You need git and Python 3.11 or later, nothing else. Tested on Linux only so far, with Codex 0.180 and Antigravity CLI 1.6.4. What changes there is in [In Codex](#in-codex) and [In Antigravity](#in-antigravity).
 
 With [Paseo](https://paseo.sh) (0.21.5 or later), the page is also a tab next to your agents. On each machine that runs a Paseo daemon:
 
@@ -83,7 +89,7 @@ real money always wait for you. It is a careful first version, not an audit: hav
 To have it on all the time: `/azimut autopilot on` for a machine, such as a server, or `autopilot = true` in `azimut.toml` for a project (`false` protects one; at the top of `roadmap.toml`, its old place, it still works). Azimut does not change the permissions
 of Claude Code: to leave it alone for hours, start the session in a mode that does not ask, on a machine where you accept that.
 
-**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. Codex reads it as it is; `CLAUDE.md` and `GEMINI.md` have a single line that points to it, so that Claude Code and Gemini CLI read it in every case. If a `CLAUDE.md` still holds instructions, it is renamed at the start of a session, in a commit of its own, then replaced by that line, and you are told
+**One file of instructions.** A project that follows Azimut gives its instructions to agents in `AGENTS.md`, which every harness reads. Codex and Antigravity read it as it is; `CLAUDE.md` has a single line that points to it, so that Claude Code reads it in every case. A `GEMINI.md` made by an earlier version stays, and still works. If a `CLAUDE.md` still holds instructions, it is renamed at the start of a session, in a commit of its own, then replaced by that line, and you are told
 before your first message. Nothing is renamed when Claude Code would then not read it (before 2.1.277, or with a `CLAUDE.md` in a folder above and the default settings): the message says what to change.
 
 **New in Azimut.** When an update brings something to choose, the page of each project that has not answered says so in a box: what happens if you do nothing, what the recommended option changes. `/azimut choices` asks you the questions and
@@ -106,6 +112,17 @@ Commands start with `$azimut:` there: `/azimut:progress` is typed `$azimut:progr
 - **Claude reviews for security**, since Codex refuses to look for holes. Claude Code has to be installed and signed in. If it does not answer, the feature is built and tested, but not merged, and you are told.
 - **Who receives your code** : OpenAI, as in any session of Codex, and Anthropic each time Claude is called: for security, and for what you gave it in `$azimut:azimut choices`. You are told before the first call. Claude works on a copy and runs no command.
 - **In autopilot, Claude only reads** : it reviews and judges the sheets. It does not build there, nor take its turn in the relay.
+
+## In Antigravity
+
+The method, the files and the commands are the same as in Claude Code: `/azimut:progress`, `/azimut start <feature>`. A feature begun in another tool goes on at its next step, and a step built here is marked `(antigravity)` in the sheet. Only the command line, `agy`, has been tried, not the app nor the extensions of the editors.
+
+- **Antigravity asks you before each command**, commits included. "Always allow in this conversation" saves you the next ones that start the same way. The answer that is kept in your settings would hold in every project: Azimut never needs it.
+- **Its agents only read and write files** : asked by an agent, the question would end by itself after a minute. The main conversation runs the tests and commits.
+- **With its sandbox**, commands run without network and without a question. The machine Azimut was tried on has none, so this has not been tried.
+- **An account managed by a company** can refuse commands whatever you answer. Azimut then says so and stops.
+- **Claude reviews for security**, as from Codex: Claude Code has to be installed and signed in. If it does not answer, the feature is built and tested, but not merged, and you are told.
+- **Who receives your code** : Google, as in any session of Antigravity, and Anthropic or OpenAI each time Claude or Codex is called: for security, and for what you gave them in `/azimut choices`. You are told before the first call. Claude works on a copy and runs no command.
 
 ## What you see
 
@@ -201,7 +218,7 @@ all that matters: readers for a large codebase, one researcher per outside quest
 built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
 
 **A model for each role.** `/azimut choices` asks which model builds, tests and reviews, and with what effort: the one of the session, another Claude model, or another coding agent such as [Codex](https://github.com/openai/codex), installed and signed in.
-Recommended: the other tool reviews, Codex what Claude built and Claude what Codex built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, or to Anthropic from Codex, and in autopilot that starts before you have answered. A model that does not answer stops
+Recommended: the other tool reviews, Codex what Claude built and Claude what Codex built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, or to Anthropic from Codex and Antigravity, and in autopilot that starts before you have answered. A model that does not answer stops
 nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
 
 **A relay.** `/azimut choices` also asks which models take each feature further once it is built, one after the other, as many as you list. Each one may change the code, the tests, even the
