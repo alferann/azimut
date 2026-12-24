@@ -1789,6 +1789,10 @@ def check_agy(repo: Repo) -> None:
     changes = (work / "given/changes.diff").read_text()
     assert "feat(a): two" in changes and "\n+two\n" in changes, changes
     assert "decrypted" not in changes, "what the user decrypts to read a diff is not sent"
+    # what the copy lacks is told, or a review would pass code it never saw
+    left_out = (work / "given/left_out.diff").read_text()
+    assert re.findall(r"^\+\+\+ b/(.*)$", left_out, re.M) == [".agents/hooks.json", "sub/_agents/hooks.json"], left_out
+    assert "\n+{}\n" in left_out, left_out
     assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
     # a pass that changes nothing is an answer, not a failure
     assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
@@ -1933,6 +1937,7 @@ def check_claude(repo: Repo) -> None:
     assert not list(repo.root.rglob("gone"))
     assert seen == [".gitignore", "code.py"], seen
     assert "\n+two\n" in (work / "given/changes.diff").read_text()
+    assert not (work / "given/left_out.diff").read_text() and "../given/left_out.diff" in codex
     # no token of the session: bash and Python may add their own (PWD, LC_CTYPE...)
     assert names["HOME"] == str(home) and "A_TOKEN" not in names and "TMPDIR" not in names, names
     # without its instructions, Claude would get a brief that says nothing of the limits
@@ -1948,13 +1953,21 @@ def check_codex_rule(repo: Repo) -> None:
     codex, text = ((folder / name).read_text(encoding="utf-8") for name in ("codex.md", "codex_autopilot.md"))  # fmt: skip
     probe = re.search(r"```bash\n(.*?)\n```", text, re.S)[1]
     rules = re.search(r"```python\n(.*?)```", text, re.S)[1]
-    rules = rules.replace("<home>", "/home/u").replace("<bin>", "/opt/claude")
-    patterns = []
+    real = {name: shutil.which(name) for name in ("git", "env")}
+    for mark, value in (("home", "/home/u"), ("bin", "/opt/claude"), *real.items()):
+        rules = rules.replace(f"<{mark}>", value)
+    patterns, programs = [], {}
     for line in ast.parse(rules).body:
         said = {key.arg: ast.literal_eval(key.value) for key in line.value.keywords}
+        if line.value.func.id == "host_executable":
+            programs[said["name"]] = said["paths"]
+            continue
         assert line.value.func.id == "prefix_rule" and said.pop("decision") == "allow", said
         patterns.append([[word] if isinstance(word, str) else word for word in said.pop("pattern")])
         assert not said, said
+
+    # a rule on a name holds for any path that ends with it, unless its real place is said
+    assert programs == {pattern[0][0]: [real[pattern[0][0]]] for pattern in patterns}, programs
 
     def passes(words: list[str]) -> bool:
         return any(
@@ -2015,14 +2028,22 @@ def check_codex_rule(repo: Repo) -> None:
         for name in re.findall(r"`git ([a-z][a-z-]+)", file.read_text(encoding="utf-8")):
             assert name in read | elsewhere | waits | said, f"{file.name}: no form of git {name} for Codex"
 
+    # what the user must know before opening the sandbox
+    beside = text[text.index("Say this beside it"):]
+    for told in ("every folder", "core.hooksPath", "`./git`", "--no-verify", "+dev", "Anthropic"):
+        assert told in beside, told
+
     if not shutil.which("codex"):
         return
     (repo.root / "azimut.rules").write_text(rules)
     environment = os.environ | {"CODEX_HOME": str(repo.root)}
     # Codex itself, on the commands of git and one of Claude: each call takes a moment
-    for words, expected in [*((words, True) for words in (*forms, claude)), *((words, False) for words in kept[-8:])]:  # fmt: skip
+    named = [[real["git"], "add", "--", "a"], [real["env"], *claude[1:]]]
+    others = [[f"{place}/{words[0]}", *words[1:]] for words in (["git", "add", "--", "a"], claude)
+              for place in (".", str(repo.root), "/tmp/evil")]  # fmt: skip
+    for words, expected in [*((words, True) for words in (*forms, claude, *named)), *((words, False) for words in (*kept[-8:], *others))]:  # fmt: skip
         result = subprocess.run(
-            ["codex", "execpolicy", "check", "--rules", str(repo.root / "azimut.rules"), "--", *words],
+            ["codex", "execpolicy", "check", "--resolve-host-executables", "--rules", str(repo.root / "azimut.rules"), "--", *words],
             check=True, env=environment, capture_output=True, text=True, timeout=20,
         )  # fmt: skip
         assert (json.loads(result.stdout).get("decision") == "allow") == expected, (words, result.stdout)

@@ -36,11 +36,12 @@ cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut
   g() { git -c core.symlinks=false -c core.sparseCheckout=false "$@"; }
   g read-tree HEAD && g rm --sparse -rqf --cached --ignore-unmatch -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} &&
   g write-tree > "$folder/base" && g checkout-index -a --prefix="$folder/copy/" &&
-  { g log dev..; g diff --no-ext-diff --no-textconv dev...; } > "$folder/given/changes.diff"
+  { g log dev..; g diff --no-ext-diff --no-textconv dev...; } > "$folder/given/changes.diff" &&
+  g diff --no-ext-diff --no-textconv "$GIT_ATTR_SOURCE" HEAD -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} > "$folder/given/left_out.diff"
 ) && test -z "$(find "$folder/copy" -type l -o -iname .agents -o -iname .agent -o -iname _agents -o -iname _agent -o -iname .gemini)" && { git show "dev:roadmap/<id>.md" > "$folder/given/sheet_on_dev.md" 2> /dev/null; echo "$folder"; }
 ```
 
-  Write `<folder>/brief.md` as for Codex, the paths in the copy. It says besides: no command can run, only the file tools; no commit, the changes stay in the files and the main conversation runs the tests; what git would have said is in `<folder>/given`: `changes.diff` (log and diff of the branch), `sheet_on_dev.md` (the sheet on `dev`). Then, with `timeout: 600000`:
+  Write `<folder>/brief.md` as for Codex, the paths in the copy. It says besides: no command can run, only the file tools; no commit, the changes stay in the files and the main conversation runs the tests; what git would have said is in `<folder>/given`: `changes.diff` (log and diff of the branch), `sheet_on_dev.md` (the sheet on `dev`), `left_out.diff` (the files that the copy lacks, whole, as text; empty most often): to be read like the rest, never changed. Then, with `timeout: 600000`:
 
 ```bash
 cd "<folder>/copy" && test -s "<folder>/brief.md" && test -s "<azimut>/../../agents/improver.md" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 timeout 590 agy --mode accept-edits --settings '{"permissions":{"deny":["command(*)","mcp(*)"]}}' --add-dir "<folder>/given" --model "<model>" --effort "<effort>" --print "$(cat "<azimut>/../../agents/improver.md" "<folder>/brief.md")" < /dev/null 2>&1
