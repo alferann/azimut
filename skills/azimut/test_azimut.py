@@ -1554,14 +1554,20 @@ def check_agy(repo: Repo) -> None:
         (project / hooks / "hooks.json").write_text("{}")
     (project / "link").symlink_to("../outside")
     (repo.root / "outside").write_text("private\n")
-    (project / ".gitattributes").write_text("*.py -diff\n*.dat filter=hide\n")
+    (project / ".gitattributes").write_text("*.py -diff\n*.dat filter=hide\n*.enc diff=open\n")
     (project / "big.dat").write_text("big\n")
     git("config", "filter.hide.clean", "echo hidden")
+    git("config", "diff.open.textconv", "echo decrypted")
     git("add", ".")
     git("commit", "-qm", "init")
     git("checkout", "-qb", "feature/a")
     (project / "code.py").write_text("two\n")
-    git("commit", "-qam", "feat(a): two")
+    (project / "s.enc").write_text("closed\n")
+    git("add", ".")
+    git("commit", "-qm", "feat(a): two")
+    # a checkout of some folders only: git then leaves the others out of what it removes
+    git("sparse-checkout", "set", "roadmap")
+    assert not (project / ".agents").exists()
     (project / ".env").write_text("KEY=fake\n")
     # an agy that notes what it is given, then edits like a pass, and plants what must not come back
     fake = tools / "agy"
@@ -1569,12 +1575,12 @@ def check_agy(repo: Repo) -> None:
         f"#!{sys.executable}\nimport json, os, pathlib, sys\n"
         "here = pathlib.Path.cwd()\n"
         "added = pathlib.Path(sys.argv[sys.argv.index('--add-dir') + 1])\n"
-        "assert 'two' in (added / 'changes.diff').read_text()\n"
+        "assert '\\n+two\\n' in (added / 'changes.diff').read_text()\n"
         "assert (added / 'sheet_on_dev.md').read_text() == 'on dev\\n'\n"
         "seen = sorted(str(p.relative_to(here)) for p in here.rglob('*'))\n"
         "note = [sys.argv[1:], sys.stdin.read(), seen, sorted(os.environ)]\n"
         "(here.parent / 'noted').write_text(json.dumps(note))\n"
-        "(here / 'code.py').write_text('three\\n')\n(here / 'new.py').write_text('new\\n')\n"
+        "(here / 'code.py').write_text('three\\n')\n(here / 'new.py').write_text('new\\n# \\0\\nhidden()\\n')\n"
         "(here / 'big.dat').write_text('unseen\\n')\n"
         "(here / 'old.py').unlink()\n(here / '.env').write_text('planted\\n')\nprint('IMPROVED')\n"
     )
@@ -1595,7 +1601,9 @@ def check_agy(repo: Repo) -> None:
 
     work = Path(run(prepare).stdout.strip())
     assert work.parent == cache, work
-    assert "feat(a): two" in (work / "given/changes.diff").read_text()
+    changes = (work / "given/changes.diff").read_text()
+    assert "feat(a): two" in changes and "\n+two\n" in changes, changes
+    assert "decrypted" not in changes, "what the user decrypts to read a diff is not sent"
     assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
     # a pass that changes nothing is an answer, not a failure
     assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
@@ -1616,7 +1624,7 @@ def check_agy(repo: Repo) -> None:
     assert "You take over a feature" in args[-1] and args[-1].endswith(brief.rstrip())
     assert not list(repo.root.rglob("gone"))
     # neither git, nor what it ignores, nor hooks, nor the tokens of the session
-    assert seen == [".gitattributes", ".gitignore", "big.dat", "code.py", "link", "old.py", "roadmap", "roadmap/a.md"], seen  # fmt: skip
+    assert seen == [".gitattributes", ".gitignore", "big.dat", "code.py", "link", "old.py", "roadmap", "roadmap/a.md", "s.enc"], seen  # fmt: skip
     assert not (work / "copy/link").is_symlink()
     assert "A_TOKEN" not in names, names
 
@@ -1628,7 +1636,7 @@ def check_agy(repo: Repo) -> None:
     assert run(bring, str(work)).returncode == 0
     assert git("status", "--porcelain") == before == "", "nothing moves before the patch is read"
     patch = (work / "patch").read_text()
-    assert all(f"\n+{word}\n" in patch for word in ("three", "new", "unseen")) and "GIT binary" not in patch, patch
+    assert all(f"\n+{word}\n" in patch for word in ("three", "new", "unseen", "hidden()")) and "GIT binary" not in patch, patch
     assert not any(word in patch for word in ("later", "hooks", "link", "planted")), patch
     git("config", "--remove-section", "filter.hide")
     git("checkout", "HEAD", "--", "big.dat")

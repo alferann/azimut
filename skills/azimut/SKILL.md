@@ -175,9 +175,11 @@ grep -m1 '^model:' "<folder>/log"
 ```bash
 cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut_agy.XXXXXXXX) && mkdir "$folder/copy" "$folder/given" && (
   export GIT_INDEX_FILE="$folder/index" GIT_ATTR_SOURCE="$(git hash-object -t tree /dev/null)"
-  git read-tree HEAD && git rm -rqf --cached --ignore-unmatch -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} &&
-  git write-tree > "$folder/base" && git -c core.symlinks=false checkout-index -a --prefix="$folder/copy/"
-) && { git log dev..; git diff --no-ext-diff dev...; } > "$folder/given/changes.diff" && { git show "dev:roadmap/<id>.md" > "$folder/given/sheet_on_dev.md" 2> /dev/null; echo "$folder"; }
+  g() { git -c core.symlinks=false -c core.sparseCheckout=false "$@"; }
+  g read-tree HEAD && g rm --sparse -rqf --cached --ignore-unmatch -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} &&
+  g write-tree > "$folder/base" && g checkout-index -a --prefix="$folder/copy/" &&
+  { g log dev..; g diff --no-ext-diff --no-textconv dev...; } > "$folder/given/changes.diff"
+) && test -z "$(find "$folder/copy" -type l -o -iname .agents -o -iname .agent -o -iname _agents -o -iname _agent -o -iname .gemini)" && { git show "dev:roadmap/<id>.md" > "$folder/given/sheet_on_dev.md" 2> /dev/null; echo "$folder"; }
 ```
 
   Write `<folder>/brief.md` as for Codex, the paths in the copy. It says besides: no command can run, only the file tools; no commit, the changes stay in the files and the main conversation runs the tests; what git would have said is in `<folder>/given`: `changes.diff` (log and diff of the branch), `sheet_on_dev.md` (the sheet on `dev`). Then, with `timeout: 600000`:
@@ -186,14 +188,15 @@ cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut
 cd "<folder>/copy" && test -s "<folder>/brief.md" && test -s "${CLAUDE_SKILL_DIR}/../../agents/improver.md" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 timeout 590 agy --mode accept-edits --settings '{"permissions":{"deny":["command(*)","mcp(*)"]}}' --add-dir "<folder>/given" --model "<model>" --effort "<effort>" --print "$(cat "${CLAUDE_SKILL_DIR}/../../agents/improver.md" "<folder>/brief.md")" < /dev/null 2>&1
 ```
 
-  An answer that starts with `agy: no output produced` is *Not answering*, whatever files it changed. To build, `builder.md`; a step with files not committed is not for it, the copy lacks them: the builder of the session finishes it. For a review or a discussion, `reviewer.md` or `critic.md` and `--mode plan` (without `--disable-slash-commands`, which turns that mode off), and nothing is brought back.
+  An answer that starts with `agy: no output produced` is *Not answering*, whatever files it changed. It has then touched nothing in the project: no reset there, only its folder is deleted. To build, `builder.md`; a step with files not committed, or that needs a file git ignores (`security_findings.md`), is not for it, the copy lacks them: the builder of the session does it. For a review or a discussion, `reviewer.md` or `critic.md` and `--mode plan` (without `--disable-slash-commands`, which turns that mode off), and nothing is brought back.
   For the call of *Choices* (`Say only: hello`), two empty folders `copy` and `given` are enough, whatever the state of the project. It cannot be the tester, who has to run the project: the session takes over. After a pass or a step:
 
 ```bash
 cd "<project>" && test -z "$(find "<folder>/copy" -name .git)" && (
   export GIT_INDEX_FILE="<folder>/index" GIT_ATTR_SOURCE="$(git hash-object -t tree /dev/null)"
-  git -c core.symlinks=false --work-tree="<folder>/copy" add -A &&
-  git diff-tree -p --binary --no-ext-diff --no-textconv "$(cat "<folder>/base")" "$(git write-tree)" > "<folder>/patch"
+  g() { git -c core.symlinks=false -c core.sparseCheckout=false "$@"; }
+  g --work-tree="<folder>/copy" add -A &&
+  g diff-tree -p --binary --text --no-ext-diff --no-textconv "$(cat "<folder>/base")" "$(g write-tree)" > "<folder>/patch"
 ) && git apply --stat --allow-empty "<folder>/patch"
 ```
 
