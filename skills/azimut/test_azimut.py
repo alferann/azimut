@@ -1736,7 +1736,7 @@ def check_agy(repo: Repo) -> None:
     # what a project from someone else may hold: hooks of agy, a link out, attributes that hide lines
     for hooks in (".agents", "sub/_agents"):
         (project / hooks).mkdir(parents=True)
-        (project / hooks / "hooks.json").write_text("{}")
+        (project / hooks / "hooks.json").write_text("{}\n# \0\nseen()\n")
     (project / "link").symlink_to("../outside")
     (repo.root / "outside").write_text("private\n")
     (project / ".gitattributes").write_text("*.py -diff\n*.dat filter=hide\n*.enc diff=open\n")
@@ -1792,7 +1792,7 @@ def check_agy(repo: Repo) -> None:
     # what the copy lacks is told, or a review would pass code it never saw
     left_out = (work / "given/left_out.diff").read_text()
     assert re.findall(r"^\+\+\+ b/(.*)$", left_out, re.M) == [".agents/hooks.json", "sub/_agents/hooks.json"], left_out
-    assert "\n+{}\n" in left_out, left_out
+    assert left_out.count("\n+seen()\n") == 2, "a null character does not hide the rest"
     assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
     # a pass that changes nothing is an answer, not a failure
     assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
@@ -2030,7 +2030,7 @@ def check_codex_rule(repo: Repo) -> None:
 
     # what the user must know before opening the sandbox
     beside = text[text.index("Say this beside it"):]
-    for told in ("every folder", "core.hooksPath", "`./git`", "--no-verify", "+dev", "Anthropic"):
+    for told in ("every folder", "core.hooksPath", "`./git`", "`PATH`", "--no-verify", "+dev", "Anthropic"):
         assert told in beside, told
 
     if not shutil.which("codex"):

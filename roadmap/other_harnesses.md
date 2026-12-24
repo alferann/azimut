@@ -96,3 +96,4 @@ One after the other: they share `SKILL.md` and `azimut.py`.
 - relay 2, codex/gpt-6.3-astra high left out (out of credits)
 - relay 3, agy/gemini-4-neon high: 5 changes, 5 kept
 - security, claude-opus-5-6: 3 reported, 3 true
+- security, claude-opus-5-6, second reading: 1 reported, 1 true

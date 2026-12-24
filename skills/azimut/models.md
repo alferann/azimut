@@ -37,7 +37,7 @@ cd "<project>" && folder=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" azimut
   g read-tree HEAD && g rm --sparse -rqf --cached --ignore-unmatch -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} &&
   g write-tree > "$folder/base" && g checkout-index -a --prefix="$folder/copy/" &&
   { g log dev..; g diff --no-ext-diff --no-textconv dev...; } > "$folder/given/changes.diff" &&
-  g diff --no-ext-diff --no-textconv "$GIT_ATTR_SOURCE" HEAD -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} > "$folder/given/left_out.diff"
+  g diff --text --no-ext-diff --no-textconv "$GIT_ATTR_SOURCE" HEAD -- ':(glob,icase)**/'{.agents,.agent,_agents,_agent,.gemini}{,'/**'} > "$folder/given/left_out.diff"
 ) && test -z "$(find "$folder/copy" -type l -o -iname .agents -o -iname .agent -o -iname _agents -o -iname _agent -o -iname .gemini)" && { git show "dev:roadmap/<id>.md" > "$folder/given/sheet_on_dev.md" 2> /dev/null; echo "$folder"; }
 ```
 
