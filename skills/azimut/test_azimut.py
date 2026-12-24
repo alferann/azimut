@@ -19,6 +19,7 @@ from azimut import (
     install_hook,
     progress,
     read_lang,
+    read_sheet,
     render,
     setting,
     speak,
@@ -1822,6 +1823,83 @@ def check_mistakes(repo: Repo) -> None:
         raise AssertionError("a single [feature] must be refused")
 
 
+def check_model_value(repo: Repo) -> None:
+    """What a model brought is read from the reviews; what cannot be counted is said."""
+    sheets = repo.root / "roadmap"
+    sheets.mkdir()
+
+    def read(line: str, title: str = "Reviews") -> list[tuple[object, ...]]:
+        (sheets / "a.md").write_text(f"## Decisions\n- relay 9, x: 1, 1\n\n## {title}\n{line}\n")
+        keys = ("stage", "model", "effort", "state", "proposed", "kept")
+        return [
+            tuple(p[key] for key in keys if key in p) if "model" in p else (p["stage"], p["line"])
+            for p in read_sheet(repo.root, "a")["passes"]
+        ]  # fmt: skip
+
+    astra = ("gpt-6.3-astra", "high")
+    for lines, expected in (
+        (("- relay 2, codex/gpt-6.3-astra high: 4 changes, 3 kept (2 undone: a, b)",
+          "- relais 2, codex/gpt-6.3-astra high : 4 proposés, 3 gardés, un laissé de côté",
+          "- relay 2, second reading, codex/gpt-6.3-astra high: 4 changes, 3 kept, 1 left out",
+          "- relais 2, codex/gpt-6.3-astra high, deuxième lecture : 4 changements, 3 gardés",
+          "- Relay 2, gpt-6.3-astra high: 4, 3"), ("relay", *astra, "counted", 4, 3)),
+        (("- discussion, codex/gpt-6.3-astra high: 5 points, 5 kept",
+          "- discussion, Second Reading, codex/gpt-6.3-astra high: 5 points, 5 kept",
+          "- discussion, Deuxième Lecture, codex/gpt-6.3-astra high : 5 points, 5 gardés",
+          "- discussion, deuxième lecture, codex/gpt-6.3-astra high : 5 points, 5 gardés"),
+         ("discussion", *astra, "counted", 5, 5)),
+        (("- relay 3, codex/gpt-6.3-astra high left out (quota: 3 of 5, 2 days)",
+          "- relais 3, codex/gpt-6.3-astra high laissé de côté (plus de quota)",
+          "- relay 3, codex/gpt-6.3-astra high, second reading left out (quota)",
+          "- relay 3, codex/gpt-6.3-astra high: left out (quota)"), ("relay", *astra, "left")),
+        (("- relay 3, codex/gpt-6.3-astra high: started",
+          "- relais 3, codex/gpt-6.3-astra high : commencé"), ("relay", *astra, "started")),
+        (("- relay 3, fable: 0 changes, 0 kept", "- relais 3, fable : 0 proposé"),
+         ("relay", "fable", "", "counted", 0, 0)),
+        (("- relay 3, ollama/astra:8b low: 2 changes, 1 kept",),
+         ("relay", "astra:8b", "low", "counted", 2, 1)),
+        (("- relay 3, tool/getting-started high: 2 changes, 1 kept",),
+         ("relay", "getting-started", "high", "counted", 2, 1)),
+        (("- relay 3, started-v2 high left out (quota)",),
+         ("relay", "started-v2", "high", "left")),
+        (("- discussion, tool/proofreading: 2 points, 1 kept",),
+         ("discussion", "proofreading", "", "counted", 2, 1)),
+        (("- relay 3, __proto__ low: 1 change, 1 kept",),
+         ("relay", "__proto__", "low", "counted", 1, 1)),
+    ):  # fmt: skip
+        for line in lines:
+            assert read(line) == [expected], line
+            assert read(line, "Relectures") == [expected], line
+    # a review that wraps is one review, and its second line is not another one
+    assert read("- relay 2, fable high: 4 changes,\n  3 kept") == [("relay", "fable", "high", "counted", 4, 3)]  # fmt: skip
+    assert read("- correctness, fable: 5 reported, 3 true, after a\n  discussion") == []
+    # never dropped in silence
+    for line in ("relay 2, fable high: 3 changes, 4 kept", "relay 2, fable high: 3 changes",
+                 "relay 2, fable high", "relay 2: 3 changes, 3 kept", "relay 2, a/: 1, 1",
+                 "discussion, left out (quota)", "discussion", "relay 2, <img src=x>: 1, 1",
+                 f"relay 2, fable: {'9' * 5000} changes, 1 kept",
+                 f"relay 2, {'a' * 101}: 1 change, 1 kept"):  # fmt: skip
+        assert read(f"- {line}") == [(line.split(",")[0].split()[0].strip(":"), line)], line
+    # another review, or a word of the same family
+    for line in ("correctness, fable high: 5 reported, 3 true", "critique 1, fable: 4 points, 2 kept",
+                 "relay, fable: 1, 1", "discussions, fable: 1, 1"):  # fmt: skip
+        assert read(f"- {line}") == [], line
+    # a bullet indented, missing or of another kind: no pass lends its numbers or vanishes
+    b = ("relay", "b", "high", "counted", 2, 1)
+    for bullet in ("  - ", "", "+ ", "  ", "2. ", "2) "):
+        above = "relay 2, a high: nothing proposed"
+        below = f"\n{bullet}relay 3, b high: 2 changes, 1 kept"
+        assert read(f"- {above}{below}") == [("relay", above), b], bullet
+        assert read(f"{above}{below}") == [("relay", above), b], bullet
+        assert read(f"- correctness, a: 1 reported, 1 true{below}") == [b], bullet
+    assert read_sheet(repo.root, "a", whole=False)["passes"] == []
+    (repo.root / "roadmap.toml").write_text(ROADMAP)
+    (sheets / "agenda.md").write_text("## Reviews\n- relay 2, fable: 1, 1\n")
+    data = build(repo.root)[0]
+    assert [len(f["passes"]) for f in data["features"]] == [1, 0, 0]
+    assert not any("passes" in feature for feature in summarize(data)["features"])
+
+
 if __name__ == "__main__":
     for check in (
         check_page,
@@ -1850,6 +1928,7 @@ if __name__ == "__main__":
         check_improve_rounds,
         check_instructions,
         check_mistakes,
+        check_model_value,
         check_odd_answers,
         check_models,
         check_relay,
