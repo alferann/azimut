@@ -245,3 +245,11 @@ area = "work"
 status = "idea"
 goal = "Have --check point at a line of discussion or relay that cannot be counted, as soon as it is written."
 parent = "model_value"
+
+[[feature]]
+id = "other_harnesses"
+title = "Azimut from Codex and Antigravity"
+area = "work"
+status = "idea"
+goal = "Run a project with Azimut from Codex or Antigravity, as a plugin of each, without Claude Code."
+parent = "agents_md"
