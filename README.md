@@ -183,7 +183,8 @@ nothing: the one of the session takes over, and you are told why. The sheet of a
 
 **A relay.** `/azimut choices` also asks which models take each feature further once it is built, one after the other, as many as you list. Each one may change the code, the tests, even the
 approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
-for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI.
+for correctness, not of the tester nor of the review for security. Each pass costs time and tokens, and Codex in the relay sends your code to OpenAI, Antigravity (`agy`) to Google. Antigravity
+works on a copy and only edits files; Claude runs the tests and brings back what it keeps.
 
 **A model in the discussion.** In `/azimut choices`, choose how hard the first model of the relay should think about each sheet. Autopilot takes the recommended `discuss = "medium"` if unanswered.
 With the choice still pending, `discuss = "off"` or an empty relay, the discussion stays between you and Claude.

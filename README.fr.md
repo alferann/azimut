@@ -187,7 +187,8 @@ pas n'arrête rien : celui de la session prend le relais, et on te dit pourquoi.
 
 **Un relais.** `/azimut choices` demande aussi quels modèles reprennent chaque feature une fois développée, l'un après l'autre, autant que tu en listes. Chacun peut changer le code, les tests,
 même l'approche, et corrige ce qu'il trouve faible au lieu de le signaler ; Claude garde ou défait chaque passe, et ne garde que ce qui a une raison qui compte pour toi. Le relais remplace le
-relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque passe coûte du temps et des tokens, et Codex dans le relais envoie ton code à OpenAI.
+relecteur de justesse, pas le testeur ni la relecture de sécurité. Chaque passe coûte du temps et des tokens, et Codex dans le relais envoie ton code à OpenAI, Antigravity (`agy`) à Google.
+Antigravity travaille sur une copie et ne fait que modifier des fichiers ; Claude lance les tests et rapporte ce qu'il garde.
 
 **Un modèle dans la discussion.** Dans `/azimut choices`, choisis l'effort avec lequel le premier modèle du relais examine chaque fiche. Sans réponse, l'autopilote prend le réglage recommandé `discuss = "medium"`.
 Tant que le choix reste en attente, avec `discuss = "off"` ou si le relais est vide, la discussion reste entre toi et Claude.
