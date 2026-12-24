@@ -27,6 +27,9 @@
 - **Models** : `session` and `agy` alone are a subagent on the model of the session. `agy/<model>` goes through the command of *Models*, since a subagent only takes a tier (`flash`, `pro`) and no effort. An effort that cannot be applied is said once.
 - **`other` is Claude, and so is the review for security** (answer of the user) : as from Codex. Set aside: Codex as `other`, two tools to have; Gemini reading its own code.
 - **The copy and the patch made by `azimut.py`** (idea kept by the user) : `--copy <id>` and `--patch <folder>` replace the two shell blocks of `models.md`, for the three tools. The shell uses `$(...)`, which no rule of Antigravity lets through by its beginning. Same limits: no `.git`, no live link, none of the folders where agy finds hooks, what was left out given as text, git's objects outside the project.
+- **A repository of its own for git, each time** : `--copy` and `--patch` make a new one, deleted at the end, that only reads the objects of the project. The shell ran git in the project, option after option against its settings; `core.fsmonitor`, a filter of `.git/info/attributes`, `log.showSignature` and the hook `post-index-change` still got through. Now no setting of the project, of the user nor of the environment counts, except what git ignores, so that nothing ignored comes back.
+- **Nothing in the folder is trusted at the return** : the tool may have written there. It only keeps the hash of the commit (`base`, checked), and git starts from it again; a `patch` that is a link is removed, not followed.
+- **What the script takes** : `<id>` is a feature of `roadmap.toml`, `<folder>` one made by `--copy`. `dev` is the most advanced of the local one and `origin/dev`, as on the pages. The copy goes in `~/.cache` or, refused there, in the temporary folder: `codex.md` no longer sets `XDG_CACHE_HOME`.
 - **The command of Claude goes from `codex.md` to `models.md`** : two tools use it now. Each layer only says how it gets out.
 - **Autopilot, with rules for one session** (answer of the user) : `--settings` is never saved, so nothing stays open, unlike the rule of Codex. Tried: the listed commands pass, in a subagent too, one that is not listed is refused, and the settings of the user do not change. Set aside: rules in `settings.json`, open in every project.
 - **What the rules open** : the forms of git of `codex_autopilot.md`, git that reads, `azimut.py`, the command of the tests, the folder of the copies, and the whole line of Claude. Never `command(*)`, `command(git)` nor `--dangerously-skip-permissions`.
@@ -42,13 +45,14 @@
 - **Rules** : a command with `$(...)`, a heredoc, or that sets `HOME` or `PATH` only passes when the rule is its whole line. So briefs are written with the file tool, and the command of Claude is a rule of its own, for one model and one effort.
 - **After a compaction** no hook runs: `antigravity.md` asks to read `azimut.toml` again.
 - Headless (`agy -p`), a refused command ends the answer with code 0: not a way to run the autopilot.
+- **The copy** : a submodule is an empty folder in it, and what a tool writes there does not come back. In a clone made without all its objects (`--filter`), what is missing is not fetched: an error, no copy.
 - **Not tried** : the files of the plugin once installed, outside the project (a question may come for each reading, and end after 60 seconds in a subagent); a refusal in autopilot in the window; Claude called through its rule.
 
 ## Steps
 
 One after the other: they share `azimut.py`, its tests or the same texts.
 
-- [ ] `--copy` and `--patch` in `azimut.py`; `models.md` and `codex.md` use them; the tests of the shell blocks, hostile projects included, now on the script
+- [x] `--copy` and `--patch` in `azimut.py`; `models.md` and `codex.md` use them; the tests of the shell blocks, hostile projects included, now on the script
 - [ ] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
 - [ ] Installed for real, see whether reading the files of the plugin asks; then `antigravity.md`, the line of each `SKILL.md`, no more `GEMINI.md`, *In Antigravity* in both README
 - [ ] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
@@ -62,11 +66,11 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 
 ## Where in the code
 
-- `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `skills/azimut/common.js` : `tool`
-- `skills/azimut/models.md` : *agy*, the two shell blocks; `codex.md` : *Claude*, *Agents*; `codex_autopilot.md` : *Check*, *Commands*
+- `skills/azimut/azimut.py` : `HARNESSES`, `OTHER`, `start_session`, `resolve_settings`, `cache_folder`; `make_copy`, `make_patch`, `git_apart` (`--copy`, `--patch`); `skills/azimut/common.js` : `tool`
+- `skills/azimut/models.md` : *agy*, which calls `--copy` and `--patch`; `codex.md` : *Claude*, *Agents*; `codex_autopilot.md` : *Check*, *Commands*
 - `GEMINI.md` is asked for in `skills/azimut/SKILL.md` (*Git*), `skills/new/SKILL.md`, `skills/convert/SKILL.md`, `README.md`, `README.fr.md`
 - `hooks/`, `.claude-plugin/`, `.codex-plugin/`, `agents/*.md`
-- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files`, `check_agy`, `check_claude`, `check_codex_rule`
+- `skills/azimut/test_azimut.py` : `check_harness`, `check_skill_files`, `check_agy`, `check_copy` (hostile projects), `check_claude`, `check_codex_rule`
 - Documentation of Antigravity: `https://antigravity.google/docs/<page>.md` (`build-plugins`, `hooks`, `permissions`, `subagents`)
 
 ## Reviews
