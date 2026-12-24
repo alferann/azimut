@@ -1530,7 +1530,7 @@ def check_agy(repo: Repo) -> None:
     blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
     prepare, call, bring = (
         next(block for block in blocks if word in block)
-        for word in ("checkout-index", "agy --mode", "write-tree")
+        for word in ("checkout-index", "agy --mode", "diff-tree")
     )
     project, tools, cache = (repo.root / name for name in ("a project", "tools", "cache"))
     for made in (project, tools, cache):
@@ -1548,6 +1548,15 @@ def check_agy(repo: Repo) -> None:
     (project / ".gitignore").write_text(".env\n")
     (project / "code.py").write_text("one\n")
     (project / "old.py").write_text("old\n")
+    # what a project from someone else may hold: hooks of agy, a link out, attributes that hide lines
+    for hooks in (".agents", "sub/_agents"):
+        (project / hooks).mkdir(parents=True)
+        (project / hooks / "hooks.json").write_text("{}")
+    (project / "link").symlink_to("../outside")
+    (repo.root / "outside").write_text("private\n")
+    (project / ".gitattributes").write_text("*.py -diff\n*.dat filter=hide\n")
+    (project / "big.dat").write_text("big\n")
+    git("config", "filter.hide.clean", "echo hidden")
     git("add", ".")
     git("commit", "-qm", "init")
     git("checkout", "-qb", "feature/a")
@@ -1559,10 +1568,14 @@ def check_agy(repo: Repo) -> None:
     fake.write_text(
         f"#!{sys.executable}\nimport json, os, pathlib, sys\n"
         "here = pathlib.Path.cwd()\n"
+        "added = pathlib.Path(sys.argv[sys.argv.index('--add-dir') + 1])\n"
+        "assert 'two' in (added / 'changes.diff').read_text()\n"
+        "assert (added / 'sheet_on_dev.md').read_text() == 'on dev\\n'\n"
         "seen = sorted(str(p.relative_to(here)) for p in here.rglob('*'))\n"
         "note = [sys.argv[1:], sys.stdin.read(), seen, sorted(os.environ)]\n"
         "(here.parent / 'noted').write_text(json.dumps(note))\n"
         "(here / 'code.py').write_text('three\\n')\n(here / 'new.py').write_text('new\\n')\n"
+        "(here / 'big.dat').write_text('unseen\\n')\n"
         "(here / 'old.py').unlink()\n(here / '.env').write_text('planted\\n')\nprint('IMPROVED')\n"
     )
     fake.chmod(0o755)
@@ -1596,19 +1609,31 @@ def check_agy(repo: Repo) -> None:
     for pair in (("--mode", "accept-edits"), ("--model", "gemini-9"), ("--effort", "high")):
         assert pair in pairs, (pair, args)
     assert not any("dangerously" in arg for arg in args[:-1]), args[:-1]
+    denied = json.loads(args[args.index("--settings") + 1])["permissions"]["deny"]
+    assert denied == ["command(*)", "mcp(*)"], denied
     # the brief is an argument: agy does not read its standard input
     assert given == "" and args[-2] == "--print", args[:-1]
     assert "You take over a feature" in args[-1] and args[-1].endswith(brief.rstrip())
     assert not list(repo.root.rglob("gone"))
-    # neither git, nor what it ignores, nor the tokens of the session
-    assert seen == [".gitignore", "code.py", "old.py", "roadmap", "roadmap/a.md"], seen
+    # neither git, nor what it ignores, nor hooks, nor the tokens of the session
+    assert seen == [".gitattributes", ".gitignore", "big.dat", "code.py", "link", "old.py", "roadmap", "roadmap/a.md"], seen  # fmt: skip
+    assert not (work / "copy/link").is_symlink()
     assert "A_TOKEN" not in names, names
 
+    # the branch may have moved meanwhile: that is not undone
+    (project / "later.md").write_text("later\n")
+    git("add", "later.md")
+    git("commit", "-qm", "docs(a): later")
     before = git("status", "--porcelain")
     assert run(bring, str(work)).returncode == 0
     assert git("status", "--porcelain") == before == "", "nothing moves before the patch is read"
+    patch = (work / "patch").read_text()
+    assert all(f"\n+{word}\n" in patch for word in ("three", "new", "unseen")) and "GIT binary" not in patch, patch
+    assert not any(word in patch for word in ("later", "hooks", "link", "planted")), patch
+    git("config", "--remove-section", "filter.hide")
+    git("checkout", "HEAD", "--", "big.dat")
     git("apply", "--index", str(work / "patch"))
-    assert git("status", "--porcelain").split("\n")[:-1] == ["M  code.py", "A  new.py", "D  old.py"]
+    assert git("status", "--porcelain").split("\n")[:-1] == ["M  big.dat", "M  code.py", "A  new.py", "D  old.py"]  # fmt: skip
     assert (project / ".env").read_text() == "KEY=fake\n"
     # a repository inside the copy would have git run its settings
     (work / "copy/.git").mkdir()
