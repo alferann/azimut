@@ -1,6 +1,6 @@
 # Autopilot in Codex
 
-Part of the Azimut method, for Codex only, read after `autopilot.md`: all of it holds, and this file says what is done otherwise. A subagent that commits is told in its brief to read *Commands* here, `<azimut>/codex_autopilot.md`, with the real path.
+Part of the Azimut method, for Codex only, read after `autopilot.md`: all of it holds, and this file says what is done otherwise. A subagent that commits is told in its brief to read *Commands* here, `<azimut>/codex_autopilot.md`, with the real path, and nothing else of it: *Check* is for the main conversation alone.
 
 Codex keeps `.git` read-only, and nobody is there to say yes. A command gets out of its sandbox by a rule that the user wrote, or it does not get out. So **never set `sandbox_permissions` in autopilot**, whatever the session allows: in a window, that request waits for ever.
 

@@ -2020,6 +2020,33 @@ def check_codex_rule(repo: Repo) -> None:
         assert (json.loads(result.stdout).get("decision") == "allow") == expected, (words, result.stdout)
 
 
+def check_handed_over(repo: Repo) -> None:
+    """A step ticked in Codex is read like any other, in the form codex.md gives it."""
+    folder = Path(__file__).parent
+    (repo.root / "roadmap.toml").write_text(
+        '[[feature]]\nid = "export"\ntitle = "Export"\nstatus = "active"\n'
+    )
+    (repo.root / "roadmap").mkdir()
+    sheet = repo.root / "roadmap" / "export.md"
+    form = re.search(r"`(- \[x\] <the step>.*?)`", (folder / "codex.md").read_text(encoding="utf-8"))[1]
+    marked = form.replace("<the step>", "read")
+    assert marked.endswith(" (codex)"), form
+    repo.git("add", "roadmap.toml")
+    repo.commit("chore: start")
+    repo.git("checkout", "-b", "dev")
+    repo.git("checkout", "-b", "feature/export")
+    repo.commit("feat(export): read")
+    for rest, counted in (("- [ ] write", [1, 2]), ("- [x] write", [2, 2])):
+        told = []
+        for done in ("- [x] read", marked):
+            sheet.write_text(f"## Steps\n{done}\n{rest}\n")
+            told.append((run_progress(repo), ask(folder, repo.root, "--next").stdout))
+            assert read_sheet(repo.root, "export")["steps"] == counted, done
+        assert told[0] == told[1], told
+    page = ask(folder, repo.root, "--stdout").stdout
+    assert "- [x] read (codex)" in json.loads(re.search(r"^const data = (.*);$", page, re.M)[1])["features"][0]["sheet"]
+
+
 def check_codex_commit(repo: Repo) -> None:
     """The check at the start tells a git that can be written, and leaves nothing behind."""
     text = Path(__file__).with_name("codex_autopilot.md").read_text(encoding="utf-8")
@@ -2516,6 +2543,7 @@ if __name__ == "__main__":
         check_claude,
         check_codex_rule,
         check_codex_commit,
+        check_handed_over,
         check_improve,
         check_improve_rounds,
         check_instructions,

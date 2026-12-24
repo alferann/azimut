@@ -6,7 +6,7 @@ argument-hint: "[feature, or a few words about it]"
 
 # Azimut : discuss
 
-In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there.
+In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there; without it, no commit goes through.
 
 One conversation that ends with a sheet ready to build from. Say so and stop if the feature is a fix or obviously small: it needs no discussion.
 

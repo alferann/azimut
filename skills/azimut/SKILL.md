@@ -6,7 +6,7 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 
 # Azimut
 
-In Codex, first read `codex.md`, from the folder of this file: it says what is done otherwise there.
+In Codex, first read `codex.md`, from the folder of this file: it says what is done otherwise there; without it, no commit goes through.
 
 - `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
@@ -89,7 +89,7 @@ The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-
 | Medium feature | discuss, build, relay, tester and reviewer |
 | Large feature | discuss, split, `Steps` in the sheet, one fresh builder per step, relay, tester and reviewer |
 
-Tick the `Steps` as they are done, in the same commit. A decision made while building goes into the sheet at once.
+Tick the `Steps` as they are done, in the same commit. One that ends with `(codex)` was built in a session of Codex; nothing else sets it apart. A decision made while building goes into the sheet at once.
 
 ## Git
 
@@ -107,7 +107,7 @@ Tick the `Steps` as they are done, in the same commit. A decision made while bui
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
 **Start** : clean tree, sheet ready, `status = "active"` committed on `dev` (`docs(roadmap): start <id>`), then the branch from `dev`. On a feature already active, take its branch, **merge `dev` into it** (an
-answer may have been written there), and go on at the first unticked step. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else** (unless `Reviews` has a relay line still `started`: then they are a pass, undone as *Agents* says; a step that another tool built is first checked against its snapshot, as a pass is), before any merge
+answer may have been written there), and go on at the first unticked step. Files not committed there, or a relay line still `started`, that this session did not write may be the work of another one still open, in Claude Code or in Codex: outside autopilot, say what they are and **ask whether one is still at work before finishing or undoing anything**. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else** (unless `Reviews` has a relay line still `started`: then they are a pass, undone as *Agents* says; a step that another tool built is first checked against its snapshot, as a pass is), before any merge
 or change of branch, or those files end up in another feature. One command goes to the end, with no `/clear` and no question between two steps:
 
 1. For each unticked step, however small, launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on, the settings that concern it. Without `Steps`, build it yourself, or launch one builder for the whole sheet when `build` is not `"session"`.
