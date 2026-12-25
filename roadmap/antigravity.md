@@ -53,6 +53,9 @@
 - **The file is named in the table of `SKILL.md`** : named in `antigravity.md` and `autopilot.md` only, it was not read before the first command, which then waited for a yes (seen twice).
 - **`GEMINI.md` is no longer created** : Antigravity read `AGENTS.md` in a project without it. Those that exist stay, see `gemini_pointer`.
 - **Handing over** : a step built there ends with `(antigravity)`; the rest as `codex.md` says.
+- **The last trials are made without the user** : the builder drives the real `agy` in a terminal, on a throwaway project with a fake `origin`, and answers its questions as a user would (answered by the user)
+- **Its file is read before any command, not with it** : the first line of each `SKILL.md` says so. Seen twice: both asked for in the same message, the command joined five others, without `--harness`. Tried after the change: one command per call from the first.
+- **"Step was canceled" is no refusal** : `antigravity.md` says so. Seen six times: `rm`, `cp` or `mv`, let through by a yes, ran and came back as canceled. Taken for a no, the first feature stopped halfway; told so, the next one looked and went on.
 
 ## Edge cases
 
@@ -62,11 +65,12 @@
 - **Rules** : a command with `$(...)`, a heredoc, or that sets `HOME` or `PATH` only passes when the rule is its whole line. So briefs are written with the file tool, and the command of Claude is a rule of its own, for one model and one effort.
 - **A folder opened for the first time in a session with rules** : the answer to the question of trust is saved in the settings of the user, the rules are not (tried).
 - **After a compaction** no hook runs: `antigravity.md` asks to read `azimut.toml` again.
+- **Many questions outside autopilot** : 44 and 99 for the two medium features tried, all answered yes. "Always allow" covers a command of `python3` only as it is, so each try of the project asks. And it did not last: in one conversation, `git commit` was asked for seven times out of eight. Cause not found, a short conversation kept it.
 - Headless (`agy -p`), a refused command ends the answer with code 0: not a way to run the autopilot.
 - **The copy** : a submodule is an empty folder in it, and what a tool writes there does not come back. In a clone made without all its objects (`--filter`), what is missing is not fetched: an error, no copy.
 - **The files of the plugin, once installed** : read without a question, in the main conversation and in a subagent, without `--add-dir` nor a rule (tried, with another file outside the project that did ask, and was lost after 60 seconds in the subagent). `/tmp` does not ask either.
 - **Installed from a folder**, `agy` copies all of it, `node_modules` and `.git` included (268 MB here): install from a clean copy.
-- **Not tried** : the installation from GitHub, which needs this version there; a compaction; a `deny` rule of the user during an autopilot; a machine with a sandbox.
+- **Not tried** : the installation from GitHub, which needs this version there; a compaction; a `deny` rule of the user during an autopilot; a machine with a sandbox; a pass of the relay by `agy/<model>` that changes something (the two that ran found nothing to change).
 
 ## Steps
 
@@ -76,7 +80,7 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 - [x] The manifest, `hooks.json`, `--harness antigravity` (hook, `other`, the name of the tool on the pages), the headers of `agents/*.md`
 - [x] Installed for real, see whether reading the files of the plugin asks; then `antigravity.md`, the line of each `SKILL.md`, no more `GEMINI.md`, *In Antigravity* in both README
 - [x] `antigravity_autopilot.md`: the check, the rules, what is said beside them; a test that the rules cover what the method types, and nothing more
-- [ ] With the user at the terminal: a medium feature up to its merge, then the autopilot with a feature that needs the review for security
+- [x] In a terminal, on a throwaway project: a medium feature up to its merge, then the autopilot with a feature that needs the review for security
 
 ## Out of scope
 
