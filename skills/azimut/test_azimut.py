@@ -1126,6 +1126,9 @@ def check_antigravity(repo: Repo) -> None:
     (root / "AGENTS.md").write_text("Tests: make test\n")
     assert "CLAUDE.md" not in start()
 
+    # a command that was let through and ran can come back as canceled: taken for a no, the work stopped
+    assert '"Step was canceled" is no refusal' in Path(__file__).with_name("antigravity.md").read_text(encoding="utf-8")
+
     # the commands keep their form, and the pages name the tool
     repo.git("add", ".")
     repo.commit("chore: start")
