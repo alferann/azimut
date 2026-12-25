@@ -1709,6 +1709,8 @@ def check_skill_files(repo: Repo) -> None:
         first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
         paths = re.match(r"In Codex, first read `([\w./]+)`, in Antigravity `([\w./]+)`", first).groups()
         assert [(file.parent / path).resolve() for path in paths] == [folder.resolve() / name for name in layers], file
+        # asked for together, the command leaves before the file is read (seen in Antigravity)
+        assert "and wait for its text before any command" in first, file
 
 
 def check_codex(repo: Repo) -> None:

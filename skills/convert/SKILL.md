@@ -6,7 +6,7 @@ argument-hint: "[project folder]"
 
 # Azimut : convert
 
-In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity.md`, from the folder of this file: it says what is done otherwise there; without it, commits and agents are lost.
+In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity.md`, from the folder of this file, and wait for its text before any command: it says what is done otherwise there; without it, commits and agents are lost.
 
 The project keeps its code and its history; it gains `roadmap.toml`, the sheets and the git rules. The formats are in
 `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. Nothing is deleted.
