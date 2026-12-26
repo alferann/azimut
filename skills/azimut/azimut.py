@@ -1876,6 +1876,9 @@ def main() -> int:
     if args.hook:
         return install_hook(root, speak(read_lang()))
     try:
+        if args.copy is not None or args.patch is not None:
+            # an object that is missing is not fetched: a project says how, a command included
+            os.environ["GIT_ALLOW_PROTOCOL"] = ""
         if args.copy is not None:
             print(make_copy(root, args.copy))
             return 0

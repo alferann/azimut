@@ -33,7 +33,7 @@ grep -m1 '^model:' "<folder>/log"
 python3 "<azimut>/azimut.py" "<project>" --copy "<id>"
 ```
 
-  Write `<folder>/brief.md` as for Codex, the paths in the copy. It says besides: no command can run, only the file tools; no commit, the changes stay in the files and the main conversation runs the tests; what git would have said is in `<folder>/given`: `changes.diff` (log and diff of the branch), `sheet_on_dev.md` (the sheet on `dev`), `left_out.diff` (the files that the copy lacks, whole, as text; empty most often): to be read like the rest, never changed. Then, with `timeout: 600000`:
+  Write `<folder>/brief.md` as for Codex, the paths in the copy. It says besides: no command can run, only the file tools; no commit, the changes stay in the files and the main conversation runs the tests; what git would have said is in `<folder>/given`: `changes.diff` (log and diff of the branch), `sheet_on_dev.md` (the sheet on `dev`), `left_out.diff` (the files that the copy lacks, whole, as text; empty most often): to be read like the rest, never changed. A file that `changes.diff` only calls binary is read whole in the copy: one null character is enough to hide its lines. A submodule is empty there (`Subproject commit`): the answer says that nobody read it, and a review for security is then a `FAIL`. Then, with `timeout: 600000`:
 
 ```bash
 cd "<folder>/copy" && test -s "<folder>/brief.md" && test -s "<azimut>/../../agents/improver.md" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 timeout 590 agy --mode accept-edits --settings '{"permissions":{"deny":["command(*)","mcp(*)"]}}' --add-dir "<folder>/given" --model "<model>" --effort "<effort>" --print "$(cat "<azimut>/../../agents/improver.md" "<folder>/brief.md")" < /dev/null 2>&1

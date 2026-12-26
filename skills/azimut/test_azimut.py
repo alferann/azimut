@@ -2168,6 +2168,22 @@ def check_copy(repo: Repo) -> None:
     refused("--copy", "a", why="invalid object", where=partial)
     assert sorted((partial / ".git/objects").rglob("*")) == fetched, "nothing is fetched"
 
+    # a project can name a command that would bring what is missing, its last commit here
+    hollow, called = home / "hollow", repo.root / "called"
+    git("init", "-q", "-b", "dev", str(hollow))
+    shutil.copy(project / "roadmap.toml", hollow)
+    (hollow / ".git/refs/heads/dev").write_text("1" * 40 + "\n")
+    for key, value in (
+        ("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "evil"), ("remote.evil.promisor", "true"),
+        ("remote.evil.url", f"ext::sh -c touch% {called}"), ("protocol.ext.allow", "always"),
+    ):  # fmt: skip
+        git("config", key, value, where=hollow)
+    subprocess.run(["git", "cat-file", "-e", "HEAD^{commit}"], check=False, cwd=hollow, capture_output=True)
+    assert called.exists(), "git asks nothing of that remote: this check shows nothing"
+    called.unlink()
+    refused("--copy", "a", why="fatal", where=hollow)
+    assert not called.exists(), "nothing of the project is run"
+
     # the settings of the machine count for nothing either
     tools, system, real = repo.root / "tools", repo.root / "system", shutil.which("git")
     tools.mkdir()
