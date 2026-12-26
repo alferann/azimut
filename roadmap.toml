@@ -264,6 +264,13 @@ goal = "Run a project with Azimut from Antigravity, as its plugin, without Claud
 parent = "other_harnesses"
 
 [[feature]]
+id = "local_roadmap"
+title = "A roadmap that is never public"
+area = "work"
+status = "idea"
+goal = "Publish the code of a project without its roadmap: no sheet, no setting, no past commit of them ever reaches a public repository."
+
+[[feature]]
 id = "paseo_codex"
 title = "Paseo writes the command of the agent on screen"
 area = "work"
