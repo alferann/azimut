@@ -101,4 +101,5 @@ One after the other: they share `azimut.py`, its tests or the same texts.
 ## Reviews
 
 - discussion, codex/gpt-6.3-astra medium left out (out of credits)
-- relay 2, codex/gpt-6.3-astra high: started
+- relay 2, codex/gpt-6.3-astra high: 2 changes, 2 kept
+- relay 3, agy/gemini-4-neon high: started
