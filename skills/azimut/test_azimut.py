@@ -1972,11 +1972,11 @@ def check_copy(repo: Repo) -> None:
         return folder
 
     def refused(*args: str, why: str, where: Path = project) -> None:
-        before = sorted(cache.iterdir())
+        before = sorted(cache.glob("*/*"))
         done = azimut(*args, where=where)
         assert done.returncode and why in done.stderr and not done.stdout, (args, done)
         assert "Traceback" not in done.stderr, done.stderr
-        assert sorted(cache.iterdir()) == before, "nothing half made is left"
+        assert sorted(cache.glob("*/*")) == before, "nothing half made is left"
 
     git("init", "-q", "-b", "main")
     (project / "roadmap.toml").write_text('[[feature]]\nid = "a"\n')
@@ -2158,6 +2158,33 @@ def check_copy(repo: Repo) -> None:
     git("add", ".", where=longer)
     git("commit", "-qm", "init", where=longer)
     assert azimut("--patch", str(copied(longer)), where=longer).returncode == 0
+
+    # objects that were never fetched: an error, no copy, and nothing asked of the remote
+    git("config", "uploadpack.allowFilter", "true")
+    partial = home / "partial"
+    git("clone", "-q", "--filter=blob:none", "--no-checkout", "-b", "feature/a", f"file://{project}", str(partial))
+    shutil.copy(project / "roadmap.toml", partial)
+    fetched = sorted((partial / ".git/objects").rglob("*"))
+    refused("--copy", "a", why="invalid object", where=partial)
+    assert sorted((partial / ".git/objects").rglob("*")) == fetched, "nothing is fetched"
+
+    # the settings of the machine count for nothing either
+    tools, system, real = repo.root / "tools", repo.root / "system", shutil.which("git")
+    tools.mkdir()
+    system.write_text(f'[core]\n\tfsmonitor = "{trap}"\n')
+    fake, path = tools / "git", f"{tools}:{os.environ['PATH']}"
+    fake.write_text(f'#!/bin/sh\nGIT_CONFIG_SYSTEM="{system}" exec "{real}" "$@"\n')
+    fake.chmod(0o755)
+    subprocess.run([str(fake), "status"], check=True, cwd=project, stdin=subprocess.DEVNULL, capture_output=True)
+    assert ran.exists(), "the trap of the machine is not set: this check shows nothing"
+    ran.unlink()
+    assert azimut("--patch", str(copied(PATH=path)), PATH=path).returncode == 0
+    assert not ran.exists(), ran.read_text()
+    # stopped by the user while the files are written: nothing half made is left
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *checkout-index*) touch "{ran}"; kill -INT $PPID; sleep 1;; esac\nexec "{real}" "$@"\n')
+    kept = sorted(cache.glob("*/*"))
+    assert azimut("--copy", "a", PATH=path).returncode and ran.exists()
+    assert sorted(cache.glob("*/*")) == kept, "nothing half made is left"
 
     # a name that is one of agy on a disk that ignores the case, and not for git: no copy
     (project / ".agent\u017f").write_text("seen()\n")
