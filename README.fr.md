@@ -111,7 +111,7 @@ faire perdre ta place. Après un `/clear`, *Azimut : commande suivante*, dans la
 
 Dans la barre latérale, chaque workspace montre où en est sa feature : `2/5` étapes, ou un avertissement quand une décision t'attend. **Azimut**, en haut, liste tous les projets que Paseo connaît sur la machine ; un clic ouvre le workspace du projet.
 
-![Tous les projets dans Paseo](roadmap/paseo_projects.webp)
+![Tous les projets dans Paseo](docs/paseo_projects.webp)
 
 ## Ce qui est écrit dans ton projet
 
