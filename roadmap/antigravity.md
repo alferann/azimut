@@ -74,3 +74,4 @@ Azimut installs in Antigravity as a plugin, from the same repository, and runs a
 - relay 3, agy/gemini-4-neon high left out (no answer in ten minutes)
 - security, claude-opus-5-6 high: 3 reported, 3 true
 - security, claude-opus-5-6 high: 2 reported, 2 true
+- security, claude-opus-5-6 high: 0 reported, 0 true
