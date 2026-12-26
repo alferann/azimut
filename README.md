@@ -152,7 +152,7 @@ your place. After a `/clear`, *Azimut: next command*, in the search (`Ctrl+K`), 
 
 In the sidebar, each workspace shows where its feature stands: `2/5` steps, or a warning when a decision waits for you. **Azimut**, at the top, lists all the projects Paseo knows on the machine; pressing one opens its workspace.
 
-![All projects in Paseo](roadmap/paseo_projects.webp)
+![All projects in Paseo](docs/paseo_projects.webp)
 
 ## What is written in your project
 

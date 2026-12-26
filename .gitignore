@@ -5,3 +5,8 @@ __pycache__/
 .claude/
 node_modules/
 package-lock.json
+
+# Azimut: the roadmap stays on this machine, never in git
+/roadmap.toml
+/roadmap/
+/azimut.toml
