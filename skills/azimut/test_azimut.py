@@ -2116,6 +2116,22 @@ def check_copy(repo: Repo) -> None:
     (copy / "closed").rmdir()
     # what the tool could write beside its copy is neither an option nor another project
     base = (work / "base").read_text()
+    # made in the temporary folder when the cache is refused, and read from another session
+    fallback = {"XDG_CACHE_HOME": str(project / "roadmap.toml"), "TMPDIR": str(home)}
+    made = azimut("--copy", "a", **fallback)
+    temporary = Path(made.stdout.removesuffix("\n"))
+    assert made.returncode == 0 and temporary.parent == home, made
+    assert azimut("--patch", str(temporary)).returncode == 0
+    shutil.rmtree(temporary)
+    # A link can point at a valid hash, or at a file that never ends.
+    (work / "base").rename(work / "saved")
+    (work / "base").symlink_to(work / "saved")
+    refused("--patch", str(work), why="Not a folder made by --copy")
+    (work / "base").unlink()
+    (work / "saved").rename(work / "base")
+    # A tree alone is not the commit that was copied.
+    (work / "base").write_bytes(git("rev-parse", "HEAD^{tree}").strip())
+    refused("--patch", str(work), why="commit")
     for wrong, why in (("--output=x", "Not a folder made by --copy"), ("0" * 40, "0" * 40)):
         (work / "base").write_text(wrong)
         refused("--patch", str(work), why=why)

@@ -1536,7 +1536,7 @@ def empty_tree(run: Callable[..., bytes]) -> str:
 
 def take_commit(run: Callable[..., bytes], commit: str) -> str:
     """Put a commit in the index without the folders of hooks, and return its tree."""
-    run("read-tree", commit)
+    run("read-tree", f"{commit}^{{commit}}")
     run("rm", "-rqf", "--cached", "--ignore-unmatch", "--", *LEFT_OUT)
     return run("write-tree").decode().strip()
 
@@ -1608,14 +1608,16 @@ def make_patch(root: Path, folder: Path) -> str:
     The tool could write in that folder: nothing there is trusted, and git reads it from a
     repository made anew.
     """
-    copy, patch = folder / "copy", folder / "patch"
-    try:
-        commit = (folder / "base").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        commit = ""
-    # it ends up on a command line: a hash, never an option
-    if not re.fullmatch(r"[0-9a-f]{40,64}", commit) or copy.is_symlink() or not copy.is_dir():  # fmt: skip
-        sys.exit(f"Not a folder made by --copy: {folder}")
+    refused = f"Not a folder made by --copy: {folder}"
+    copy, patch, base = folder / "copy", folder / "patch", folder / "base"
+    if copy.is_symlink() or not copy.is_dir() or base.is_symlink() or not base.is_file():
+        sys.exit(refused)
+    # Read at most one byte past the longest hash, even if the tool replaced base.
+    with base.open("rb") as file:
+        value = file.read(65)
+    if len(value) not in (40, 64) or not re.fullmatch(rb"[0-9a-f]+", value):
+        sys.exit(refused)
+    commit = value.decode("ascii")
     patch.unlink(missing_ok=True)  # an older one, or a link to a file of the user
     for path in walk(copy):
         if path.name.casefold() == ".git":
