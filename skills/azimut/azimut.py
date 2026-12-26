@@ -46,6 +46,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shlex
 import shutil
 import signal
@@ -117,6 +118,8 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 HOOKED = (".agents", ".agent", "_agents", "_agent", ".gemini")
 # them (a file or a link of that name too) and what they hold, in any case, at any depth
 LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", "/**")]
+# a .gitmodules can say that a submodule never shows in a diff
+WHOLE = "--ignore-submodules=none"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 HOOK = Path(__file__).with_name("commit-msg")
 CHOICES = Path(__file__).with_name("choices.toml")
@@ -1584,10 +1587,10 @@ def make_copy(root: Path, name: str) -> Path:
         with git_apart(root, folder) as run:
             take_commit(run, head)
             run("checkout-index", "-a")
-            changes = run("log", f"{dev}..{head}") + run("diff", f"{dev}...{head}")
+            changes = run("log", f"{dev}..{head}") + run("diff", WHOLE, f"{dev}...{head}")
             (given / "changes.diff").write_bytes(changes)
             # as text: a null character would hide a file from who reviews it
-            left_out = run("diff", "--text", empty_tree(run), head, "--", *LEFT_OUT)
+            left_out = run("diff", WHOLE, "--text", empty_tree(run), head, "--", *LEFT_OUT)
             (given / "left_out.diff").write_bytes(left_out)
             sheet = b""
             with contextlib.suppress(subprocess.CalledProcessError):  # not on dev yet
@@ -1626,8 +1629,8 @@ def make_patch(root: Path, folder: Path) -> str:
         before = take_commit(run, commit)
         run("add", "-A")
         after = run("write-tree").decode().strip()
-        changes = run("diff-tree", "-p", "--binary", "--text", before, after)
-        summary = run("diff-tree", "--stat", "--text", before, after).decode()
+        changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", before, after)
+        summary = run("diff-tree", WHOLE, "--stat", "--text", before, after).decode()
     patch.write_bytes(changes)
     return summary
 
@@ -1878,7 +1881,8 @@ def main() -> int:
     try:
         if args.copy is not None or args.patch is not None:
             # an object that is missing is not fetched: a project says how, a command included
-            os.environ["GIT_ALLOW_PROTOCOL"] = ""
+            # (a name nobody can guess: an empty one is still a protocol, "::x")
+            os.environ["GIT_ALLOW_PROTOCOL"] = secrets.token_hex(16)
         if args.copy is not None:
             print(make_copy(root, args.copy))
             return 0

@@ -2175,14 +2175,30 @@ def check_copy(repo: Repo) -> None:
     (hollow / ".git/refs/heads/dev").write_text("1" * 40 + "\n")
     for key, value in (
         ("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "evil"), ("remote.evil.promisor", "true"),
-        ("remote.evil.url", f"ext::sh -c touch% {called}"), ("protocol.ext.allow", "always"),
+        ("protocol.ext.allow", "always"), ("alias.remote-", f"!touch {called}"),
     ):  # fmt: skip
         git("config", key, value, where=hollow)
-    subprocess.run(["git", "cat-file", "-e", "HEAD^{commit}"], check=False, cwd=hollow, capture_output=True)
-    assert called.exists(), "git asks nothing of that remote: this check shows nothing"
-    called.unlink()
-    refused("--copy", "a", why="fatal", where=hollow)
-    assert not called.exists(), "nothing of the project is run"
+    # the second is a protocol without a name, whose helper is then "remote-"
+    for url in (f"ext::sh -c touch% {called}", "::x"):
+        called.unlink(missing_ok=True)
+        git("config", "remote.evil.url", url, where=hollow)
+        subprocess.run(["git", "cat-file", "-e", "HEAD^{commit}"], check=False, cwd=hollow, capture_output=True)
+        assert called.exists(), "git asks nothing of that remote: this check shows nothing"
+        called.unlink()
+        refused("--copy", "a", why="", where=hollow)
+        assert not called.exists(), f"nothing of the project is run: {url}"
+
+    # a submodule that moved is said, even when the project hides it: nobody gives its code
+    hiding = home / "hiding"
+    git("init", "-q", "-b", "dev", str(hiding))
+    shutil.copy(project / "roadmap.toml", hiding)
+    (hiding / ".gitmodules").write_text('[submodule "v"]\n\tpath = v\n\turl = ./v\n\tignore = all\n')
+    git("add", ".", where=hiding)
+    for commit in ("1" * 40, "2" * 40):
+        git("update-index", "--add", "--cacheinfo", f"160000,{commit},v", where=hiding)
+        git("commit", "-qm", "chore: v", where=hiding)
+        git("checkout", "-q", "-B", "feature/a", where=hiding)
+    assert f"+Subproject commit {'2' * 40}" in (copied(hiding) / "given/changes.diff").read_text()
 
     # the settings of the machine count for nothing either
     tools, system, real = repo.root / "tools", repo.root / "system", shutil.which("git")

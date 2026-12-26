@@ -73,3 +73,4 @@ Azimut installs in Antigravity as a plugin, from the same repository, and runs a
 - relay 2, codex/gpt-6.3-astra high: 2 changes, 2 kept
 - relay 3, agy/gemini-4-neon high left out (no answer in ten minutes)
 - security, claude-opus-5-6 high: 3 reported, 3 true
+- security, claude-opus-5-6 high: 2 reported, 2 true
