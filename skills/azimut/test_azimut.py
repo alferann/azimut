@@ -1117,6 +1117,18 @@ def check_antigravity(repo: Repo) -> None:
         assert start(folder) == "", str(folder)[:80]
     for given in (b"", b"{", b"[]", b"null", b'"/"', b"{}", b"\xff", b"[" * 100_000):
         assert answer(given) == "", given[:80]
+    # Trimming the path would turn on the autopilot of a neighbouring project.
+    for ending in ("", " ", "\r", "\n"):
+        neighbour = root / ".git" / f"project{ending}"
+        neighbour.mkdir()
+        here = Repo(str(neighbour))
+        (neighbour / "roadmap.toml").write_text(ROADMAP)
+        settings = chosen if ending else "autopilot = true\n"
+        (neighbour / "azimut.toml").write_text(settings, encoding="utf-8")
+        assert start(str(neighbour)).endswith(f"\n\n{settings}"), repr(neighbour)
+        assert here.commit("chore: start")
+        data = ask(Path(__file__).parent, neighbour, "--json", "--harness", "antigravity")
+        assert json.loads(data.stdout)["autopilot"] == (None if ending else "project"), repr(neighbour)
     # it reads AGENTS.md by itself, never CLAUDE.md, and does not rename it
     old = root / "CLAUDE.md"
     old.write_text("Tests: make test\n")

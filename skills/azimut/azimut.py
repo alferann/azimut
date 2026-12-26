@@ -433,6 +433,14 @@ def git(root: Path, *args: str) -> str:
     ).stdout
 
 
+def git_path(folder: Path, *args: str) -> Path:
+    """Keep the exact path: even a carriage return before git's newline can be its name."""
+    found = subprocess.run(
+        ["git", "-C", str(folder), "rev-parse", *args], check=True, capture_output=True
+    ).stdout
+    return Path(os.fsdecode(found.removesuffix(b"\n")))
+
+
 def find_ref(root: Path, name: str) -> str | None:
     """Return the most advanced of the local and remote branch of that name.
 
@@ -844,7 +852,7 @@ def read_workspace(given: IO[bytes]) -> Path | None:
 def start_session(folder: Path, compacted: bool, harness: str = "claude") -> None:
     """Print what a session is told, for the hook: nothing most of the time."""
     try:
-        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        root = git_path(folder, "--show-toplevel")
         if not (root / "roadmap.toml").exists():
             return
     except (OSError, ValueError, subprocess.CalledProcessError):
@@ -1483,8 +1491,7 @@ def git_apart(root: Path, folder: Path) -> Iterator[Callable[..., bytes]]:
     """
 
     def place(name: str) -> Path:
-        found = git(root, "rev-parse", "--path-format=absolute", "--git-path", name)
-        return Path(found.rstrip("\n"))
+        return git_path(root, "--path-format=absolute", "--git-path", name)
 
     settings = {"core.symlinks": "false", "core.attributesFile": os.devnull}
     with contextlib.suppress(subprocess.CalledProcessError):  # not set
@@ -1860,7 +1867,7 @@ def main() -> int:
         if (folder / ".git").exists():  # run from a project: its neighbours
             folder = folder.parent
         return show(write_all(folder, args.harness), args.no_open)
-    root = Path(git(args.project, "rev-parse", "--show-toplevel").rstrip("\n"))
+    root = git_path(args.project, "--show-toplevel")
     if not (root / "roadmap.toml").exists():
         print(f"No roadmap.toml in {root}", file=sys.stderr)
         return 2
