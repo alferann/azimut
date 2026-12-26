@@ -1,0 +1,7 @@
+{
+  "azimut": {
+    "SessionStart": [
+      { "type": "command", "command": "python3 skills/azimut/azimut.py --session --harness antigravity", "timeout": 30 }
+    ]
+  }
+}

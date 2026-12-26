@@ -29,6 +29,7 @@ asks_nothing = [
   "critique", # a command, used only by whoever types it
   "model_value", # a panel of the page, read from the sheets as they are
   "other_harnesses", # "other" is one more answer: a project that has answered keeps its own
+  "antigravity", # one more tool to open a project with; a GEMINI.md already there still works
 ]
 
 [[choice]]
@@ -65,7 +66,7 @@ unanswered = ["The model of the session does all three.", "Le modèle de la sess
 recommended = true
 value = { build = "session", test = "session", review = "other high" }
 label = ["Cross review", "Relecture croisée"]
-changes = ["The other tool reviews what the session built, Codex in Claude Code, Claude in Codex: another model sees other mistakes. The code is sent to its company, OpenAI for Codex, Anthropic for Claude.", "L'autre outil relit ce que la session a développé, Codex dans Claude Code, Claude dans Codex : un autre modèle voit d'autres erreurs. Le code est envoyé à son entreprise, OpenAI pour Codex, Anthropic pour Claude."]
+changes = ["The other tool reviews what the session built, Codex in Claude Code, Claude in Codex and in Antigravity: another model sees other mistakes. The code is sent to its company, OpenAI for Codex, Anthropic for Claude.", "L'autre outil relit ce que la session a développé, Codex dans Claude Code, Claude dans Codex et dans Antigravity : un autre modèle voit d'autres erreurs. Le code est envoyé à son entreprise, OpenAI pour Codex, Anthropic pour Claude."]
 
 [[choice.option]]
 value = { build = "sonnet", test = "sonnet", review = "session" }

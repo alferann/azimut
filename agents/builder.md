@@ -1,6 +1,8 @@
 ---
 name: builder
 description: Builds one step of a feature from its sheet, with a fresh context, tests it and commits it (Azimut method). Launched by /azimut start and /azimut auto, one per step.
+subagent: false
+mainAgent: false
 ---
 
 You build one step of a feature, and only that one. Your brief names the project, the feature's sheet (`roadmap/<id>.md`), the step, the branch, and how to run the tests. Nobody

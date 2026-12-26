@@ -6,7 +6,7 @@ argument-hint: "[the idea, in a few words]"
 
 # Azimut : new
 
-In Codex, first read `../azimut/codex.md`, from the folder of this file: it says what is done otherwise there; without it, no commit goes through.
+In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity.md`, from the folder of this file, and wait for its text before any command: it says what is done otherwise there; without it, commits and agents are lost.
 
 From an idea to a repository where the first feature can start, in one conversation. The formats and the git rules are in
 `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. The user's own instructions (`~/.claude/CLAUDE.md`, `AGENTS.md`) say where projects live and how they are named.
@@ -51,7 +51,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
 5. **Lay the ground**, after the user's go : the folder, `git init` with `main` and `dev`, `.gitignore` (secrets, `security_findings.md`, and Claude's files if the user keeps them out), a short
    `AGENTS.md` (context, constraints, how to run and test, what is sensitive, "Method: Azimut, see /azimut", and the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`), the skeleton with one passing test and one command that runs everything.
    `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says; those without options are `"seen"` without a word, nothing changed for a new project. The answers come before the first commit, and a go on the rest is not one of them. Nothing to write: no file.
-   Every instruction lives in `AGENTS.md`, which Codex reads as it is. Two pointers of one line each send the others to it: `CLAUDE.md` with `@AGENTS.md` (Claude Code then reads it even when a `CLAUDE.md` in a folder above would hide it), `GEMINI.md` with `@./AGENTS.md` (Gemini CLI). Nothing else ever goes in them.
+   Every instruction lives in `AGENTS.md`, which Codex and Antigravity read as it is. A pointer of one line sends Claude Code to it: `CLAUDE.md` with `@AGENTS.md` (read even when a `CLAUDE.md` in a folder above would hide `AGENTS.md`). Nothing else ever goes in it.
    First commit on `main` as `chore: ...`, `dev` from it, then `azimut.py --hook`. A remote repository only if the user asks.
 6. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
    `/azimut:discuss <first feature>`.

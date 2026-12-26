@@ -18,6 +18,10 @@ works on it. choices.toml lists what there is to choose: a missing key is pendin
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
+       azimut.py [project] --copy <feature>  (for a tool that only edits files: the last
+           commit in a new folder, whose path is printed)
+       azimut.py [project] --patch <folder>  (what that tool changed there, as a patch;
+           the project is not touched)
        azimut.py [project] --session [compact]  (run by the plugin when a session
            starts, or when its conversation was compacted)
        azimut.py --all [folder of projects]
@@ -27,8 +31,9 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
        azimut.py --theme neon|graphite
        azimut.py --autopilot on|off
 
---harness codex, with any of them, when Codex runs it: the commands are written as they
-are typed there.
+--harness codex or antigravity, with any of them, when that tool runs it: the commands
+are written as they are typed there, and "other" is Claude. With --session, Antigravity
+gives the project on standard input.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shlex
 import shutil
 import signal
@@ -50,7 +56,7 @@ import tempfile
 import threading
 import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -66,9 +72,9 @@ except ImportError:  # Windows
     resource = None
 
 THEMES = ("neon", "graphite")
-HARNESSES = ("claude", "codex")
+HARNESSES = ("claude", "codex", "antigravity")
 # what "other" is in each harness: the tool that is not the session
-OTHER = {"claude": "codex", "codex": "claude"}
+OTHER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
     "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
@@ -108,6 +114,12 @@ STATE = re.compile(
 ALONE_TITLES = ("Decided alone", "Décidé seul")
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# the folders where Antigravity finds hooks, which it runs without a question
+HOOKED = (".agents", ".agent", "_agents", "_agent", ".gemini")
+# them (a file or a link of that name too) and what they hold, in any case, at any depth
+LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", "/**")]
+# a .gitmodules can say that a submodule never shows in a diff
+WHOLE = "--ignore-submodules=none"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 HOOK = Path(__file__).with_name("commit-msg")
 CHOICES = Path(__file__).with_name("choices.toml")
@@ -422,6 +434,14 @@ def git(root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
     ).stdout
+
+
+def git_path(folder: Path, *args: str) -> Path:
+    """Keep the exact path: even a carriage return before git's newline can be its name."""
+    found = subprocess.run(
+        ["git", "-C", str(folder), "rev-parse", *args], check=True, capture_output=True
+    ).stdout
+    return Path(os.fsdecode(found.removesuffix(b"\n")))
 
 
 def find_ref(root: Path, name: str) -> str | None:
@@ -814,16 +834,28 @@ def after_move(root: Path, text: str, to_commit: bool) -> str:
 
 
 def point_to_claude(root: Path) -> str:
-    """Return what Codex is told of a CLAUDE.md, which it does not read by itself."""
+    """Return what Codex and Antigravity are told of a CLAUDE.md, which they do not read."""
     if (root / "AGENTS.md").exists() or not (root / "CLAUDE.md").is_file():
         return ""
     return f"The instructions of this project are in {root / 'CLAUDE.md'}, without an AGENTS.md: read that file before working here."  # fmt: skip
 
 
+def read_workspace(given: IO[bytes]) -> Path | None:
+    """Return the folder Antigravity works in, from what it gives a hook, if it names one.
+
+    The hook runs in the folder of the plugin, itself a project: never that one instead.
+    """
+    try:
+        folder = Path(json.loads(given.read())["cwd"])
+    except (OSError, ValueError, LookupError, TypeError, RecursionError):
+        return None  # not what Antigravity says it gives
+    return folder if folder.is_absolute() else None
+
+
 def start_session(folder: Path, compacted: bool, harness: str = "claude") -> None:
     """Print what a session is told, for the hook: nothing most of the time."""
     try:
-        root = Path(git(folder, "rev-parse", "--show-toplevel").strip())
+        root = git_path(folder, "--show-toplevel")
         if not (root / "roadmap.toml").exists():
             return
     except (OSError, ValueError, subprocess.CalledProcessError):
@@ -840,7 +872,7 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     if told:
         messages.append(f"Azimut: {say(*told)}")
         contexts.append(after_move(root, messages[0], told[0].endswith("to commit")))
-    if harness == "codex" and (pointer := point_to_claude(root)):
+    if harness != "claude" and (pointer := point_to_claude(root)):
         contexts.append(pointer)
     if behind := None if compacted else paseo_behind():
         messages.append(say(*behind))
@@ -850,8 +882,11 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     answer = {"systemMessage": "\n".join(messages)} if messages else {}
     if context := "\n\n".join(contexts):
         output = {"hookEventName": "SessionStart", "additionalContext": context}
+        answer |= {"hookSpecificOutput": output}
+        if harness == "antigravity":
+            answer = {"injectSteps": [{"systemMessage": {"systemMessage": context}}]}
         # in ASCII: a letter the terminal cannot write would stop everything
-        print(json.dumps(answer | {"hookSpecificOutput": output}))
+        print(json.dumps(answer))
 
 
 def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
@@ -1448,6 +1483,158 @@ def cache_folder() -> Path:
             sys.exit(f"The page cannot be written: {error}")
 
 
+@contextlib.contextmanager
+def git_apart(root: Path, folder: Path) -> Iterator[Callable[..., bytes]]:
+    """Give a git that works on the copy in that folder, and runs nothing anyone has set.
+
+    A filter, a hook, fsmonitor, a diff tool, the gpg of a log: the settings of a project
+    or of its user can run a command almost anywhere. So its repository is a new one,
+    deleted afterwards, that only reads the objects of the project. The .git of the project
+    is not written either: the sandbox of Codex forbids it.
+    """
+
+    def place(name: str) -> Path:
+        return git_path(root, "--path-format=absolute", "--git-path", name)
+
+    settings = {"core.symlinks": "false", "core.attributesFile": os.devnull}
+    with contextlib.suppress(subprocess.CalledProcessError):  # not set
+        ignored = git(root, "config", "--type=path", "core.excludesFile").rstrip("\n")
+        settings["core.excludesFile"] = str(root / ignored)
+    options = [word for key, value in settings.items() for word in ("-c", f"{key}={value}")]  # fmt: skip
+    # between quotes: a ":" in the path would make two of it
+    objects = re.sub(r'(["\\])', r"\\\1", str(place("objects")))
+    environment = {
+        name: value for name, value in os.environ.items() if not name.startswith("GIT_")
+    } | {
+        "GIT_WORK_TREE": str(folder / "copy"),
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES": f'"{objects}"',
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ATTR_NOSYSTEM": "1",
+    }
+
+    def run(*args: str) -> bytes:
+        return subprocess.run(
+            ["git", *options, *args], check=True, capture_output=True,
+            cwd=folder / "copy", env=environment, stdin=subprocess.DEVNULL,
+        ).stdout  # fmt: skip
+
+    with tempfile.TemporaryDirectory(dir=folder) as own:
+        environment["GIT_DIR"] = own
+        form = git(root, "rev-parse", "--show-object-format").strip()
+        run("init", "-q", "--template=", f"--object-format={form}")
+        Path(own, "info").mkdir(exist_ok=True)
+        for name in ("info/exclude", "shallow"):
+            if place(name).exists():
+                shutil.copyfile(place(name), Path(own, name))
+        # the attributes of the project count for nothing: they can hide or change lines
+        environment["GIT_ATTR_SOURCE"] = empty_tree(run)
+        yield run
+
+
+def empty_tree(run: Callable[..., bytes]) -> str:
+    """Return the empty tree, whose name depends on the hash that the project uses."""
+    return run("hash-object", "-t", "tree", "--stdin").decode().strip()
+
+
+def take_commit(run: Callable[..., bytes], commit: str) -> str:
+    """Put a commit in the index without the folders of hooks, and return its tree."""
+    run("read-tree", f"{commit}^{{commit}}")
+    run("rm", "-rqf", "--cached", "--ignore-unmatch", "--", *LEFT_OUT)
+    return run("write-tree").decode().strip()
+
+
+def walk(folder: Path) -> Iterator[Path]:
+    """Return all that a folder holds, without following a link; what cannot be read stops."""
+
+    def stop(error: OSError) -> None:
+        raise error
+
+    for place, folders, files in os.walk(folder, onerror=stop):
+        for name in (*folders, *files):
+            yield Path(place, name)
+
+
+def make_copy(root: Path, name: str) -> Path:
+    """Copy the last commit for a tool that only edits files, and return the new folder.
+
+    `copy` has no .git, nothing git ignores, no live link and no folder of hooks. `given`
+    says what git would have said. `base` is the commit, for make_patch.
+    """
+    # not by build(): it calls git with the settings of the project
+    features = read_toml(root / "roadmap.toml").get("feature")
+    if not isinstance(features, list) or not any(
+        isinstance(feature, dict) and feature.get("id") == name for feature in features
+    ):
+        sys.exit(f"No feature {name!r} in roadmap.toml: --list gives them")
+    dev = find_ref(root, "dev")
+    if not dev:
+        sys.exit("No branch dev: nothing to compare the feature with")
+    head, dev = (git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip() for ref in ("HEAD", dev))  # fmt: skip
+    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        made = tempfile.mkdtemp(dir=cache)
+    except OSError:  # the sandbox of Codex forbids it
+        made = tempfile.mkdtemp(prefix="azimut_copy.")
+    folder = Path(made).resolve()
+    try:
+        copy, given = folder / "copy", folder / "given"
+        copy.mkdir()
+        given.mkdir()
+        (folder / "base").write_text(head)
+        with git_apart(root, folder) as run:
+            take_commit(run, head)
+            run("checkout-index", "-a")
+            changes = run("log", f"{dev}..{head}") + run("diff", WHOLE, f"{dev}...{head}")
+            (given / "changes.diff").write_bytes(changes)
+            # as text: a null character would hide a file from who reviews it
+            left_out = run("diff", WHOLE, "--text", empty_tree(run), head, "--", *LEFT_OUT)
+            (given / "left_out.diff").write_bytes(left_out)
+            sheet = b""
+            with contextlib.suppress(subprocess.CalledProcessError):  # not on dev yet
+                sheet = run("show", f"{dev}:roadmap/{name}.md")
+            (given / "sheet_on_dev.md").write_bytes(sheet)
+        for path in walk(copy):
+            if path.is_symlink() or path.name.casefold() in HOOKED:
+                sys.exit(f"No copy: it would hold {path.relative_to(copy)}, a link or a place for hooks")  # fmt: skip
+    except BaseException:  # stopped by the user too: nothing half made stays
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return folder
+
+
+def make_patch(root: Path, folder: Path) -> str:
+    """Write `patch` in a folder of make_copy, what changed in its copy; return a summary.
+
+    The tool could write in that folder: nothing there is trusted, and git reads it from a
+    repository made anew.
+    """
+    refused = f"Not a folder made by --copy: {folder}"
+    copy, patch, base = folder / "copy", folder / "patch", folder / "base"
+    if copy.is_symlink() or not copy.is_dir() or base.is_symlink() or not base.is_file():
+        sys.exit(refused)
+    # Read at most one byte past the longest hash, even if the tool replaced base.
+    with base.open("rb") as file:
+        value = file.read(65)
+    if len(value) not in (40, 64) or not re.fullmatch(rb"[0-9a-f]+", value):
+        sys.exit(refused)
+    commit = value.decode("ascii")
+    patch.unlink(missing_ok=True)  # an older one, or a link to a file of the user
+    for path in walk(copy):
+        if path.name.casefold() == ".git":
+            sys.exit(f"No patch: the copy holds a repository, {path.relative_to(copy)}")
+    with git_apart(root, folder) as run:
+        before = take_commit(run, commit)
+        run("add", "-A")
+        after = run("write-tree").decode().strip()
+        changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", before, after)
+        summary = run("diff-tree", WHOLE, "--stat", "--text", before, after).decode()
+    patch.write_bytes(changes)
+    return summary
+
+
 def render_all(
     projects: list[dict[str, Any]],
     others: list[Any],
@@ -1639,6 +1826,8 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--progress", action="store_true", help="where things stand")
     mode.add_argument("--next", action="store_true", help="next command in autopilot")
+    mode.add_argument("--copy", metavar="FEATURE", help="copy the last commit for another tool")  # fmt: skip
+    mode.add_argument("--patch", metavar="FOLDER", type=Path, help="what that tool changed in its copy")  # fmt: skip
     mode.add_argument("--list", action="store_true", help="print the feature ids")
     mode.add_argument("--check", action="store_true", help="only report problems")
     mode.add_argument("--hook", action="store_true", help="install the git rules")
@@ -1672,19 +1861,36 @@ def main() -> int:
             parser.error("--folders needs --json or --stdout")
         return 0
     if args.session:
-        start_session(args.project, args.session == "compact", args.harness)
+        folder = args.project
+        if args.harness == "antigravity":
+            folder = read_workspace(sys.stdin.buffer)
+        if folder:
+            start_session(folder, args.session == "compact", args.harness)
         return 0
     if args.all:
         folder = args.project.resolve()
         if (folder / ".git").exists():  # run from a project: its neighbours
             folder = folder.parent
         return show(write_all(folder, args.harness), args.no_open)
-    root = Path(git(args.project, "rev-parse", "--show-toplevel").rstrip("\n"))
+    root = git_path(args.project, "--show-toplevel")
     if not (root / "roadmap.toml").exists():
         print(f"No roadmap.toml in {root}", file=sys.stderr)
         return 2
     if args.hook:
         return install_hook(root, speak(read_lang()))
+    try:
+        if args.copy is not None or args.patch is not None:
+            # an object that is missing is not fetched: a project says how, a command included
+            # (a name nobody can guess: an empty one is still a protocol, "::x")
+            os.environ["GIT_ALLOW_PROTOCOL"] = secrets.token_hex(16)
+        if args.copy is not None:
+            print(make_copy(root, args.copy))
+            return 0
+        if args.patch is not None:
+            print(make_patch(root, args.patch.resolve()), end="")
+            return 0
+    except OSError as error:  # a full disk, a folder that cannot be read
+        sys.exit(str(error))
     data, problems = build(root, whole=not args.json, harness=args.harness)
     if args.list:
         for feature in data["features"]:
@@ -1729,4 +1935,4 @@ if __name__ == "__main__":
     except tomllib.TOMLDecodeError as error:
         sys.exit(f"roadmap.toml: {error}")
     except subprocess.CalledProcessError as error:
-        sys.exit(error.stderr.strip())
+        sys.exit(os.fsdecode(error.stderr).strip())
