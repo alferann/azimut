@@ -138,6 +138,7 @@ WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 # what keeps it out, in .gitignore: the last ones win over those of the project
 IGNORED = ("/roadmap.toml", "/roadmap/", "/azimut.toml")
+IGNORE_TITLE = "# Azimut: the roadmap stays on this machine, never in git"
 # files of .git that say git was stopped in the middle of something
 HALFWAY = ("MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
 HOOKS = [Path(__file__).with_name(name) for name in ("commit-msg", "pre-push")]
@@ -483,6 +484,11 @@ def ignored(root: Path, name: str) -> bool:
     return subprocess.run(call, check=False, capture_output=True).returncode == 0
 
 
+def ignores_roadmap(home: Path) -> bool:
+    """Before restoring anything, check the whole folder and both TOML files."""
+    return all(ignored(home, name.removeprefix("/")) for name in IGNORED)
+
+
 def is_local(home: Path) -> bool:
     """Tell whether the roadmap here is the user's: ignored, and not one of a commit."""
     if not ignored(home, "roadmap.toml") or git(home, "ls-files", "--", *ROADMAP):
@@ -562,6 +568,23 @@ def nested_repository(home: Path) -> Path | None:
     return None
 
 
+def missing_files(home: Path, names: str) -> list[str]:
+    """Find missing paths without letting git replace a file or link above them."""
+    gone = []
+    for name in names.split("\0"):
+        if not name:
+            continue
+        path = home
+        for part in Path(name).parts:
+            path = path / part
+            if not os.path.lexists(path):
+                gone.append(name)
+                break
+            if path.is_symlink() or not path.is_dir():
+                break
+    return gone
+
+
 def save_roadmap(
     home: Path, message: str | None = None
 ) -> tuple[str | None, list[tuple[str, str]]]:
@@ -572,9 +595,10 @@ def save_roadmap(
     """
     saves = saves_folder(home)
     kept = (saves / "HEAD").exists()
-    if not kept and not (home / "roadmap.toml").exists():
+    missing = not (home / "roadmap.toml").exists()
+    if not kept and missing:
         return None, []
-    if not is_local(home):
+    if not is_local(home) or (missing and not ignores_roadmap(home)):
         if not kept and message is None:
             return None, []  # a project that commits its roadmap
         later = both(
@@ -597,9 +621,16 @@ def save_roadmap(
         ]  # fmt: skip
     told = []
     try:
-        if not (home / "roadmap.toml").exists():
+        if missing:
             names = git_saves(home, "ls-tree", "-r", "-z", "--name-only", "HEAD")
-            gone = [n for n in names.split("\0") if n and not os.path.lexists(home / n)]
+            gone = missing_files(home, names)
+            if "roadmap.toml" not in gone:
+                return None, [
+                    both(
+                        "Cannot put back roadmap.toml: check its path",
+                        "Impossible de remettre roadmap.toml : vérifier son chemin",
+                    )
+                ]
             git_saves(home, "checkout", "-q", "HEAD", "--", *gone)
             date = git_saves(home, "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M").strip()  # fmt: skip
             told.append(
@@ -669,19 +700,31 @@ def list_obstacles(home: Path) -> list[tuple[str, str]]:
                 f"dev n'est pas la branche sortie dans {home} : git checkout dev, là",
             )
         )
-    missing = set(IGNORED) - set(read_lines(home / ".gitignore"))
-    if missing and git(home, "diff", "--name-only", "HEAD", "--", ".gitignore"):
+    ignore = home / ".gitignore"
+    if ignore.is_symlink():
+        found.append(
+            both(
+                ".gitignore is a link: replace it with a file",
+                ".gitignore est un lien : le remplacer par un fichier",
+            )
+        )
+    elif git(
+        home, "status", "--porcelain", "--untracked-files=all", "--ignored", "--", ".gitignore"
+    ) and not resumed_ignore(home):
         found.append(both(".gitignore has changes not committed: commit them", ".gitignore a des changements pas commités : les commiter"))  # fmt: skip
-    # what is staged would go in the commit; the rest of the work in progress does not
+    # A conversion interrupted after rm --cached leaves staged deletions. Anything
+    # else staged in the roadmap could be its only copy, even with a clean worktree.
     others = [f":(exclude){name}" for name in (*ROADMAP, ".gitignore")]
     state = git_path(home, "--path-format=absolute", "--git-dir")
     if any((state / name).exists() for name in HALFWAY) or git(
         home, "diff", "--cached", "--name-only", "--", ".", *others
+    ) or git(
+        home, "diff", "--cached", "--no-renames", "--diff-filter=d", "--name-only", "--", *ROADMAP
     ):
         found.append(
             both(
-                "changes are staged, or a merge is not finished: commit them, or take them out (git reset)",
-                "des changements sont indexés, ou une fusion n'est pas finie : les commiter, ou les retirer (git reset)",
+                "changes are staged, or a merge is not finished: check git status and keep a copy of staged work before unstaging it",
+                "des changements sont indexés, ou une fusion n'est pas finie : vérifier git status et garder une copie du travail indexé avant de le retirer",
             )
         )  # fmt: skip
     apart = git(
@@ -720,6 +763,28 @@ def read_lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines() if path.exists() else []
 
 
+def resumed_ignore(home: Path) -> bool:
+    """Only our additions may be committed when a conversion resumes."""
+    if git(home, "diff", "--cached", "--name-only", "--", ".gitignore") and git(
+        home, "diff", "--name-only", "--", ".gitignore"
+    ):
+        return False  # a different version is staged
+    before = b""
+    if git(home, "ls-tree", "HEAD", "--", ".gitignore"):
+        before = subprocess.run(
+            ["git", "cat-file", "blob", "HEAD:.gitignore"],
+            cwd=home, capture_output=True, check=True,
+        ).stdout
+    ignore = home / ".gitignore"
+    if not ignore.is_file():
+        return False
+    lines = before.splitlines()
+    added = [line.encode() for line in IGNORED if line.encode() not in lines]
+    return bool(added) and ignore.read_bytes().splitlines() in (
+        lines + added, lines + [IGNORE_TITLE.encode()] + added
+    )
+
+
 def leave_git(home: Path) -> None:
     """Commit on dev that git ignores the roadmap, without touching it on the disk.
 
@@ -737,15 +802,14 @@ def leave_git(home: Path) -> None:
         if missing := [line for line in IGNORED if line not in there]:
             text = before[ignore] or b""
             gap = b"" if text.endswith(b"\n") or not text else b"\n"
-            title = "# Azimut: the roadmap stays on this machine, never in git"
-            added = "\n".join([title, *missing, ""])
+            added = "\n".join([IGNORE_TITLE, *missing, ""])
             ignore.write_bytes(text + gap + added.encode())
-        if not all(ignored(home, name) for name in ("roadmap.toml", "roadmap/x", "azimut.toml")):
+        if not ignores_roadmap(home):
             sys.exit(speak(read_lang())(
                 f"Nothing was changed: with its lines in {ignore}, git still does not ignore the roadmap",
                 f"Rien n'a été changé : même avec ses lignes dans {ignore}, git n'ignore toujours pas la roadmap",
             ))  # fmt: skip
-        git(home, "rm", "-rqf", "--cached", "--ignore-unmatch", "--", *ROADMAP)
+        git(home, "rm", "-rq", "--cached", "--ignore-unmatch", "--", *ROADMAP)
         git(home, "add", "--", ".gitignore")
         if git(home, "diff", "--cached", "--name-only"):
             git(home, "commit", "-qm", "chore: keep the roadmap out of git")
@@ -767,7 +831,7 @@ def convert(root: Path, say: Say) -> int:
     shared = git_path(root, "--path-format=absolute", "--git-common-dir")
     own = git_path(root, "--path-format=absolute", "--git-dir")
     home = shared.parent if own != shared and shared.name == ".git" else root
-    local = is_local(home)
+    local = is_local(home) and ignores_roadmap(home)
     if not local and (obstacles := list_obstacles(home)):
         print(say("Nothing was changed. First:", "Rien n'a été changé. D'abord :"), file=sys.stderr)
         for obstacle in obstacles:
@@ -803,10 +867,18 @@ def last_committed(home: Path) -> str | None:
     For another clone of a project converted since: pulling removed the files there.
     """
     with contextlib.suppress(subprocess.CalledProcessError):  # no commit yet
-        gone = git(home, "log", "-1", "--format=%h", "--diff-filter=D", "HEAD", "--", "roadmap.toml").strip()  # fmt: skip
-        if gone and ignored(home, "roadmap.toml"):
-            names = git(home, "ls-tree", "--name-only", f"{gone}^", "--", *ROADMAP).split()
-            return f"git -C {shlex.quote(str(home))} restore --source={gone}^ -- {' '.join(names)}"  # fmt: skip
+        gone = git(home, "log", "-1", "--no-show-signature", "--format=%h", "--diff-filter=D", "HEAD", "--", "roadmap.toml").strip()  # fmt: skip
+        if gone and is_local(home) and ignores_roadmap(home):
+            names = subprocess.run(
+                ["git", "ls-tree", "-rz", "--name-only", f"{gone}^", "--", *ROADMAP],
+                cwd=home, capture_output=True, check=True,
+            ).stdout
+            missing = missing_files(home, os.fsdecode(names))
+            if "roadmap.toml" in missing:
+                return shlex.join([
+                    "git", "-C", str(home), "--literal-pathspecs", "restore",
+                    f"--source={gone}^", "--", *missing,
+                ])
     return None
 
 
@@ -1248,14 +1320,15 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
         root = git_path(folder, "--show-toplevel")
         home = roadmap_folder(root)
         _, history = save_roadmap(home)
-        if not (home / "roadmap.toml").exists():
+        missing = not (home / "roadmap.toml").exists()
+        if missing and not history:
             return
     except (OSError, ValueError, subprocess.CalledProcessError):
         return  # not a repository
     try:
         # never in the middle of a conversation, where work is in progress
         # and only by Claude Code: it checks what Claude Code would read
-        skipped = compacted or harness != "claude"
+        skipped = missing or compacted or harness != "claude"
         told = None if skipped else move_instructions(root, folder.resolve())
     except (OSError, ValueError, subprocess.CalledProcessError):
         told = None  # a state that is not ours to judge
@@ -1272,7 +1345,7 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     if behind := None if compacted else paseo_behind():
         messages.append(say(*behind))
         contexts.append(f"{say(*behind)}. Tell the user in your first answer, in one line; the update is theirs to run.")  # fmt: skip
-    if settings := hand_over(home):
+    if not missing and (settings := hand_over(home)):
         contexts.append(settings)  # last: it ends with a file of the project
     answer = {"systemMessage": "\n".join(messages)} if messages else {}
     if context := "\n\n".join(contexts):
@@ -1992,6 +2065,16 @@ def make_clone(root: Path, home: Path) -> Path:
         )  # fmt: skip
         git(folder, "remote", "remove", "origin")
         add_roadmap(home, folder)
+        # A link copied from the local roadmap could let the critic edit the
+        # original. Inspect the copy, without following even a top-level link.
+        for name in ROADMAP:
+            path = folder / name
+            if path.is_symlink():
+                sys.exit(f"No clone: {name} is a link")
+            if path.is_dir():
+                for entry in walk(path):
+                    if entry.is_symlink() or entry.name.casefold() == ".git":
+                        sys.exit(f"No clone: {entry.relative_to(folder)} is a link or a repository")
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -2068,11 +2151,9 @@ def make_patch(root: Path, folder: Path) -> str:
             sys.exit(f"No patch: the copy holds a repository, {path.relative_to(copy)}")
     with git_apart(root, folder) as run:
         before = take_commit(run, commit)
-        run("add", "-A")
-        # the roadmap that make_copy added: never in a patch, whatever .gitignore became
-        added = [name for name in ROADMAP if not run("ls-tree", before, "--", name)]
-        if added:
-            run("rm", "-rqf", "--cached", "--ignore-unmatch", "--", *added)
+        # Neither .gitignore nor base is trusted. Even a base replaced with a
+        # pre-conversion commit must not bring the local roadmap into the patch.
+        run("add", "-A", "--", ".", *(f":(exclude){name}" for name in ROADMAP))
         after = run("write-tree").decode().strip()
         changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", before, after)
         summary = run("diff-tree", WHOLE, "--stat", "--text", before, after).decode()
@@ -2348,10 +2429,11 @@ def main() -> int:
             print(f"! {speak(read_lang())(*text)}", file=sys.stderr)
     if not (home / "roadmap.toml").exists():
         if (saves_folder(home) / "HEAD").exists():
-            print(speak(read_lang())(
-                f"roadmap.toml is gone from {home}, not its history: azimut.py --check puts it back",
-                f"roadmap.toml a disparu de {home}, pas son historique : azimut.py --check le remet",
-            ), file=sys.stderr)  # fmt: skip
+            if args.json or args.stdout:  # otherwise we already said why recovery failed
+                print(speak(read_lang())(
+                    f"roadmap.toml is gone from {home}, not its history: azimut.py --check puts it back",
+                    f"roadmap.toml a disparu de {home}, pas son historique : azimut.py --check le remet",
+                ), file=sys.stderr)  # fmt: skip
             return 1
         print(f"No roadmap.toml in {home}", file=sys.stderr)
         if taken := last_committed(home):
@@ -2369,6 +2451,9 @@ def main() -> int:
             return 1
         if files:
             git_saves(home, "restore", f"--source={save}", "--staged", "--worktree", "--", *files)  # fmt: skip
+            # A checkout can erase these files before the next call. Recovery reads
+            # HEAD, which would otherwise still contain the changes we just undid.
+            git_saves(home, "commit", "-q", "--allow-empty", "-m", f"put back from {save}")
         else:
             changes = git_saves(home, "diff", save, saved)
             sys.stdout.buffer.write(os.fsencode(changes))
