@@ -2305,13 +2305,12 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
     """Return the folders that make_folder made for this user, by key: never a link."""
     user = os.getuid() if hasattr(os, "getuid") else 0  # Windows, where a file has none
     found: dict[str, list[Path]] = {}
-    seen, shared = set(), open_places()
-    safe = copies_folder("tmp")
-    for location in (copies_folder(), safe, *shared):
+    seen = set()
+    for location in (copies_folder(), copies_folder("tmp"), *open_places()):
         try:
             try:
                 place = Path(os.path.realpath(location, strict=True))
-                if place in seen or (location == safe and is_under(place, shared)):
+                if place in seen:
                     continue
                 paths = sorted(place.iterdir())
             except (FileNotFoundError, NotADirectoryError):
@@ -2321,8 +2320,6 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
                 named = MADE.fullmatch(path.name)
                 if not named or (named["title"] is None) != (named["kind"] == "tmp"):
                     continue
-                if (location == safe) != bool(GUARDED.fullmatch(named["kind"])):
-                    continue  # never take a snapshot from a place that a tool can write
                 try:
                     info = path.lstat()
                 except FileNotFoundError:
@@ -2334,6 +2331,14 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
                 raise
             errors.append(error)
     return found
+
+
+def can_trust(folder: Path) -> bool:
+    """Tell whether a folder can be used again: a snapshot, only where no tool can write."""
+    if not GUARDED.fullmatch(MADE.fullmatch(folder.name)["kind"]):
+        return True
+    safe = Path(os.path.realpath(copies_folder("tmp")))
+    return folder.parent == safe and not is_under(safe, open_places())
 
 
 def delete_folder(folder: Path) -> bool:
@@ -2798,7 +2803,10 @@ def main() -> int:
                 print(make_folder(home, feature, *kind))
             else:
                 for folder in find_folders().get(folder_key(roadmap_git(home), feature), []):
-                    print(folder)
+                    if can_trust(folder):
+                        print(folder)
+                    else:  # --clean deletes it all the same
+                        print(f"Left out, a tool could write there: {folder}", file=sys.stderr)
             return 0
         if args.clean is not None:
             return clean(home, args.clean)

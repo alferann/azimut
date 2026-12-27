@@ -2512,19 +2512,24 @@ def check_clean_only_its_own(repo: Repo) -> None:
     assert mine.exists() and len(list(places.iterdir())) == 13, sorted(places.iterdir())
 
     # Only tmp omits the title, and the sandbox must never supply a saved snapshot.
-    for path in (places / f"{key}_brief_1234abcd", places / f"same_a_{key}_tmp_1234abcd",
-                 tmp / f"same_a_{key}_r2_1234abcd", tmp / f"{key}_tmp_1234abcd"):
+    for path in (places / f"{key}_brief_1234abcd", places / f"same_a_{key}_tmp_1234abcd"):
         path.mkdir()
         (path / "file").write_text("kept\n")
         kept.append(path)
-    assert ask(script, root, "--folder", "a").stdout == f"{mine}\n"
+    planted = [places / f"{key}_tmp_1234abcd", tmp / f"same_a_{key}_r2_1234abcd"]
+    for path in planted:
+        path.mkdir()
+    shown = ask(script, root, "--folder", "a")
+    assert shown.stdout == f"{mine}\n" and all(str(path) in shown.stderr for path in planted), shown
     # What was a directory when listed may be a link when deletion starts.
     with contextlib.redirect_stderr(io.StringIO()) as failure:
         assert not azimut.delete_folder(link)
     assert str(link) in failure.getvalue()
     done = ask(script, root, "--clean", "a")
-    assert done.returncode == 0 and done.stdout == f"Deleted: {mine}\n" and not done.stderr, done
-    assert not os.path.lexists(mine)
+    assert done.returncode == 0 and not done.stderr, done
+    # one that cannot be used again is deleted all the same: nothing is left without a word
+    assert done.stdout == "".join(f"Deleted: {path}\n" for path in (planted[0], mine, planted[1])), done
+    assert not any(os.path.lexists(path) for path in (mine, *planted))
     assert all((path / "file").read_text() == "kept\n" for path in kept)
     assert link.is_symlink() and file.read_text() == "kept\n"
     assert (precious / "kept").read_text() == "kept\n" and (precious / "closed").stat().st_mode & 0o777 == 0o500
