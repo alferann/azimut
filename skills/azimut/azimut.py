@@ -566,6 +566,9 @@ def unsafe_place(home: Path) -> tuple[str, str] | None:
     def stop(error: OSError) -> None:
         raise error
 
+    def show(path: object) -> str:
+        return CONTROLS.sub("?", str(path))
+
     for name in ROADMAP:
         if (home / name).is_symlink() or not (home / name).is_dir():
             continue
@@ -573,15 +576,16 @@ def unsafe_place(home: Path) -> tuple[str, str] | None:
             for place, folders, files in os.walk(home / name, onerror=stop):
                 for inside in (*folders, *files):
                     if inside.casefold() == ".git":
-                        nested = Path(place, inside)
+                        nested = show(Path(place, inside))
                         return both(
                             f"{nested} is a git repository, whose settings could run a command. Take it out of there",
                             f"{nested} est un dépôt git, dont les réglages pourraient lancer une commande. Sors-le de là",
                         )  # fmt: skip
         except OSError as error:
+            closed = show(error.filename)
             return both(
-                f"{error.filename} cannot be read: look at its permissions",
-                f"{error.filename} ne peut pas être lu : regarde ses droits",
+                f"{closed} cannot be read: look at its permissions",
+                f"{closed} ne peut pas être lu : regarde ses droits",
             )
     return None
 
@@ -613,48 +617,72 @@ def held_by_git(home: Path) -> dict[str, set[str]]:
     held: dict[str, set[str]] = {}
     since = int(git_saves(home, "log", "-1", "--format=%ct"))
     try:
-        moves = git(home, "log", "-g", "--no-show-signature", "--date=unix", "--format=%gd %H %P", "HEAD")  # fmt: skip
+        moves = git(home, "log", "-g", "--no-show-signature", "--date=unix", "--format=%gd %H %P", "HEAD", "--")  # fmt: skip
     except subprocess.CalledProcessError:  # no commit yet
         return held
     for move in moves.splitlines():
         when, commit, *parents = move.split()
         if int(when.partition("{")[2].rstrip("}")) < since:
-            break
-        for sha in (commit, *parents[1:]):
-            files = subprocess.run(
-                ["git", "ls-tree", "-rz", sha, "--", *ROADMAP],
-                cwd=home, capture_output=True, check=True,
-            ).stdout  # fmt: skip
-            for line in filter(None, os.fsdecode(files).split("\0")):
-                about, _, name = line.partition("\t")
-                held.setdefault(name, set()).add(about.split()[2])
+            continue
+        calls = [["ls-tree", "-rz", commit]]
+        for merged in parents[1:]:
+            # only what that branch changed: git leaves the others as they are on the disk
+            base = subprocess.run(
+                ["git", "merge-base", parents[0], merged], check=False, cwd=home, capture_output=True, text=True
+            ).stdout.split()  # fmt: skip
+            calls.append(["diff-tree", "-r", "-z", "--no-renames", "--diff-filter=d", *(base or [EMPTY_TREE]), merged])  # fmt: skip
+        for call in calls:
+            out = subprocess.run(
+                ["git", *call, "--", *ROADMAP], cwd=home, capture_output=True, check=True
+            ).stdout
+            fields = [field for field in os.fsdecode(out).split("\0") if field]
+            if call[0] == "ls-tree":  # "<mode> blob <sha>\t<name>"
+                pairs = [(name, about.split()[2]) for about, _, name in (f.partition("\t") for f in fields)]  # fmt: skip
+            else:  # ":<mode> <mode> <sha> <sha> <status>", then the name
+                pairs = [(name, about.split()[3]) for about, name in zip(fields[::2], fields[1::2], strict=True)]  # fmt: skip
+            for name, sha in pairs:
+                held.setdefault(name, set()).add(sha)
     return held
 
 
-def put_back(home: Path) -> list[str]:
-    """Put back, as last saved, what git took away or replaced, and return these files.
+def is_object(home: Path, sha: str) -> bool:
+    """Tell whether git holds this content in the project, without fetching it."""
+    apart = os.environ | {"GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": secrets.token_hex(16)}
+    call = ["git", "-C", str(home), "cat-file", "-e", sha]
+    return not subprocess.run(call, check=False, capture_output=True, env=apart).returncode
 
-    A sheet deleted or changed by the user stays so, unless roadmap.toml is gone too.
+
+def put_back(home: Path) -> tuple[list[str], list[str]]:
+    """Put back, as last saved, what git took away or replaced.
+
+    Return these files, then those that git may have replaced: left as they are, since the
+    user may have written them. A sheet deleted by the user stays so, unless roadmap.toml is
+    gone too.
     """
     gone = missing_files(home, git_saves(home, "ls-tree", "-rz", "--name-only", "HEAD"))
     names = git_saves(home, "diff", "-z", "--name-only", "HEAD", "--", *ROADMAP).split("\0")
     changed = [name for name in names if name and name not in gone]
     if not gone and not changed:
-        return []
+        return [], []
     held = held_by_git(home)
     back = [name for name in gone if name in held or "roadmap.toml" in gone]
+    doubtful = []
     for name in changed:
         path = home / name
-        if name not in held or not path.is_file() or path.resolve() != home.resolve() / name:
+        if not path.is_file() or path.resolve() != home.resolve() / name:
             continue
-        if git(home, "hash-object", "--no-filters", "--", name).strip() in held[name]:
+        sha = git(home, "hash-object", "--no-filters", "--", name).strip()
+        if sha in held.get(name, ()):
             back.append(name)
+        # converted on its way to the disk (end of lines), or by a merge --squash, a stash
+        elif name in held or is_object(home, sha):
+            doubtful.append(name)
     # roadmap.toml last: stopped before it, the next call does it all again
     back.sort(key=lambda name: name == "roadmap.toml")
     for part in ([n for n in back if n != "roadmap.toml"], [n for n in back if n == "roadmap.toml"]):  # fmt: skip
         if part:
             git_saves(home, "checkout", "-q", "HEAD", "--", *part)
-    return back
+    return back, doubtful
 
 
 def name_files(names: list[str]) -> str:
@@ -695,7 +723,7 @@ def save_roadmap(
         return None, [both(f"Roadmap not saved: {en}", f"Roadmap pas enregistrée : {fr}")]
     told = []
     try:
-        back = put_back(home) if kept else []
+        back, doubtful = put_back(home) if kept else ([], [])
         if missing and "roadmap.toml" not in back:
             return None, [
                 both(
@@ -735,12 +763,20 @@ def save_roadmap(
         git_saves(home, "add", "-f", "--", *there)
         # -a: what was deleted too
         git_saves(home, "commit", "-qa", "--allow-empty", "-m", message or "azimut.py")
+        if doubtful:
+            names = name_files(doubtful)
+            told.append(
+                both(
+                    f"Saved, but git may have replaced it with an old text or someone else's: {names}. To take back the one saved before: azimut.py --put-back {last} <file>",
+                    f"Enregistré, mais git l'a peut-être remplacé par un ancien texte ou celui d'un autre : {names}. Pour reprendre celui d'avant : azimut.py --put-back {last} <fichier>",
+                )
+            )  # fmt: skip
         if deleted:
             names = name_files(deleted)
             told.append(
                 both(
-                    f"No longer in the roadmap: {names}. To take a file back: azimut.py --put-back {last} <file>",
-                    f"Plus dans la roadmap : {names}. Pour reprendre un fichier : azimut.py --put-back {last} <fichier>",
+                    f"No longer in the roadmap: {names}. If git took it away (a merge undone), take it back: azimut.py --put-back {last} <file>",
+                    f"Plus dans la roadmap : {names}. Si git l'a emporté (une fusion annulée), le reprendre : azimut.py --put-back {last} <fichier>",
                 )
             )
         return git_saves(home, "rev-parse", "--short", "HEAD").strip(), told

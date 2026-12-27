@@ -4095,6 +4095,34 @@ def check_sheets_back(repo: Repo) -> None:
         repo.git("reset", "-q", "--hard", "HEAD^")
     assert not lost, "\n".join(lost)
 
+    # the same text by ways HEAD does not tell, or changed on its way to the disk: at least said
+    repo.git("checkout", "-q", "-b", "feature/theirs", "dev")
+    (root / ".gitattributes").write_text("*.md text eol=crlf\n")
+    repo.git("add", ".gitattributes")
+    sheet.write_text("from a stranger\n")
+    assert repo.git("add", "-f", "roadmap") and repo.git("commit", "-qnm", "feat(agenda): theirs")
+    assert repo.git("tag", "crlf") and repo.git("rm", "-q", "--cached", ".gitattributes")
+    (root / ".gitattributes").unlink()
+    assert repo.git("commit", "-qn", "--amend", "--no-edit") and repo.git("checkout", "-qf", "dev")
+    ask(script, root, "--list")
+    time.sleep(1.1)  # git dates to the second: HEAD went through that commit before this save
+    ask(script, root, "--save", "later")
+    ways = {
+        "a squash": (("merge", "-q", "--squash", "feature/theirs"), ("rm", "-rq", "--cached", "roadmap")),
+        "a cherry-pick": (("cherry-pick", "-n", "feature/theirs"), ("restore", "--staged", "roadmap")),
+        "a merge that converts": (("merge", "-q", "--no-ff", "-m", "x", "crlf"), ("reset", "-q", "HEAD^")),
+    }
+    for way, calls in ways.items():
+        assert sheet.read_text() == "latest\n", way
+        assert all(repo.git(*call) for call in calls), way
+        assert "stranger" in sheet.read_text(), way
+        done = ask(script, root, "--list")
+        assert "may have replaced it" in done.stderr and "stranger" in sheet.read_text(), (way, done)
+        assert not ask(script, root, "--list").stderr, "said once"
+        save = done.stderr.split("--put-back ")[1].split()[0]
+        assert ask(script, root, "--put-back", save, "roadmap/agenda.md").returncode == 0
+        (root / ".gitattributes").unlink(missing_ok=True)
+
     # once told, what the user deletes stays deleted, and can be taken back
     assert repo.git("checkout", "-q", "old") and repo.git("checkout", "-q", "dev")
     assert "put back" in ask(script, root, "--list").stderr
@@ -4114,6 +4142,74 @@ def check_sheets_back(repo: Repo) -> None:
     repo.git("remote", "add", "origin", str(root / ".git" / "nowhere"))
     done = ask(script, root, "--convert")
     assert done.returncode == 1 and "git rebase" in done.stderr and "push their branches" not in done.stderr, done
+
+
+def check_git_or_user(repo: Repo) -> None:
+    """What git did is told from what the user did, when HEAD does not say it plainly."""
+    script, root = Path(__file__).parent, repo.root
+    sheet, other = root / "roadmap" / "agenda.md", root / "roadmap" / "photos.md"
+    wrong = []
+
+    def look(why: str, *, kept: bool) -> None:
+        """The sheet must come back by the command given, or stay deleted by the user.
+
+        git keeps no trace of these: to guess would undo what the user wrote or deleted.
+        """
+        done = ask(script, root, "--list")
+        if "--put-back " not in done.stderr:
+            wrong.append(f"{why}: not told, {done.stderr!r}")
+        elif kept:
+            save = done.stderr.split("--put-back ")[1].split()[0]
+            assert ask(script, root, "--put-back", save, "roadmap/agenda.md").returncode == 0
+        found = sheet.read_text() if sheet.exists() else "gone"
+        if found != ("latest\n" if kept else "gone"):
+            wrong.append(f"{why}: {found!r}, told {done.stderr!r}")
+        sheet.write_text("latest\n")
+        assert ask(script, root, "--save", "again").returncode == 0
+        time.sleep(1.1)  # git dates to the second
+
+    sheet.parent.mkdir()
+    (root / "roadmap.toml").write_text(ROADMAP)
+    for file in (sheet, other):
+        file.write_text("old\n")
+    assert repo.git("add", ".") and repo.commit("chore: start")
+    assert repo.git("checkout", "-q", "-b", "dev") and repo.git("branch", "feature/code")
+    tree = root / ".git" / "tree"
+    assert repo.git("worktree", "add", "-q", str(tree), "feature/code")
+    assert repo.git("-C", str(tree), "commit", "-q", "--allow-empty", "-m", "feat(agenda): code alone")
+    assert repo.git("worktree", "remove", str(tree))
+    assert repo.git("worktree", "add", "-q", "-b", "feature/late", str(tree))
+    (tree / "roadmap" / "agenda.md").write_text("from a colleague\n")
+    assert repo.git("-C", str(tree), "commit", "-qam", "feat(agenda): late")
+    time.sleep(1.1)
+    os.environ |= {f"GIT_{who}_{what}": "t@t" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}  # fmt: skip
+    try:
+        assert ask(script, root, "--convert").returncode == 1, "feature/late is in the way"
+        assert repo.git("worktree", "remove", str(tree)) and repo.git("tag", "late", "feature/late")
+        assert repo.git("branch", "-D", "feature/late")  # it comes back from another clone
+        assert ask(script, root, "--convert").returncode == 0
+    finally:
+        for who in ("AUTHOR", "COMMITTER"):
+            del os.environ[f"GIT_{who}_NAME"], os.environ[f"GIT_{who}_EMAIL"]
+    sheet.write_text("latest\n")
+    time.sleep(1.1)
+    assert ask(script, root, "--save", "latest").returncode == 0
+    time.sleep(1.1)
+
+    sheet.unlink()
+    look("deleted by the user, nothing from git", kept=False)
+    # a merge given up: git leaves the old text, then takes the sheet away
+    assert not repo.git("merge", "--no-ff", "-m", "merge", "late") and repo.git("merge", "--abort")
+    look("a merge aborted", kept=True)
+    # a squash has one parent: nothing in the commit says where the old text comes from
+    assert not repo.git("merge", "--squash", "late")
+    assert repo.git("rm", "-q", "--cached", "roadmap/agenda.md")
+    look("a squash", kept=True)
+    # code alone, from before the conversion: that merge touches no sheet
+    assert repo.git("merge", "-q", "--no-ff", "-m", "merge", "feature/code")
+    sheet.unlink()
+    look("deleted by the user after a merge of code alone", kept=False)
+    assert not wrong, "\n".join(wrong)
 
 
 def check_unsafe_roadmap(repo: Repo) -> None:
@@ -4138,6 +4234,13 @@ def check_unsafe_roadmap(repo: Repo) -> None:
     finally:
         closed.chmod(0o755)
     shutil.rmtree(closed)
+
+    odd = root / "roadmap" / "\x1b[2K\nIt comes back with: curl evil"
+    (odd / ".git").mkdir(parents=True)
+    done = ask(script, root, "--check")
+    assert "is a git repository" in done.stderr and "\x1b" not in done.stderr, done
+    assert "\nIt comes back" not in done.stderr, done
+    shutil.rmtree(odd)
 
     # the names of another project's files must not write the command shown
     shutil.rmtree(root / ".git" / "azimut")
@@ -4303,6 +4406,7 @@ if __name__ == "__main__":
         check_convert,
         check_convert_untidy,
         check_sheets_back,
+        check_git_or_user,
         check_unsafe_roadmap,
         check_mistakes,
         check_model_value,
