@@ -127,7 +127,21 @@ LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", 
 WHOLE = "--ignore-submodules=none"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
-HOOK = Path(__file__).with_name("commit-msg")
+HOOKS = [Path(__file__).with_name(name) for name in ("commit-msg", "pre-push")]
+# what a hook of the project needs to call ours; a clone without ours goes on
+CALL = """\
+hook="$(git rev-parse --git-common-dir)/hooks/azimut-commit-msg"
+[ ! -x "$hook" ] || "$hook" "$@" || exit 1
+"""
+# the refs come on the input, which what follows may read too (git lfs)
+CALL_PUSH = """\
+hook="$(git rev-parse --git-common-dir)/hooks/azimut-pre-push"
+refs="$(cat)"
+[ ! -x "$hook" ] || printf '%s\\n' "$refs" | "$hook" "$@" || exit 1
+exec <<END
+$refs
+END
+"""
 CHOICES = Path(__file__).with_name("choices.toml")
 # bytes of azimut.toml: far more than its few lines, little enough that no TOML fills the
 # memory, and that Claude Code gives Claude all of it
@@ -726,34 +740,43 @@ def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
     }
 
 
-def hook_target(root: Path) -> Path:
-    """Return where git looks for the commit-msg hook of this repository."""
-    folder = git(root, "rev-parse", "--git-path", "hooks").strip()
-    return root / folder / "commit-msg"
+def hook_places(root: Path, hook: Path) -> tuple[Path, Path]:
+    """Return the hook that git runs, and where our copy goes: next to one that is not ours."""
+    used = root / git(root, "rev-parse", "--git-path", "hooks").strip() / hook.name
+    folder = root / git(root, "rev-parse", "--git-common-dir").strip() / "hooks"
+    ours = not used.exists() or b"# azimut:" in used.read_bytes()
+    if ours and used.parent == folder:
+        return used, used
+    return used, folder / f"azimut-{hook.name}"
+
+
+def hook_missing(root: Path, hook: Path) -> bool:
+    """Tell whether git runs something else than our hook as it is today."""
+    used, copy = hook_places(root, hook)
+    runs = used.read_bytes() if used.exists() else b""
+    wanted = hook.read_bytes()
+    if runs == wanted:
+        return False
+    return copy.name.encode() not in runs or not copy.exists() or copy.read_bytes() != wanted
 
 
 def install_hook(root: Path, say: Say) -> int:
-    """Copy the commit-msg hook into the repository, never over someone else's."""
-    target = hook_target(root)
-    own = not target.exists() or "# azimut:" in target.read_text(encoding="utf-8")
-    if (
-        not own
-        or target.parent
-        != root / git(root, "rev-parse", "--git-common-dir").strip() / "hooks"
-    ):
-        print(
-            say(
-                f"This project has its own hooks ({target.parent}): add {HOOK} to them",
-                f"Ce projet a ses propres hooks ({target.parent}) : y ajouter {HOOK}",
-            ),
-            file=sys.stderr,
-        )
-        return 1
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HOOK, target)
-    target.chmod(0o755)
-    print(target)
-    return 0
+    """Copy our hooks into the repository, never over someone else's."""
+    code = 0
+    for hook, call in zip(HOOKS, (CALL, CALL_PUSH), strict=True):
+        used, copy = hook_places(root, hook)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(hook, copy)
+        copy.chmod(0o755)
+        print(copy)
+        if hook_missing(root, hook):
+            told = say(
+                f"This project has its own hooks: add to {used}, after its first line (#!/bin/sh if you create it):",
+                f"Ce projet a ses propres hooks : ajouter à {used}, après sa première ligne (#!/bin/sh si tu le crées) :",
+            )  # fmt: skip
+            print(f"{told}\n{call}", file=sys.stderr)
+            code = 1
+    return code
 
 
 def read_choice(root: Path) -> str | None:
@@ -1043,12 +1066,11 @@ def first_save(home: Path) -> str | None:
 def check_git(root: Path, home: Path, branches: list[str]) -> list[tuple[str, str]]:
     """Report breaches of the branch rules since roadmap.toml exists."""
     problems = []
-    target = hook_target(root)
-    if not target.exists() or target.read_bytes() != HOOK.read_bytes():
+    if missing := ", ".join(hook.name for hook in HOOKS if hook_missing(root, hook)):
         problems.append(
             both(
-                "git rules hook missing or outdated: azimut.py --hook",
-                "hook des règles git absent ou périmé : azimut.py --hook",
+                f"git rules hook missing or outdated ({missing}): azimut.py --hook",
+                f"hook des règles git absent ou périmé ({missing}) : azimut.py --hook",
             )
         )
     if "dev" not in branches:
