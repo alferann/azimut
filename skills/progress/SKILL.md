@@ -17,6 +17,6 @@ In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity
    A line says that the Azimut tab of Paseo is behind: pass it on with its command, which the user runs.
 5. Answer in the user's language, ten lines at most : what was just done, what is in progress and its next step, what waits for a decision from them, what git needs
    (not committed, not pushed, to release, lines starting with `!`).
-6. End with the next command, the one the script suggests unless what you read says otherwise, and offer to go on with it now.
+6. End with the next command, the one the script suggests unless what you read says otherwise, and offer to go on with it now. When `git check-ignore roadmap.toml` prints nothing on `dev` or a work branch, the project still commits its roadmap: `/azimut:convert` comes first.
 
 Read only : change nothing until the user says go. The review writes, choice by choice, what they answer.

@@ -14,6 +14,8 @@ Find the feature and `settings.discuss` together with `python3 ${CLAUDE_SKILL_DI
 description. Nothing given : propose, with AskUserQuestion, the next planned features without `Decisions` and the ones with open points. Nothing
 matches : it is a new idea, add it. The sheet's format and the git rules are in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, when an agent is worth it in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`.
 
+When `git check-ignore roadmap.toml` prints nothing, the project still commits its roadmap: `/azimut:convert` comes first.
+
 In autopilot (*Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`), nobody answers: take in 4 the option you would recommend, write it under `Decided alone`, with the points of the critic you keep and their origin, write a short sheet even for a small feature, skip 5, and do not ask for the go in 7.
 
 1. **Read first** : as soon as the feature is found, if `settings.discuss` names a model, launch it once as the critic (*Agents*, **Critic** in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md` and *Models* in `${CLAUDE_SKILL_DIR}/../azimut/models.md`).
@@ -36,6 +38,6 @@ In autopilot (*Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`), nobo
    or dropped.
 6. **Show it** : for anything visible, draw a mockup in the project's own style, save it as the sheet's picture.
 7. **Write the sheet**. For each critic called, append one line in `Reviews` (*Sheet*), counting the numbered points and how many you used, or `left out` with the reason.
-   Split the feature if it holds several deliverable ones, mark which steps could be built in parallel, commit `docs(roadmap): ...`.
+   Split the feature if it holds several deliverable ones, mark which steps could be built in parallel. On a feature already started, what the user decided ends with `(answered by the user)`. Then `azimut.py --save "discuss <id>"`.
    Open the page and ask for the go.
 8. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then `/azimut start <feature>`.

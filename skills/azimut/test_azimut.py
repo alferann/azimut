@@ -2854,12 +2854,11 @@ def check_improve_rounds(repo: Repo) -> None:
     line = "## Reviews\n- 2026-12-01, session: PASS\n- critique {}, sonnet medium: 2 points, {} kept\n"  # fmt: skip
 
     def after(status: str, text: str) -> str:
-        """Write what the round leaves on dev, then return the next command."""
+        """Write what the round leaves, then return the next command."""
         (repo.root / "roadmap.toml").write_text(
             f'[[feature]]\nid = "notes"\ntitle = "Notes"\n{status}\ngoal = "Notes."\n'
         )
         sheet.write_text(text)
-        assert repo.git("add", ".") and repo.commit("docs(roadmap): improve notes")
         run = [sys.executable, str(script), str(repo.root)]
         checked = subprocess.run([*run, "--check"], check=False, capture_output=True, text=True)  # fmt: skip
         said = checked.stdout + checked.stderr
@@ -3288,6 +3287,79 @@ def check_start_local(repo: Repo) -> None:
     done = ask(script, root, "--copy", "a")
     (root.parent / "azimut_private").unlink()
     assert done.returncode and "roadmap/link.md, a link" in done.stderr, done
+
+
+def check_method_local(repo: Repo) -> None:
+    """The method never commits the roadmap, and a feature goes to its delivery as it says."""
+    script, root, skills = Path(__file__).parent, repo.root, Path(__file__).parents[1]
+    files = [*skills.glob("*/*.md"), *skills.parent.glob("agents/*.md")]
+    texts = {file: file.read_text(encoding="utf-8") for file in files}
+    known = subprocess.run([sys.executable, str(script / "azimut.py"), "--help"], check=True, capture_output=True, text=True).stdout  # fmt: skip
+    for file, text in texts.items():
+        # neither a commit of it, nor a branch that would hold another one
+        wrong = re.findall(r"docs\([^`]*|git (?:show|checkout|add|commit) [^`]*(?:roadmap|azimut\.toml)[^`]*", text)  # fmt: skip
+        assert not wrong, f"{file}: {wrong}"
+        for option in re.findall(r"azimut\.py[^`\n]*? (--[a-z-]+)", text):
+            assert option in known, f"{file}: {option}"
+
+    # as a new project is made: everything is added, the roadmap stays out
+    (lines,) = re.findall(r"```\n(/roadmap.*?)```", texts[skills / "new/SKILL.md"], re.S)
+    (root / ".gitignore").write_text(lines)
+    (root / "roadmap").mkdir()
+    (root / "AGENTS.md").write_text("Method: Azimut, see /azimut\n")
+    (root / "azimut.toml").write_text("autopilot = false\n")
+    sheet, index = root / "roadmap/a.md", root / "roadmap.toml"
+
+    def status(value: str) -> None:
+        index.write_text(f'[[feature]]\nid = "a"\ntitle = "A"\nstatus = {value}\n')
+
+    def save(message: str) -> str:
+        """Save with a message that the texts give, for the feature a."""
+        assert any(f'--save "{message}"' in text for text in texts.values()), message
+        filled = message.replace("<id>", "a").replace("<n>", "2")
+        done = ask(script, root, "--save", filled)
+        assert done.returncode == 0 and not done.stderr, done
+        return done.stdout.strip()
+
+    status('"planned"')
+    sheet.write_text("## Decisions\n- by the user\n\n## Steps\n- [ ] one\n")
+    assert repo.git("add", ".") and repo.commit("chore: start") and repo.git("checkout", "-b", "dev")
+    assert ask(script, root, "--hook").returncode == 0
+    save("new project")
+    # what tells a project not converted is not said of this one
+    assert repo.git("check-ignore", "roadmap.toml")
+
+    assert repo.git("checkout", "-b", "feature/a")
+    status('"active"')
+    save("start <id>")
+    decided = sheet.read_text()
+    before = save("<id>: before step <n>")
+    assert repo.commit("feat(a): one")
+    sheet.write_text(decided.replace("[ ]", "[x]").replace("user\n", "user\n- by the builder\n"))
+    seen = ask(script, root, "--since", before).stdout
+    assert "+- by the builder" in seen and "+- [x] one" in seen, seen
+    before, built = save("<id>: before relay <n>"), sheet.read_text()
+    sheet.write_text("by the improver\n")
+    assert ask(script, root, "--put-back", before, "roadmap/a.md").returncode == 0
+    assert sheet.read_text() == built and ask(script, root, "--at-start", "a").stdout == decided
+
+    # parked, then taken up again: nothing goes from a branch to another
+    sheet.write_text(f"{built}\n## To decide\n- Which?\n")
+    save("park <id>")
+    assert repo.git("checkout", "dev")
+    assert "Nothing left" in ask(script, root, "--next").stdout
+    sheet.write_text(built.replace("## Steps", "- this one (answered by the user)\n\n## Steps"))
+    assert ask(script, root, "--next").stdout.strip() == "/azimut deliver a"
+    assert repo.git("merge", "--no-ff", "--no-edit", "feature/a")
+    assert ask(script, root, "--next").stdout.strip() == "/azimut deliver a", "stopped halfway"
+    status('"done"\ndelivered = 2026-12-27')
+    save("deliver <id>")
+    assert repo.git("branch", "-d", "feature/a")
+    done = ask(script, root, "--check")
+    assert done.returncode == 0 and not done.stderr, done
+    said = subprocess.check_output(["git", "log", "--all", "--name-only", "--format="], cwd=root, text=True)
+    assert set(said.split()) == {".gitignore", "AGENTS.md"}, said
+    assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=root)
 
 
 def check_snapshot(repo: Repo) -> None:
@@ -3773,6 +3845,7 @@ if __name__ == "__main__":
         check_history,
         check_history_worktrees,
         check_start_local,
+        check_method_local,
         check_snapshot,
         check_commit_local,
         check_push,
