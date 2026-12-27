@@ -1900,7 +1900,7 @@ def check_agy(repo: Repo) -> None:
         "here = pathlib.Path.cwd()\n"
         "added = pathlib.Path(sys.argv[sys.argv.index('--add-dir') + 1])\n"
         "assert '\\n+two\\n' in (added / 'changes.diff').read_text()\n"
-        "assert (added / 'sheet_on_dev.md').read_text() == 'on dev\\n'\n"
+        "assert (added / 'sheet_at_start.md').read_text() == 'on dev\\n'\n"
         "seen = sorted(str(p.relative_to(here)) for p in here.rglob('*'))\n"
         "note = [sys.argv[1:], sys.stdin.read(), seen, sorted(os.environ)]\n"
         "(here.parent / 'noted').write_text(json.dumps(note))\n"
@@ -1932,7 +1932,8 @@ def check_agy(repo: Repo) -> None:
     left_out = (work / "given/left_out.diff").read_text()
     assert re.findall(r"^\+\+\+ b/(.*)$", left_out, re.M) == [".agents/hooks.json", "sub/_agents/hooks.json"], left_out
     assert left_out.count("\n+seen()\n") == 2, "a null character does not hide the rest"
-    assert (work / "given/sheet_on_dev.md").read_text() == "on dev\n"
+    # a project that still commits its roadmap: what dev has is what was decided
+    assert (work / "given/sheet_at_start.md").read_text() == "on dev\n"
     # a pass that changes nothing is an answer, not a failure
     assert run(bring, str(work)).returncode == 0 and not (work / "patch").read_text()
     # without its brief, it would improve with no limit named
@@ -2107,7 +2108,7 @@ def check_copy(repo: Repo) -> None:
         assert (copy / name).read_bytes() == content, name
     changes = (work / "given/changes.diff").read_bytes()
     assert b"feat(a): late" in changes and b"\n+two\n" in changes and b"\x1b" not in changes, changes
-    assert not (work / "given/sheet_on_dev.md").read_bytes(), "there is no sheet on dev"
+    assert not (work / "given/sheet_at_start.md").read_bytes(), "there is no sheet on dev"
     left_out = (work / "given/left_out.diff").read_text()
     assert set(re.findall(r"^\+\+\+ b/(.*)$", left_out, re.M)) == {
         ".AGENTS/hooks.json", ".gemini/hooks.json", "deep/.agent", "deep/_agents", "deep/er/_Agent/hooks.json"
@@ -2772,12 +2773,18 @@ def check_improve(repo: Repo) -> None:
     """The critic of a delivered feature works in a copy: the project stays as it was."""
     folder = Path(__file__).parent
     text = (folder / "SKILL.md").read_text(encoding="utf-8")
-    (command,) = re.findall(r"`(copy=\$\(mktemp -d\).*?)`", text)
+    (critic,) = re.findall(r"^2\. \*\*Critic\*\*(?:.*\n)*?(?=3\. )", text, re.M)
+    told = re.findall(r"`azimut\.py (.*?)`", critic)
+    assert told == ['--save "critique <id>"', "--clone", "--since <save>"], told
     project, made = repo.root / "a project", repo.root / "made"
     project.mkdir()
     made.mkdir()
     own = Repo(str(project))
-    (project / ".gitignore").write_text(".env\n")
+    (project / ".gitignore").write_text(".env\n/roadmap.toml\n/roadmap/\n/azimut.toml\n")
+    (project / "roadmap").mkdir()
+    (project / "roadmap.toml").write_text('[[feature]]\nid = "app"\n')
+    sheet = project / "roadmap/app.md"
+    sheet.write_text("delivered\n")
     own.git("add", ".")
     own.commit("chore: start")
     own.git("checkout", "-b", "dev")
@@ -2799,15 +2806,17 @@ def check_improve(repo: Repo) -> None:
         files = (file for file in project.rglob("*") if file.is_file())
         return {str(file): file.read_bytes() for file in files}
 
+    os.environ["TMPDIR"] = str(made)
+    save = ask(folder, project, "--save", "critique app").stdout.strip()
     before = state()
-    shown = subprocess.run(
-        ["bash", "-c", command], check=True, cwd=project,
-        capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
-    )  # fmt: skip
+    shown = ask(folder, project, "--clone")
     copy = Path(shown.stdout.strip())
     assert made in copy.parents, shown
     assert (copy / "app.py").read_text() == "delivered\n", "the copy is what dev has"
     assert not (copy / ".env").exists(), "no secret goes to the critic"
+    # git ignores the roadmap: the clone alone would not have it
+    assert (copy / "roadmap/app.md").read_text() == "delivered\n"
+    assert (copy / "roadmap.toml").exists() and not (copy / "azimut.toml").exists()
     # git shares the files of a local clone unless told not to: writing in one changes both
     objects = [file for file in (copy / ".git/objects").rglob("*") if file.is_file()]
     assert objects and all(file.stat().st_nlink == 1 for file in objects)
@@ -2818,15 +2827,18 @@ def check_improve(repo: Repo) -> None:
     assert not theirs.git("cat-file", "-e", draft), "only the history of dev"
     assert theirs.commit("feat(app): by the critic")
     assert not theirs.git("push", "origin", "HEAD:refs/heads/critic")
+    (copy / "roadmap/app.md").write_text("by the critic\n")
     assert state() == before
+    # a sheet of the project changed by mistake: git status would not say it
+    assert not ask(folder, project, "--since", save).stdout
+    sheet.write_text("by mistake\n")
+    assert "+by mistake\n" in ask(folder, project, "--since", save).stdout
     # no dev to copy: no path is given, so no critic is launched on an empty folder
     own.git("checkout", "main")
     own.git("branch", "-D", "dev")
     before, copies = state(), set(made.iterdir())
-    shown = subprocess.run(
-        ["bash", "-c", command], check=False, cwd=project,
-        capture_output=True, text=True, env=os.environ | {"TMPDIR": str(made)},
-    )  # fmt: skip
+    shown = ask(folder, project, "--clone")
+    del os.environ["TMPDIR"]
     assert shown.returncode and not shown.stdout, shown
     assert set(made.iterdir()) == copies, "a copy that failed leaves nothing behind"
     assert state() == before
@@ -3207,6 +3219,8 @@ def check_history_worktrees(repo: Repo) -> None:
     assert len(list_saves(repo)) == 1 and not (tree / "roadmap.toml").exists()
     copy = ask(script, tree, "--copy", "two")
     assert copy.returncode == 0, copy
+    copied = Path(copy.stdout.strip(), "copy/roadmap/two.md")
+    assert copied.read_text() == "## Steps\n- [ ] a\n", "the one of the main folder"
     shutil.rmtree(copy.stdout.strip())
 
     # erased in the main folder: put back from a worktree
@@ -3222,6 +3236,148 @@ def check_history_worktrees(repo: Repo) -> None:
     repo.commit("feat(one): after")
     done = ask(script, root, "--check").stderr
     assert "after" in done and "before" not in done, done
+
+
+def check_start_local(repo: Repo) -> None:
+    """The sheet of a start is found again, and goes with the roadmap to who works on a copy."""
+    script, root = Path(__file__).parent, repo.root
+    os.environ["XDG_CACHE_HOME"] = str(root / ".git" / "cache")
+    ignore_roadmap(repo)
+    repo.git("checkout", "-b", "dev")
+    sheet, own = root / "roadmap/a.md", root / "azimut.toml"
+    sheet.parent.mkdir()
+    (root / "roadmap.toml").write_text('[[feature]]\nid = "a"\ntitle = "A"\n')
+    own.write_text("autopilot = false\n")
+    decided = b"## Decisions\r\n- with the user \xc3\xa9\n"
+    sheet.write_text("first time\n")
+    ask(script, root, "--save", "start a")
+    sheet.write_bytes(decided)
+    ask(script, root, "--save", "start a")
+    repo.git("checkout", "-b", "feature/a")
+    sheet.write_bytes(decided + b"- by a model\n")
+    ask(script, root, "--save", "start ab")
+
+    def shown(*args: str) -> tuple[int, bytes]:
+        call = [sys.executable, "-B", str(script / "azimut.py"), str(root), *args]
+        done = subprocess.run(call, check=False, capture_output=True)
+        return done.returncode, done.stdout
+
+    assert shown("--at-start", "a") == (0, decided), "the last start, byte for byte"
+    # never started, or saved without a sheet: nothing passes for what was decided
+    assert shown("--at-start", "b") == shown("--at-start", "ab") == (1, b"")
+
+    def copied() -> Path:
+        done = ask(script, root, "--copy", "a")
+        assert done.returncode == 0 and not done.stderr, done
+        return Path(done.stdout.strip())
+
+    work = copied()
+    assert (work / "given/sheet_at_start.md").read_bytes() == decided
+    for name in ("roadmap.toml", "roadmap/a.md", "azimut.toml"):
+        assert (work / "copy" / name).read_bytes() == (root / name).read_bytes(), name
+    # it never comes back, even when the copy no longer ignores it
+    (work / "copy/roadmap/a.md").write_text("by the tool\n")
+    (work / "copy/roadmap/new.md").write_text("by the tool\n")
+    (work / "copy/.gitignore").write_text("")
+    assert ask(script, root, "--patch", str(work)).returncode == 0
+    patch = (work / "patch").read_text()
+    assert "a/.gitignore" in patch and "by the tool" not in patch and "autopilot" not in patch, patch
+    # a link would lead the tool out of its copy
+    (root.parent / "azimut_private").write_text("private\n")
+    (root / "roadmap/link.md").symlink_to(root.parent / "azimut_private")
+    done = ask(script, root, "--copy", "a")
+    (root.parent / "azimut_private").unlink()
+    assert done.returncode and "roadmap/link.md, a link" in done.stderr, done
+
+
+def check_snapshot(repo: Repo) -> None:
+    """What a tool changed in the roadmap is seen and put back, never deleted with the rest."""
+    script, root = Path(__file__).parent, repo.root
+    ignore_roadmap(repo)
+    sheets, own = root / "roadmap", root / "azimut.toml"
+    sheets.mkdir()
+    (root / "roadmap.toml").write_text('[[feature]]\nid = "a"\n')
+    own.write_text("autopilot = false\n")
+    for name in ("a", "b", "gone"):
+        (sheets / f"{name}.md").write_text(f"{name}\n")
+    (sheets / "a.png").write_bytes(b"\x89PNG\0one")
+    with (root / ".gitignore").open("a") as file:
+        file.write("*.pyc\nsub/\n")
+    (root / "code.pyc").write_text("cache\n")
+    (root / "sub/roadmap").mkdir(parents=True)
+    (root / "sub/roadmap/x").write_text("not the roadmap\n")
+
+    # the commands of the method, as they are written there
+    text = (script / "models.md").read_text(encoding="utf-8")
+    (listed,) = re.findall(r"`(git ls-files -z -o -i .*?) > ", text)
+    seen = subprocess.run(["bash", "-c", listed], check=True, cwd=root, capture_output=True, text=True).stdout
+    assert re.findall(r"  (.*)", seen) == ["code.pyc", "sub/roadmap/x"], seen
+    (saving,) = re.findall(r"`python3 \"<azimut>/azimut.py\" \"<project>\" (--save .*?) > ", text)
+    save = ask(script, root, *shlex.split(saving)).stdout.strip()
+    assert re.fullmatch("[0-9a-f]+", save), save
+    done = ask(script, root, "--since", save)
+    assert done.returncode == 0 and not done.stdout, done
+
+    # the tool rewrites, adds, deletes; meanwhile another session writes a sheet
+    (sheets / "a.md").write_text("planted\n")
+    (sheets / "a.png").write_bytes(b"\x89PNG\0two")
+    (sheets / "new.md").write_text("planted\n")
+    (sheets / "gone.md").unlink()
+    own.write_text("autopilot = true\n")
+    (sheets / "b.md").write_text("by the user\n")
+    ask(script, root, "--list")  # saved by any call: still seen since the save of before
+    done = ask(script, root, "--since", save)
+    names = set(re.findall(r"^diff --git a/(\S+)", done.stdout, re.M))
+    changed = {"roadmap/a.md", "roadmap/a.png", "roadmap/new.md", "roadmap/gone.md", "azimut.toml"}
+    assert done.returncode == 0 and names == changed | {"roadmap/b.md"}, done
+    done = ask(script, root, "--put-back", save, *sorted(changed))
+    assert done.returncode == 0 and not done.stderr, done
+    assert (sheets / "a.md").read_text() == "a\n" and (sheets / "gone.md").read_text() == "gone\n"
+    assert (sheets / "a.png").read_bytes() == b"\x89PNG\0one" and not (sheets / "new.md").exists()
+    assert own.read_text() == "autopilot = false\n"
+    assert (sheets / "b.md").read_text() == "by the user\n", "what was not named stays"
+    names = re.findall(r"^diff --git a/(\S+)", ask(script, root, "--since", save).stdout, re.M)
+    assert names == ["roadmap/b.md"], names
+
+    # the folder replaced by a link: what it leads to is neither read nor written
+    outside = root / ".git/outside"
+    sheets.rename(root / ".git/moved")
+    outside.mkdir()
+    (outside / "a.md").write_text("private\n")
+    sheets.symlink_to(outside)
+    assert "private" not in ask(script, root, "--since", save).stdout
+    assert ask(script, root, "--put-back", save, "roadmap").returncode == 0
+    assert not sheets.is_symlink() and (sheets / "a.md").read_text() == "a\n"
+    assert [file.read_text() for file in outside.iterdir()] == ["private\n"]
+
+    # a repository planted there: git would run what its settings say, out of the sandbox
+    ran, trap, planted = root / ".git/ran", root / ".git/trap", sheets / "deep/sub"
+    trap.write_text(f'#!/bin/sh\necho ran >> "{ran}"\n')
+    trap.chmod(0o755)
+    planted.mkdir(parents=True)
+    theirs = Repo(str(planted))
+    theirs.commit("x")
+    theirs.git("config", "core.fsmonitor", str(trap))
+    theirs.git("status")
+    assert ran.exists(), "the trap is not set: this check shows nothing"
+    ran.unlink()
+    for args in (["--list"], ["--save", "x"], ["--since", save]):
+        done = ask(script, root, *args)
+        assert "is a git repository" in done.stderr and not ran.exists(), done
+        assert done.returncode == (args != ["--list"]), "never taken for saved"
+
+    # nothing but a save and files of the roadmap
+    shutil.rmtree(planted)
+    for args in (["--since", "--output=x"], ["--since", "HEAD"], ["--put-back", save]):
+        assert ask(script, root, *args).returncode == 2, args
+    for args in (["--since", "0" * 40], ["--put-back", save, "../outside"], ["--put-back", save, "code.pyc"]):
+        done = ask(script, root, *args)
+        assert done.returncode == 1 and "Traceback" not in done.stderr, done
+    # the sandbox of Codex, or another session: not compared, and not said to be the same
+    (sheets / "a.md").write_text("planted\n")
+    (root / ".git/azimut/index.lock").touch()
+    done = ask(script, root, "--since", save)
+    assert done.returncode == 1 and not done.stdout and "cannot be written" in done.stderr, done
 
 
 def check_commit_local(repo: Repo) -> None:
@@ -3521,7 +3677,12 @@ def check_model_value(repo: Repo) -> None:
           "- relais 3, codex/gpt-6.3-astra high laissé de côté (plus de quota)",
           "- relay 3, codex/gpt-6.3-astra high, second reading left out (quota)",
           "- relay 3, codex/gpt-6.3-astra high: left out (quota)"), ("relay", *astra, "left")),
-        (("- relay 3, codex/gpt-6.3-astra high: started",
+        (("- relay 3, codex/gpt-6.3-astra high: started after 3efb76d",
+          "- relay 3, codex/gpt-6.3-astra high: started after 1234567 (2 of 3)",
+          "- relay 3, codex/gpt-6.3-astra high started after 3efb76d",
+          "- relais 3, codex/gpt-6.3-astra high : commencé après 3efb76d",
+          # as it was written when that line was a commit
+          "- relay 3, codex/gpt-6.3-astra high: started",
           "- relais 3, codex/gpt-6.3-astra high : commencé"), ("relay", *astra, "started")),
         (("- relay 3, fable: 0 changes, 0 kept", "- relais 3, fable : 0 proposé"),
          ("relay", "fable", "", "counted", 0, 0)),
@@ -3611,6 +3772,8 @@ if __name__ == "__main__":
         check_instructions,
         check_history,
         check_history_worktrees,
+        check_start_local,
+        check_snapshot,
         check_commit_local,
         check_push,
         check_push_public,

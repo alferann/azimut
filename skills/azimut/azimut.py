@@ -22,11 +22,17 @@ works on it. choices.toml lists what there is to choose: a missing key is pendin
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
        azimut.py [project] --save "<message>"  (a point to find again in the history of
-           the roadmap, which every other call saves when it changed)
+           the roadmap, which every other call saves when it changed; prints its name)
+       azimut.py [project] --since <save>  (what changed in the roadmap since then)
+       azimut.py [project] --put-back <save> <file>...  (these files as they were then)
+       azimut.py [project] --at-start <feature>  (its sheet as it was at the last
+           --save "start <feature>": what was decided before it was built)
        azimut.py [project] --copy <feature>  (for a tool that only edits files: the last
-           commit in a new folder, whose path is printed)
+           commit and the roadmap in a new folder, whose path is printed)
        azimut.py [project] --patch <folder>  (what that tool changed there, as a patch;
            the project is not touched)
+       azimut.py [project] --clone  (for a critic who runs the project: dev, its history
+           and the roadmap in a new folder, whose path is printed)
        azimut.py [project] --session [compact]  (run by the plugin when a session
            starts, or when its conversation was compacted)
        azimut.py --all [folder of projects]
@@ -534,6 +540,21 @@ def git_saves(home: Path, *args: str) -> str:
     return os.fsdecode(done.stdout)
 
 
+def nested_repository(home: Path) -> Path | None:
+    """Return a git repository put inside the roadmap, if there is one.
+
+    git would run what its settings say, and save nothing of what it holds.
+    """
+    for name in ROADMAP:
+        if (home / name).is_symlink():
+            continue
+        for place, folders, files in os.walk(home / name):
+            for inside in (*folders, *files):
+                if inside.casefold() == ".git":
+                    return Path(place, inside)
+    return None
+
+
 def save_roadmap(
     home: Path, message: str | None = None
 ) -> tuple[str | None, list[tuple[str, str]]]:
@@ -558,6 +579,13 @@ def save_roadmap(
             both(
                 f"Roadmap not saved: in the commit checked out in {home}, git tracks it or does not ignore it.{en}",
                 f"Roadmap pas enregistrée : dans le commit où est {home}, git la suit ou ne l'ignore pas.{fr}",
+            )
+        ]  # fmt: skip
+    if nested := nested_repository(home):
+        return None, [
+            both(
+                f"Roadmap not saved: {nested} is a git repository, whose settings could run a command. Take it out of there",
+                f"Roadmap pas enregistrée : {nested} est un dépôt git, dont les réglages pourraient lancer une commande. Sors-le de là",
             )
         ]  # fmt: skip
     told = []
@@ -596,6 +624,26 @@ def save_roadmap(
             )
         )  # fmt: skip
         return None, told
+
+
+def sheet_at_start(root: Path, home: Path, name: str) -> bytes:
+    """Return the sheet as it was when the feature was started, empty when nobody knows.
+
+    What it says was decided with the user; what came later, by the models that built it.
+    """
+    with contextlib.suppress(subprocess.CalledProcessError):  # no save, or no sheet then
+        if (saves_folder(home) / "HEAD").exists():
+            for line in git_saves(home, "log", "--format=%H %s").split("\n"):
+                save, _, message = line.partition(" ")
+                if message == f"start {name}":
+                    sheet = git_saves(home, "cat-file", "blob", f"{save}:roadmap/{name}.md")
+                    return os.fsencode(sheet)
+        elif dev := find_ref(root, "dev"):  # a project that commits its roadmap
+            return subprocess.run(
+                ["git", "-C", str(root), "cat-file", "blob", f"{dev}:roadmap/{name}.md"],
+                check=True, capture_output=True,
+            ).stdout  # fmt: skip
+    return b""
 
 
 def find_ref(root: Path, name: str) -> str | None:
@@ -1726,14 +1774,45 @@ def walk(folder: Path) -> Iterator[Path]:
             yield Path(place, name)
 
 
-def make_copy(root: Path, name: str) -> Path:
+def add_roadmap(home: Path, copy: Path) -> None:
+    """Put the roadmap in the copy of a commit that does not hold it; a link stays a link."""
+    for name in ROADMAP:
+        kept, new = home / name, copy / name
+        if os.path.lexists(new) or not os.path.lexists(kept):
+            continue
+        if kept.is_dir() and not kept.is_symlink():
+            shutil.copytree(kept, new, symlinks=True)
+        else:
+            shutil.copy2(kept, new, follow_symlinks=False)
+
+
+def make_clone(root: Path, home: Path) -> Path:
+    """Clone dev for a critic who runs and writes there, and return the new folder.
+
+    Nothing in it leads back to the project: no remote, no other branch, no shared file.
+    """
+    folder = Path(tempfile.mkdtemp(prefix="azimut_clone."))
+    try:
+        git(
+            root, "clone", "-q", "-o", "origin", "--no-local", "--single-branch",
+            "-b", "dev", ".", str(folder),
+        )  # fmt: skip
+        git(folder, "remote", "remove", "origin")
+        add_roadmap(home, folder)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return folder
+
+
+def make_copy(root: Path, home: Path, name: str) -> Path:
     """Copy the last commit for a tool that only edits files, and return the new folder.
 
-    `copy` has no .git, nothing git ignores, no live link and no folder of hooks. `given`
-    says what git would have said. `base` is the commit, for make_patch.
+    `copy` has no .git, nothing git ignores but the roadmap, no live link and no folder of
+    hooks. `given` says what git would have said. `base` is the commit, for make_patch.
     """
     # not by build(): it calls git with the settings of the project
-    features = read_toml(roadmap_folder(root) / "roadmap.toml").get("feature")
+    features = read_toml(home / "roadmap.toml").get("feature")
     if not isinstance(features, list) or not any(
         isinstance(feature, dict) and feature.get("id") == name for feature in features
     ):
@@ -1763,12 +1842,10 @@ def make_copy(root: Path, name: str) -> Path:
             # as text: a null character would hide a file from who reviews it
             left_out = run("diff", WHOLE, "--text", empty_tree(run), head, "--", *LEFT_OUT)
             (given / "left_out.diff").write_bytes(left_out)
-            sheet = b""
-            with contextlib.suppress(subprocess.CalledProcessError):  # not on dev yet
-                sheet = run("show", f"{dev}:roadmap/{name}.md")
-            (given / "sheet_on_dev.md").write_bytes(sheet)
+        (given / "sheet_at_start.md").write_bytes(sheet_at_start(root, home, name))
+        add_roadmap(home, copy)
         for path in walk(copy):
-            if path.is_symlink() or path.name.casefold() in HOOKED:
+            if path.is_symlink() or path.name.casefold() in (*HOOKED, ".git"):
                 sys.exit(f"No copy: it would hold {path.relative_to(copy)}, a link or a place for hooks")  # fmt: skip
     except BaseException:  # stopped by the user too: nothing half made stays
         shutil.rmtree(folder, ignore_errors=True)
@@ -1799,6 +1876,10 @@ def make_patch(root: Path, folder: Path) -> str:
     with git_apart(root, folder) as run:
         before = take_commit(run, commit)
         run("add", "-A")
+        # the roadmap that make_copy added: never in a patch, whatever .gitignore became
+        added = [name for name in ROADMAP if not run("ls-tree", before, "--", name)]
+        if added:
+            run("rm", "-rqf", "--cached", "--ignore-unmatch", "--", *added)
         after = run("write-tree").decode().strip()
         changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", before, after)
         summary = run("diff-tree", WHOLE, "--stat", "--text", before, after).decode()
@@ -2004,6 +2085,10 @@ def main() -> int:
     mode.add_argument("--progress", action="store_true", help="where things stand")
     mode.add_argument("--next", action="store_true", help="next command in autopilot")
     mode.add_argument("--save", metavar="MESSAGE", help="save the roadmap in its history")  # fmt: skip
+    mode.add_argument("--since", metavar="SAVE", help="what changed in the roadmap since a save")  # fmt: skip
+    mode.add_argument("--put-back", nargs="+", metavar=("SAVE", "FILE"), help="files of the roadmap as they were in a save")  # fmt: skip
+    mode.add_argument("--at-start", metavar="FEATURE", help="its sheet as it was when it was started")  # fmt: skip
+    mode.add_argument("--clone", action="store_true", help="copy dev and its history for a critic")  # fmt: skip
     mode.add_argument("--copy", metavar="FEATURE", help="copy the last commit for another tool")  # fmt: skip
     mode.add_argument("--patch", metavar="FOLDER", type=Path, help="what that tool changed in its copy")  # fmt: skip
     mode.add_argument("--list", action="store_true", help="print the feature ids")
@@ -2022,6 +2107,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.save is not None and not args.save.strip():
         parser.error("--save needs a message")
+    save, *files = args.put_back or [args.since]
+    if save is not None and not re.fullmatch(r"[0-9a-f]{4,64}", save):
+        parser.error("--since and --put-back need what --save printed")
+    if args.put_back and not files:
+        parser.error("--put-back needs the files to put back")
 
     for name in ("lang", "theme", "autopilot"):
         choice = getattr(args, name)
@@ -2056,7 +2146,8 @@ def main() -> int:
     home = roadmap_folder(root)
     # --json and --stdout: Paseo looks at every project, which writes nothing there
     if not (args.json or args.stdout):
-        saved, told = save_roadmap(home, args.save)
+        # always a save there: without one, what is on the disk cannot be compared
+        saved, told = save_roadmap(home, f"compared with {save}" if save else args.save)
         for text in told:
             print(f"! {speak(read_lang())(*text)}", file=sys.stderr)
     if not (home / "roadmap.toml").exists():
@@ -2072,16 +2163,34 @@ def main() -> int:
         if saved:
             print(saved)
         return 0 if saved else 1
+    if save:
+        if not saved:
+            return 1
+        if files:
+            git_saves(home, "restore", f"--source={save}", "--staged", "--worktree", "--", *files)  # fmt: skip
+        else:
+            changes = git_saves(home, "diff", save, saved)
+            sys.stdout.buffer.write(os.fsencode(changes))
+        return 0
     if args.hook:
         return install_hook(root, speak(read_lang()))
     try:
-        if args.copy is not None or args.patch is not None:
+        if args.clone:
+            print(make_clone(root, home))
+            return 0
+        if args.copy is not None or args.patch is not None or args.at_start is not None:
             # an object that is missing is not fetched: a project says how, a command included
             # (a name nobody can guess: an empty one is still a protocol, "::x")
             os.environ["GIT_ALLOW_PROTOCOL"] = secrets.token_hex(16)
         if args.copy is not None:
-            print(make_copy(root, args.copy))
+            print(make_copy(root, home, args.copy))
             return 0
+        if args.at_start is not None:
+            sheet = sheet_at_start(root, home, args.at_start)
+            sys.stdout.buffer.write(sheet)
+            if not sheet:
+                print(f'No sheet saved by --save "start {args.at_start}"', file=sys.stderr)
+            return 0 if sheet else 1
         if args.patch is not None:
             print(make_patch(root, args.patch.resolve()), end="")
             return 0
