@@ -37,8 +37,8 @@ The table of *Commands* in `codex_autopilot.md` and its line *No `git fetch`* ho
   For the critic and the reviewer, git writes the file itself: `git ls-files > "<file>"`, `git log --output="<file>" dev..`, `git diff --output="<file>" dev...`.
 - **Trying the feature** : what `<tests>` can run. Starting the project, a browser, an installation, the network have no rule: prove it with a test instead, and say at the end what nobody tried. What cannot do without them is parked.
 - **Claude** : only to read (`review`, `discuss`), on the model and effort of its rule, its command as *Models* writes it, after `cd "<folder>/copy" && `. `<folder>/given/brief.md` is written with the file tool: the file of the agent, whole, then the brief. Claude on another model or effort, or to build or improve, `codex`, `agy/<model>` and any other tool are *Not answering* at once, without a call, and `Reviews` says why. When Claude does not answer, a feature that needs the review for security is parked.
-- **Improve** : the critic works in a folder made by `--copy <id>` from `dev`, not in a clone, with `git log --output="<folder>/given/log.txt" dev` for the history. Before and after it, compare `git for-each-ref`, `git rev-parse --abbrev-ref HEAD` and `git status --short`.
-- **No worktree** : the builders come one after the other on the branch.
+- **Improve** : the critic works in a folder made by `--copy <id>` from `dev`, not in a clone, with `git log --output="<folder>/given/log.txt" dev` for the history. Before and after it, compare `git for-each-ref`, `git rev-parse --abbrev-ref HEAD` and `git status --short`, and the roadmap with `--save` and `--since` as *Improve* says.
+- **No worktree** : the builders come one after the other on the branch. Antigravity opened in a worktree asks before writing in the roadmap, which is in the main folder: say so and stop.
 
 ## The rules
 

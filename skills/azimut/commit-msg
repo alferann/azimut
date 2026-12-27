@@ -2,7 +2,19 @@
 # azimut: refuse commits that break the git rules. Installed by `azimut.py --hook`.
 set -euo pipefail
 
+shared="$(git rev-parse --path-format=absolute --git-common-dir)"
 roadmap="$(git rev-parse --show-toplevel)/roadmap.toml"
+
+# as is_local of azimut.py: the roadmap stays on this machine
+is_local() {
+  [[ -e "$shared/azimut/HEAD" ]] && return
+  git check-ignore -q --no-index roadmap.toml &&
+    [[ -z "$(git ls-tree HEAD -- roadmap.toml roadmap azimut.toml 2>/dev/null)" ]]
+}
+# then all the worktrees use the one of the main folder
+if [[ "$shared" == */.git ]] && is_local; then
+  roadmap="${shared%/.git}/roadmap.toml"
+fi
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
 setting="${XDG_CONFIG_HOME:-$HOME/.config}/azimut/lang"
@@ -31,6 +43,11 @@ type="${BASH_REMATCH[1]}"
 scope="${BASH_REMATCH[3]}"
 
 if [[ "$branch" == main || "$branch" == dev ]]; then
+  # a project not converted yet still commits its roadmap there
+  if [[ "$type($scope)" == "docs(roadmap)" ]] && is_local; then
+    refuse "the roadmap is no longer committed, it is saved with azimut.py --save \"<message>\"." \
+      "la roadmap ne se commite plus, elle s'enregistre avec azimut.py --save \"<message>\"."
+  fi
   [[ "$type" == chore || "$type($scope)" == "docs(roadmap)" ]] || refuse \
     "no direct work on $branch, create a feature/, fix/ or experiment/ branch." \
     "pas de travail direct sur $branch, créer une branche feature/, fix/ ou experiment/."

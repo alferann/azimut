@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# azimut: refuse a push that would publish the roadmap. Installed by `azimut.py --hook`.
+"""git gives the name and the address of the remote, then, for each ref, a line
+"<local ref> <local sha> <remote ref> <remote sha>", zeros for a side that has none.
+
+Copied into the repository, it stands alone and runs with an older Python than azimut.py.
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")
+PATIENCE = 10  # seconds left to the host to say whether anyone can read the repository
+SHOWN = 5  # files named in a message
+# what of an address goes to the web: neither who pushes, nor a password, nor an option
+HOST = r"(?P<host>[A-Za-z0-9][A-Za-z0-9.-]*)"
+REST = r"/*(?P<path>[A-Za-z0-9._~/%+-]+)(?:[?#].*)?"
+ADDRESSES = (
+    rf"https://(?:[^/]*@)?{HOST}(?P<port>:\d+)?/{REST}",
+    rf"(?:http|ssh|git)://(?:[^/]*@)?{HOST}(?::\d+)?/{REST}",
+    rf"(?:[^/:]*@)?{HOST}:(?!//){REST}",
+)
+
+
+def git(*args, given=""):
+    """Run git, which stops the push when it fails, and return its output."""
+    done = subprocess.run(
+        ["git", *args], input=os.fsencode(given), stdout=subprocess.PIPE, check=True
+    )
+    return os.fsdecode(done.stdout)
+
+
+def succeeds(*args):
+    """Tell whether a git command succeeds, without a word."""
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    return not subprocess.run(["git", *args], check=False, **quiet).returncode
+
+
+def french():
+    """Tell whether the user reads French, as commit-msg does."""
+    folder = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    try:
+        lang = Path(folder, "azimut", "lang").read_text(encoding="utf-8")
+    except OSError:
+        lang = ""
+    names = ("LC_ALL", "LC_MESSAGES", "LANG")
+    return (lang or next(filter(None, map(os.environ.get, names)), "")).startswith("fr")
+
+
+def is_local():
+    """Tell whether the roadmap stays on this machine, as is_local of azimut.py does.
+
+    Its history says it too, when an old commit is checked out or from a worktree.
+    """
+    for name in ("--git-common-dir", "--git-dir"):
+        folder = git("rev-parse", "--path-format=absolute", name).rstrip("\n")
+        if Path(folder, "azimut", "HEAD").exists():
+            return True
+    return succeeds("check-ignore", "-q", "--no-index", "roadmap.toml") and not (
+        succeeds("rev-parse", "-q", "--verify", "HEAD")
+        and git("ls-tree", "HEAD", "--", *ROADMAP)
+    )
+
+
+def find_known(remote, refs):
+    """Return the commits that the remote has, as far as this machine knows."""
+    known = [old for *_, old in refs if succeeds("cat-file", "-e", f"{old}^{{commit}}")]
+    seen = {}
+    if remote in git("remote").splitlines():  # else it is an address
+        start = f"refs/remotes/{remote}/"
+        lines = git("for-each-ref", "--format=%(objectname) %(refname)", start)
+        for line in lines.splitlines():
+            sha, name = line.split(" ", 1)
+            seen[f"refs/heads/{name[len(start):]}"] = sha
+    # a branch seen there is gone: maybe another repository, new, under the same name
+    if any(name in seen and not old.strip("0") for _, _, name, old in refs):
+        return known
+    return [*known, *seen.values()]
+
+
+def find_files(new, known):
+    """Return the files of the roadmap that the commits to send hold, and the first commit.
+
+    In each commit, not only in the last one: what was removed since is sent too.
+    """
+    asked = "\n".join([*new, *(f"^{sha}" for sha in known)])
+    commits = git("rev-list", "--reverse", "--stdin", given=asked)
+    # not git log, whose settings can hide a merge
+    lines = git(
+        "-c", "core.quotePath=false", "diff-tree", "--stdin", "--root", "-r", "-m",
+        "--name-only", "--diff-filter=d", "--", *ROADMAP, given=commits,
+    )  # fmt: skip
+    files, commit, first = {}, "", ""
+    for line in lines.splitlines():
+        if re.match(r"[0-9a-f]{40}", line):
+            commit = line
+        else:
+            files[line] = None
+            first = first or commit[:7]
+    return list(files), first
+
+
+def web_address(url):
+    """Return the address where anyone would read the repository, None if there is none."""
+    for address in ADDRESSES:
+        if found := re.fullmatch(address, url):
+            parts = found.groupdict()
+            return f"https://{parts['host']}{parts.get('port') or ''}/{parts['path']}"
+    return None
+
+
+def is_public(address):
+    """Ask the host without any credential; None when it does not say."""
+    dropped = ("SSH_ASKPASS", "XDG_CONFIG_HOME")
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("GIT_") and name not in dropped
+    }
+    environment.update(
+        HOME=os.devnull,  # curl reads .netrc there
+        LC_ALL="C",
+        GIT_DIR=os.devnull,  # nor the settings of the project
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_ASKPASS="",
+        GIT_TERMINAL_PROMPT="0",
+        GIT_ALLOW_PROTOCOL="https",
+    )
+    settings = ("-c", "credential.helper=", "-c", "http.emptyAuth=false")
+    with subprocess.Popen(
+        ["git", *settings, "ls-remote", "--", address],
+        env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE, start_new_session=True,
+    ) as asked:  # fmt: skip
+        try:
+            error = asked.communicate(timeout=PATIENCE)[1]
+        except subprocess.TimeoutExpired:
+            if os.name == "posix":
+                os.killpg(asked.pid, signal.SIGKILL)  # what git started too
+            else:
+                asked.kill()
+            return None
+    if not asked.returncode:
+        return True
+    return False if b"terminal prompts disabled" in error else None
+
+
+def main():
+    """Return 1 to refuse the push."""
+    remote, url = sys.argv[1:3]
+    # from the right: the local ref is as the user typed it, spaces included
+    lines = os.fsdecode(sys.stdin.buffer.read()).split("\n")
+    refs = [line.rsplit(" ", 3) for line in lines if line]
+    new = [sha for _, sha, _, _ in refs if sha.strip("0")]
+    if not new:  # branches deleted
+        return 0
+    os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"  # the commits as they are sent
+    known = find_known(remote, refs)
+    files, first = find_files(new, known)
+    if not files:
+        return 0
+
+    fr, count = french(), len(files)
+    names = ", ".join(files[:SHOWN]) + (", ..." if count > SHOWN else "")
+    if fr:
+        what = "1 fichier de la roadmap est" if count == 1 else f"{count} fichiers de la roadmap sont"  # fmt: skip
+        what += f" dans les commits à envoyer ({names})"
+    else:
+        what = "1 file of the roadmap is" if count == 1 else f"{count} files of the roadmap are"  # fmt: skip
+        what += f" in the commits to send ({names})"
+
+    if not is_local():
+        address = web_address(url)
+        public = is_public(address) if address else None
+        if public is None:
+            where = address or ("ce dépôt" if fr else "this repository")
+            print(
+                f"Azimut : {what}. Pas vérifié si {where} est lisible par tous."
+                if fr
+                else f"Azimut: {what}. Not checked whether anyone can read {where}.",
+                file=sys.stderr,
+            )
+        if not public:
+            return 0
+        todo = (
+            f"Tout le monde peut lire {address}. Rends ce dépôt privé, ou garde la roadmap sur cette machine : /azimut:convert."
+            if fr
+            else f"Anyone can read {address}. Make that repository private, or keep the roadmap on this machine: /azimut:convert."
+        )  # fmt: skip
+    elif known:
+        todo = (
+            f"La roadmap reste sur cette machine, et un fichier supprimé se lit encore dans les commits d'avant. Le premier est {first} : retire ces fichiers des commits pas encore envoyés (git rebase), ou n'envoie pas la branche ou le tag qui les apporte."
+            if fr
+            else f"The roadmap stays on this machine, and a file removed can still be read in the commits before. The first one is {first}: take these files out of the commits not sent yet (git rebase), or leave out the branch or the tag that brings them."
+        )  # fmt: skip
+    else:
+        todo = (
+            f"Rien ne dit ici que ce dépôt a déjà le passé du projet : il le recevrait en entier, anciennes fiches comprises, depuis {first}. S'il l'a déjà : git fetch --prune, puis pousser de nouveau. S'il est nouveau, seul l'utilisateur peut décider de les envoyer quand même, avec git push --no-verify."
+            if fr
+            else f"Nothing here says that this repository already has the past of the project: it would get all of it, old sheets included, from {first} on. If it has it: git fetch --prune, then push again. If it is new, only the user can decide to send them anyway, with git push --no-verify."
+        )  # fmt: skip
+    print(f"Push refusé : {what}." if fr else f"Push refused: {what}.", file=sys.stderr)
+    print(todo, file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"azimut pre-push: {error}")  # not checked, so not sent
