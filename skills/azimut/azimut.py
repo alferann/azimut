@@ -31,8 +31,11 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
            commit and the roadmap in a new folder, whose path is printed)
        azimut.py [project] --patch <folder>  (what that tool changed there, as a patch;
            the project is not touched)
-       azimut.py [project] --clone  (for a critic who runs the project: dev, its history
-           and the roadmap in a new folder, whose path is printed)
+       azimut.py [project] --clone <feature>  (for a critic who runs the project: dev, its
+           history and the roadmap in a new folder, whose path is printed)
+       azimut.py [project] --folder <feature> [<kind>]  (an empty folder made for this
+           feature, whose path is printed; without a kind, those it has, copies included)
+       azimut.py [project] --clean <feature>  (deletes them all, once it is delivered)
        azimut.py [project] --convert  (a project that commits its roadmap: from now on git
            ignores it and its history starts here; what is in the way is said first, and
            nothing is changed then)
@@ -56,6 +59,7 @@ import argparse
 import base64
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import math
 import os
@@ -134,6 +138,12 @@ HOOKED = (".agents", ".agent", "_agents", "_agent", ".gemini")
 LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", "/**")]
 # a .gitmodules can say that a submodule never shows in a diff
 WHOLE = "--ignore-submodules=none"
+# a folder made for a feature: <project>_<feature>_<key>_<kind>_<random>. Only the key tells
+# whose it is: two projects can have the same name, and "a" is the start of "a_b"
+KIND = r"[a-z][a-z0-9]{0,11}"
+MADE = re.compile(rf"(?:[a-z0-9_]+_)?(?P<key>[0-9a-f]{{16}})_{KIND}_[a-z0-9_]{{8}}")
+# what a sandbox must not write: the snapshots of a step or a pass, the TMPDIR of the tests
+GUARDED = re.compile(r"tmp|[rs][0-9]+")
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 # what keeps it out, in .gitignore: the last ones win over those of the project
@@ -1840,6 +1850,20 @@ def build(
                 )
             )
 
+    if whole:
+        folders, shared = {}, shared_git(root)
+        with contextlib.suppress(OSError):  # a place that cannot be read: nothing to name
+            folders = find_folders()
+        for name, feature in by_id.items():
+            left = folders.get(folder_key(shared, name), [])
+            if left and feature["status"] in ("done", "retired"):
+                told = f"azimut.py --clean {shlex.quote(name)} ({', '.join(map(str, left))})"
+                problems.append(
+                    both(
+                        f"{name}: over, but folders made for it are left, to delete unless a session is at work on it: {told}",
+                        f"{name} : terminée, mais des dossiers faits pour elle restent, à supprimer sauf si une session y travaille : {told}",
+                    )
+                )
     orphans = sorted(
         {
             commit["scope"]
@@ -2204,12 +2228,110 @@ def add_roadmap(home: Path, copy: Path) -> None:
             shutil.copy2(kept, new, follow_symlinks=False)
 
 
-def make_clone(root: Path, home: Path) -> Path:
+def read_statuses(home: Path, name: str) -> list[Any]:
+    """Return the status of a feature, one for each time the roadmap has it; stop if never."""
+    # not by build(): it calls git with the settings of the project
+    features = read_toml(home / "roadmap.toml").get("feature")
+    found = [
+        feature.get("status")
+        for feature in (features if isinstance(features, list) else [])
+        if isinstance(feature, dict) and feature.get("id") == name
+    ]
+    if not found:
+        sys.exit(f"No feature {name!r} in roadmap.toml: --list gives them")
+    return found
+
+
+def shared_git(root: Path) -> Path:
+    """Return the .git that all the worktrees share: one path for each project."""
+    return git_path(root, "--path-format=absolute", "--git-common-dir")
+
+
+def folder_key(shared: Path, name: str) -> str:
+    """Return what tells the folders of this feature of this project from all others."""
+    whose = os.fsencode(shared) + b"\0" + name.encode("utf-8", "surrogateescape")
+    return hashlib.sha256(whose).hexdigest()[:16]
+
+
+def copies_folder() -> Path:
+    """Return where these folders are, unless the sandbox of Codex refuses it."""
+    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
+
+
+def make_folder(root: Path, name: str, kind: str) -> Path:
+    """Make an empty folder for a feature, that only the user can read, and return it."""
+    shared = shared_git(root)
+    project = shared.parent if shared.name == ".git" else root
+    # a TMPDIR has no title: a socket made in it has about a hundred characters for its path
+    titles = [] if kind == "tmp" else [
+        re.sub(r"[^a-z0-9]+", "_", title.lower())[:30] for title in (project.name, name)
+    ]  # fmt: skip
+    prefix = "_".join((*titles, folder_key(shared, name), kind, ""))
+    try:
+        copies_folder().mkdir(parents=True, exist_ok=True)
+        made = tempfile.mkdtemp(prefix=prefix, dir=copies_folder())
+    except OSError as error:
+        if GUARDED.fullmatch(kind):
+            sys.exit(f"No folder {kind!r}, a sandbox could write in the temporary one: {error}")
+        made = tempfile.mkdtemp(prefix=prefix)
+    return Path(made).resolve()
+
+
+def find_folders() -> dict[str, list[Path]]:
+    """Return the folders that make_folder made for this user, by key: never a link."""
+    places = [copies_folder()]
+    with contextlib.suppress(OSError):  # none can be written: a session that is read-only
+        places.append(Path(tempfile.gettempdir()))
+    user = os.getuid() if hasattr(os, "getuid") else 0  # Windows, where a file has none
+    found: dict[str, list[Path]] = {}
+    for place in dict.fromkeys(place.resolve() for place in places):
+        with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+            for path in sorted(place.iterdir()):
+                named = MADE.fullmatch(path.name)
+                if named and path.is_dir() and not path.is_symlink() and path.stat().st_uid == user:
+                    found.setdefault(named["key"], []).append(path)
+    return found
+
+
+def delete_folder(folder: Path) -> bool:
+    """Delete a folder and tell whether it is gone; a link inside is removed, not followed."""
+    with contextlib.suppress(OSError):
+        folder.chmod(0o700)
+    # what is in a folder without the right to write (the cache of Go) goes too
+    for place, folders, _ in os.walk(folder):
+        for path in (Path(place, name) for name in folders):
+            with contextlib.suppress(OSError):
+                if not path.is_symlink():
+                    path.chmod(0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+    return not os.path.lexists(folder)
+
+
+def clean(root: Path, home: Path, name: str) -> int:
+    """Delete the folders made for a feature that is over, and say which."""
+    if not all(status in ("done", "retired") for status in read_statuses(home, name)):
+        sys.exit(f"{name} is not delivered: its folders stay, its work may still need them")
+    folders = find_folders().get(folder_key(shared_git(root), name), [])
+    if not folders:
+        print(f"Nothing to delete for {name}")
+    left = 0
+    for folder in folders:
+        if delete_folder(folder):
+            print(f"Deleted: {folder}")
+        else:
+            left = 1
+            print(f"Not deleted, to look at: {folder}", file=sys.stderr)
+    return left
+
+
+def make_clone(root: Path, home: Path, name: str) -> Path:
     """Clone dev for a critic who runs and writes there, and return the new folder.
 
     Nothing in it leads back to the project: no remote, no other branch, no shared file.
     """
-    folder = Path(tempfile.mkdtemp(prefix="azimut_clone."))
+    read_statuses(home, name)
+    folder = make_folder(root, name, "clone")
     try:
         git(
             root, "clone", "-q", "-o", "origin", "--no-local", "--single-branch",
@@ -2239,24 +2361,12 @@ def make_copy(root: Path, home: Path, name: str) -> Path:
     `copy` has no .git, nothing git ignores but the roadmap, no live link and no folder of
     hooks. `given` says what git would have said. `base` is the commit, for make_patch.
     """
-    # not by build(): it calls git with the settings of the project
-    features = read_toml(home / "roadmap.toml").get("feature")
-    if not isinstance(features, list) or not any(
-        isinstance(feature, dict) and feature.get("id") == name for feature in features
-    ):
-        sys.exit(f"No feature {name!r} in roadmap.toml: --list gives them")
+    read_statuses(home, name)
     dev = find_ref(root, "dev")
     if not dev:
         sys.exit("No branch dev: nothing to compare the feature with")
     head, dev = (git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip() for ref in ("HEAD", dev))  # fmt: skip
-    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
-    try:
-        cache.mkdir(parents=True, exist_ok=True)
-        made = tempfile.mkdtemp(dir=cache)
-    except OSError:  # the sandbox of Codex forbids it
-        made = tempfile.mkdtemp(prefix="azimut_copy.")
-    folder = Path(made).resolve()
+    folder = make_folder(root, name, "copy")
     try:
         copy, given = folder / "copy", folder / "given"
         copy.mkdir()
@@ -2514,7 +2624,9 @@ def main() -> int:
     mode.add_argument("--since", metavar="SAVE", help="what changed in the roadmap since a save")  # fmt: skip
     mode.add_argument("--put-back", nargs="+", metavar=("SAVE", "FILE"), help="files of the roadmap as they were in a save")  # fmt: skip
     mode.add_argument("--at-start", metavar="FEATURE", help="its sheet as it was when it was started")  # fmt: skip
-    mode.add_argument("--clone", action="store_true", help="copy dev and its history for a critic")  # fmt: skip
+    mode.add_argument("--folder", nargs="+", metavar=("FEATURE", "KIND"), help="make a folder for a feature, or list its own")  # fmt: skip
+    mode.add_argument("--clean", metavar="FEATURE", help="delete the folders of a delivered feature")  # fmt: skip
+    mode.add_argument("--clone", metavar="FEATURE", help="copy dev and its history for a critic")  # fmt: skip
     mode.add_argument("--copy", metavar="FEATURE", help="copy the last commit for another tool")  # fmt: skip
     mode.add_argument("--patch", metavar="FOLDER", type=Path, help="what that tool changed in its copy")  # fmt: skip
     mode.add_argument("--list", action="store_true", help="print the feature ids")
@@ -2539,6 +2651,9 @@ def main() -> int:
         parser.error("--since and --put-back need what --save printed")
     if args.put_back and not files:
         parser.error("--put-back needs the files to put back")
+    feature, *kind = args.folder or [None]
+    if len(kind) > 1 or not all(re.fullmatch(KIND, word) for word in kind):
+        parser.error("--folder needs a feature, then one short word: brief, tmp, s1, r2")
 
     for name in ("lang", "theme", "autopilot"):
         choice = getattr(args, name)
@@ -2613,8 +2728,18 @@ def main() -> int:
     if args.hook:
         return install_hook(root, speak(read_lang()))
     try:
-        if args.clone:
-            print(make_clone(root, home))
+        if feature is not None:
+            read_statuses(home, feature)
+            if kind:
+                print(make_folder(root, feature, *kind))
+            else:
+                for folder in find_folders().get(folder_key(shared_git(root), feature), []):
+                    print(folder)
+            return 0
+        if args.clean is not None:
+            return clean(root, home, args.clean)
+        if args.clone is not None:
+            print(make_clone(root, home, args.clone))
             return 0
         if args.copy is not None or args.patch is not None or args.at_start is not None:
             # an object that is missing is not fetched: a project says how, a command included

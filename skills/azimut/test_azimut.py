@@ -1687,7 +1687,6 @@ def check_unreadable_settings(repo: Repo) -> None:
         os.environ["XDG_CACHE_HOME"] = str(repo.root / "cache")
         if ask(folder, repo.root / "project", "--all", "--no-open").returncode:
             wrong.append(f"{case}, --all: no page for any project")
-        del os.environ["XDG_CACHE_HOME"]
 
     file.mkdir()
     look("a folder")
@@ -2273,6 +2272,197 @@ def check_copy(repo: Repo) -> None:
     assert not list(repo.root.rglob("gone"))
 
 
+def make_features(root: Path, **statuses: str) -> None:
+    """Write a roadmap with these features."""
+    root.joinpath("roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\ndelivered = 2026-12-01\n'
+            for name, status in statuses.items()
+        )
+    )
+
+
+def check_clean(repo: Repo) -> None:
+    """What was made for a feature goes at its delivery, by one command, and --check tells what stayed."""
+    script = Path(__file__).parent
+    root, cache, tmp = (repo.root / name for name in ("Mon Projet", "cache", "tmp"))
+    for made in (root, tmp):
+        made.mkdir()
+    own = Repo(str(root))
+    ignore_roadmap(own)
+    own.git("checkout", "-b", "dev")
+    os.environ |= {"XDG_CACHE_HOME": str(cache), "TMPDIR": str(tmp)}
+    make_features(root, a="active", a_b="active", b="done")
+
+    def folder(*args: str, where: Path = root) -> Path:
+        done = ask(script, where, *args)
+        assert done.returncode == 0 and not done.stderr, done
+        return Path(done.stdout.removesuffix("\n"))
+
+    # named for who reads, and as the rule of Antigravity wants
+    made = [folder("--folder", "a", kind) for kind in ("brief", "s1", "r2", "tmp", "brief")]
+    made += [folder("--copy", "a"), folder("--clone", "a")]
+    kinds = ["brief", "s1", "r2", "tmp", "brief", "copy", "clone"]
+    for path, kind in zip(made, kinds, strict=True):
+        assert path.parent == cache / "azimut_copies" and path.stat().st_mode & 0o777 == 0o700, path
+        title = "" if kind == "tmp" else "mon_projet_a_"
+        assert re.fullmatch(rf"{title}[0-9a-f]{{16}}_{kind}_[a-z0-9_]{{8}}", path.name), path
+    # a socket made there by a test runner: its whole path has to fit in 108 bytes
+    assert len(made[3].name) < 32, made[3]
+
+    def listed(name: str, where: Path = root) -> set[Path]:
+        return {Path(line) for line in ask(script, where, "--folder", name).stdout.splitlines()}
+
+    # found again from another session, from a worktree, and by another way to the same project
+    tree, link = repo.root / "tree", repo.root / "link"
+    assert own.git("worktree", "add", "-b", "feature/a", str(tree))
+    link.symlink_to(root)
+    for where in (root, tree, link):
+        assert listed("a", where) == set(made), where
+    made.append(folder("--folder", "a", "r3", where=tree))
+    assert listed("a") == set(made) and not listed("a_b")
+    (longer, over), before = (folder("--folder", name, "brief") for name in ("a_b", "b")), list(made)
+
+    # a feature that goes on keeps its folders, parked or not discussed yet too
+    for status in ("active", "planned", "idea", "Done", ""):
+        make_features(root, a=status, a_b="active", b="active")
+        done = ask(script, root, "--clean", "a")
+        assert done.returncode and "not delivered" in done.stderr and not done.stdout, done
+        assert "--clean" not in ask(script, root, "--check").stderr
+    # twice in the roadmap: the one that goes on counts
+    text = (root / "roadmap.toml").read_text()
+    make_features(root, a="done")
+    (root / "roadmap.toml").write_text(text.replace('"a"\nstatus = ""', '"a"\nstatus = "active"') + (root / "roadmap.toml").read_text())
+    assert ask(script, root, "--clean", "a").returncode
+    assert listed("a") == set(before), "nothing is deleted"
+
+    # delivered, and a session that stopped before the end: the next one is told
+    make_features(root, a="done", a_b="active", b="retired")
+    told = ask(script, root, "--check")
+    lines = [line for line in told.stderr.splitlines() if "--clean" in line]
+    assert told.returncode == 1 and len(lines) == 2, told
+    assert "--clean a (" in lines[0] and all(str(path) in lines[0] for path in made), lines
+    assert "--clean b (" in lines[1] and str(over) in lines[1] and str(longer) not in told.stderr, lines
+    done = ask(script, tree, "--clean", "a")
+    assert done.returncode == 0 and not done.stderr, done
+    assert {line.removeprefix("Deleted: ") for line in done.stdout.splitlines()} == set(map(str, made))
+    assert not any(path.exists() for path in made) and longer.is_dir() and over.is_dir()
+    assert ask(script, root, "--clean", "b").returncode == 0 and not over.exists()
+    assert "--clean" not in ask(script, root, "--check").stderr
+    # nothing left: the delivery can always run it
+    done = ask(script, root, "--clean", "a")
+    assert done.returncode == 0 and "Nothing to delete" in done.stdout, done
+
+    # the sandbox of Codex refuses the cache: the temporary folder, but never for what it must not write
+    (cache / "azimut_copies").chmod(0o555)
+    try:
+        if not os.access(cache / "azimut_copies", os.W_OK):  # root writes everywhere
+            made = [folder("--folder", "a", "brief"), folder("--clone", "a")]
+            assert {path.parent for path in made} == {tmp} and listed("a") == set(made)
+            for kind in ("s1", "r12", "tmp"):
+                done = ask(script, root, "--folder", "a", kind)
+                assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
+            # what Claude Code left there cannot be deleted from that sandbox: said, not hidden
+            make_features(root, a="done", a_b="done")
+            done = ask(script, root, "--clean", "a_b")
+            assert done.returncode and str(longer) in done.stderr and not done.stdout, done
+            assert longer.is_dir() and "Traceback" not in done.stderr
+            assert ask(script, root, "--clean", "a").returncode == 0 and not any(tmp.iterdir())
+    finally:
+        (cache / "azimut_copies").chmod(0o755)
+        del os.environ["TMPDIR"]
+    # what the method types: each kind is one that is accepted, and the delivery ends with it
+    texts = {file.name: file.read_text(encoding="utf-8") for file in script.glob("*.md")}
+    typed = re.findall(r"--folder \"?<id>\"? ([^\s`]+)", "".join(texts.values()))
+    assert sorted(typed) == ["<n>", "brief", "roadmap", "tmp"], typed
+    assert all(re.fullmatch(azimut.KIND, kind) for kind in typed if kind != "<n>")
+    deliver = re.search(r"^\*\*Deliver\*\*(?:.*\n)*?(?=\n)", texts["SKILL.md"], re.M)[0]
+    assert deliver.index('--save "deliver <id>"') < deliver.index("--clean <id>")
+    # no cache at all, as in a new account: nothing to say, and no error
+    shutil.rmtree(cache)
+    assert ask(script, root, "--check").returncode in (0, 1) and not cache.exists()
+    assert "Nothing to delete" in ask(script, root, "--clean", "a").stdout
+
+
+def check_clean_only_its_own(repo: Repo) -> None:
+    """--clean deletes nothing but the folders of that feature of that project."""
+    script = Path(__file__).parent
+    cache, tmp, precious = (repo.root / name for name in ("cache", "tmp", "precious"))
+    os.environ |= {"XDG_CACHE_HOME": str(cache), "TMPDIR": str(tmp)}
+    roots = [repo.root / place / "same" for place in ("one", "two")]
+    for made in (tmp, precious, precious / "closed", *roots):
+        made.mkdir(parents=True)
+    for root in roots:
+        own = Repo(str(root))
+        ignore_roadmap(own)
+        make_features(root, a="done")
+    root, other = roots
+    mine, theirs = (Path(ask(script, where, "--folder", "a", "brief").stdout.strip()) for where in roots)
+    assert mine.name[:7] == theirs.name[:7] == "same_a_"
+
+    (precious / "kept").write_text("kept\n")
+    (precious / "closed").chmod(0o500)
+    places, key = cache / "azimut_copies", re.search(r"[0-9a-f]{16}", mine.name)[0]
+    # names that are nearly the right one, others of the cache and of /tmp, and what is not a folder
+    kept = [
+        places / f"same_a_{key}_brief_", places / f"same_a_{key}_brief_1234567", places / f"same_a_{key}_1234abcd",
+        places / f"same_a_{key}_brief_1234ABCD", places / f"same_a_{key}_brief_1234abcd_more",
+        places / f"same_a_{key}_brief_1234abc\n", places / f"same_a_{'0' * 16}_brief_1234abcd",
+        places / f"x same_a_{key}_brief_1234abcd", places / "tmpabcd1234", tmp / "tmp.x7Kq2mPz4L", tmp / "a",
+        cache / f"same_a_{key}_brief_1234abcd", places / f"deeper/same_a_{key}_brief_1234abcd", theirs,
+    ]  # fmt: skip
+    for path in kept:
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "file").write_text("kept\n")
+    link, file = places / f"same_a_{key}_brief_linked00", tmp / f"same_a_{key}_brief_file0000"
+    link.symlink_to(precious)
+    file.write_text("kept\n")
+
+    # links inside, to a folder and to a file, and what cannot be written, as the cache of Go
+    (mine / "out").symlink_to(precious)
+    (mine / "deep/er").mkdir(parents=True)
+    (mine / "deep/er/out").symlink_to(precious / "closed")
+    (mine / "deep/er/file").symlink_to(precious / "kept")
+    (mine / "deep/er/own").write_text("x\n")
+    (mine / "deep/er/own").chmod(0o400)
+    for closed, mode in ((mine / "deep/er", 0o500), (mine / "deep", 0), (mine, 0o500)):
+        closed.chmod(mode)
+
+    # a feature, never a path nor a pattern
+    for name in ("", "b", "*", ".", "../a", str(mine), str(precious), mine.name, "a/", "A"):
+        for option in ("--clean", "--folder", "--clone"):
+            done = ask(script, root, f"{option}={name}")
+            assert done.returncode and "No feature" in done.stderr and not done.stdout, (option, name, done)
+    for words in (["a", "Brief"], ["a", "../x"], ["a", "x_y"], ["a", ""], ["a", "b" * 13], ["a", "b", "c"]):
+        done = ask(script, root, "--folder", *words)
+        assert done.returncode == 2 and not done.stdout, (words, done)
+    assert mine.exists() and len(list(places.iterdir())) == 13, sorted(places.iterdir())
+
+    done = ask(script, root, "--clean", "a")
+    assert done.returncode == 0 and done.stdout == f"Deleted: {mine}\n" and not done.stderr, done
+    assert not os.path.lexists(mine)
+    assert all((path / "file").read_text() == "kept\n" for path in kept)
+    assert link.is_symlink() and file.read_text() == "kept\n"
+    assert (precious / "kept").read_text() == "kept\n" and (precious / "closed").stat().st_mode & 0o777 == 0o500
+    # one that stays is named, never told as deleted
+    half = Path(ask(script, root, "--folder", "a", "brief").stdout.strip())
+    calls: list[Path] = []
+    removing, azimut.shutil.rmtree = shutil.rmtree, lambda path, **_: calls.append(path)
+    try:
+        assert not azimut.delete_folder(half) and calls == [half]
+    finally:
+        azimut.shutil.rmtree = removing
+    # a folder of somebody else on the machine is not one of ours
+    getuid, os.getuid = os.getuid, lambda: -1
+    try:
+        assert not azimut.find_folders()
+    finally:
+        os.getuid = getuid
+    assert azimut.find_folders()[key] == [half]
+    (precious / "closed").chmod(0o700)
+    del os.environ["TMPDIR"]
+
+
 def check_claude(repo: Repo) -> None:
     """The command of models.md has Claude read a copy without a tool that runs anything."""
     folder = Path(__file__).parent
@@ -2779,7 +2969,7 @@ def check_improve(repo: Repo) -> None:
     text = (folder / "SKILL.md").read_text(encoding="utf-8")
     (critic,) = re.findall(r"^2\. \*\*Critic\*\*(?:.*\n)*?(?=3\. )", text, re.M)
     told = re.findall(r"`azimut\.py (.*?)`", critic)
-    assert told == ['--save "critique <id>"', "--clone", "--since <save>"], told
+    assert told == ['--save "critique <id>"', "--clone <id>", "--clean <id>", "--since <save>"], told
     project, made = repo.root / "a project", repo.root / "made"
     project.mkdir()
     made.mkdir()
@@ -2810,10 +3000,10 @@ def check_improve(repo: Repo) -> None:
         files = (file for file in project.rglob("*") if file.is_file())
         return {str(file): file.read_bytes() for file in files}
 
-    os.environ["TMPDIR"] = str(made)
+    os.environ["XDG_CACHE_HOME"] = str(made)
     save = ask(folder, project, "--save", "critique app").stdout.strip()
     before = state()
-    shown = ask(folder, project, "--clone")
+    shown = ask(folder, project, "--clone", "app")
     copy = Path(shown.stdout.strip())
     assert made in copy.parents, shown
     assert (copy / "app.py").read_text() == "delivered\n", "the copy is what dev has"
@@ -2840,11 +3030,10 @@ def check_improve(repo: Repo) -> None:
     # no dev to copy: no path is given, so no critic is launched on an empty folder
     own.git("checkout", "main")
     own.git("branch", "-D", "dev")
-    before, copies = state(), set(made.iterdir())
-    shown = ask(folder, project, "--clone")
-    del os.environ["TMPDIR"]
+    before, copies = state(), set(copy.parent.iterdir())
+    shown = ask(folder, project, "--clone", "app")
     assert shown.returncode and not shown.stdout, shown
-    assert set(made.iterdir()) == copies, "a copy that failed leaves nothing behind"
+    assert set(copy.parent.iterdir()) == copies, "a copy that failed leaves nothing behind"
     assert state() == before
 
 
@@ -3345,12 +3534,12 @@ def check_start_local(repo: Repo) -> None:
     (root / "roadmap/link.md").symlink_to(private)
     done = ask(script, root, "--copy", "a")
     assert done.returncode and "roadmap/link.md, a link" in done.stderr, done
-    done = ask(script, root, "--clone")
+    done = ask(script, root, "--clone", "a")
     assert done.returncode and not done.stdout and "roadmap/link.md is a link" in done.stderr, done
     (root / "roadmap/link.md").unlink()
     own.unlink()
     own.symlink_to(private)
-    done = ask(script, root, "--clone")
+    done = ask(script, root, "--clone", "a")
     assert done.returncode and not done.stdout and "azimut.toml is a link" in done.stderr, done
 
 
@@ -4385,6 +4574,8 @@ if __name__ == "__main__":
         check_codex,
         check_agy,
         check_copy,
+        check_clean,
+        check_clean_only_its_own,
         check_claude,
         check_codex_rule,
         check_codex_commit,
@@ -4426,6 +4617,7 @@ if __name__ == "__main__":
             os.environ |= {
                 "LC_ALL": "C",
                 "XDG_CONFIG_HOME": f"{temporary}/.git/config_home",
+                "XDG_CACHE_HOME": f"{temporary}/.git/cache",
                 "PASEO_HOME": f"{temporary}/.git/paseo_home",
             }
             check(Repo(temporary))
