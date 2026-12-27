@@ -3656,9 +3656,15 @@ def check_start_local(repo: Repo) -> None:
     assert (work / "given/sheet_at_start.md").read_bytes() == decided
     for name in ("roadmap.toml", "roadmap/a.md", "azimut.toml"):
         assert (work / "copy" / name).read_bytes() == (root / name).read_bytes(), name
-    # it never comes back, even when the copy no longer ignores it
+    # it never comes back: first as the tool leaves it, the copy still ignoring it
     (work / "copy/roadmap/a.md").write_text("by the tool\n")
     (work / "copy/roadmap/new.md").write_text("by the tool\n")
+    (work / "copy/made.txt").write_text("wanted\n")
+    done = ask(script, root, "--patch", str(work))
+    assert done.returncode == 0 and not done.stderr and "made.txt" in done.stdout, done
+    patch = (work / "patch").read_text()
+    assert "+wanted" in patch and "roadmap" not in patch and "by the tool" not in patch, patch
+    # then even when the copy no longer ignores it
     (work / "copy/.gitignore").write_text("")
     assert ask(script, root, "--patch", str(work)).returncode == 0
     patch = (work / "patch").read_text()
