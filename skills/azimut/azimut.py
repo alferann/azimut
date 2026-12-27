@@ -148,6 +148,7 @@ MADE = re.compile(
 )
 # what a sandbox must not write: the snapshots of a step or a pass, the TMPDIR of the tests
 GUARDED = re.compile(r"tmp|[rs][0-9]+")
+SHARED = "/tmp"  # Codex writes there and in $TMPDIR, which may be elsewhere
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 # what keeps it out, in .gitignore: the last ones win over those of the project
@@ -2261,10 +2262,25 @@ def folder_key(shared: Path, name: str) -> str:
     return hashlib.sha256(whose).hexdigest()[:16]
 
 
-def copies_folder() -> Path:
+def copies_folder(kind: str = "") -> Path:
     """Return where these folders are, unless the sandbox of Codex refuses it."""
-    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
-    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
+    # Two folders of their own: a rule of Antigravity lets it write in the whole of the first,
+    # so what no tool must write is not there, nor anything else of ~/.cache.
+    name = "azimut_guarded" if GUARDED.fullmatch(kind) else "azimut_copies"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / name
+
+
+def open_places() -> list[Path]:
+    """Return the temporary folders: what is there, the sandbox of another tool can write."""
+    places = [SHARED]
+    with contextlib.suppress(OSError):  # a session that can write nowhere
+        places.append(tempfile.gettempdir())
+    return [Path(os.path.realpath(place)) for place in places]
+
+
+def is_under(place: Path, folders: list[Path]) -> bool:
+    """Tell whether a place is one of these folders, or in one of them."""
+    return any(place.is_relative_to(folder) for folder in folders)
 
 
 def make_folder(home: Path, name: str, kind: str) -> Path:
@@ -2276,8 +2292,8 @@ def make_folder(home: Path, name: str, kind: str) -> Path:
     ]  # fmt: skip
     prefix = "_".join((*titles, folder_key(shared, name), kind, ""))
     try:
-        copies_folder().mkdir(parents=True, exist_ok=True)
-        made = tempfile.mkdtemp(prefix=prefix, dir=copies_folder())
+        copies_folder(kind).mkdir(parents=True, exist_ok=True)
+        made = tempfile.mkdtemp(prefix=prefix, dir=copies_folder(kind))
     except OSError as error:
         if GUARDED.fullmatch(kind):
             sys.exit(f"No folder {kind!r}, a sandbox could write in the temporary one: {error}")
@@ -2289,23 +2305,24 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
     """Return the folders that make_folder made for this user, by key: never a link."""
     user = os.getuid() if hasattr(os, "getuid") else 0  # Windows, where a file has none
     found: dict[str, list[Path]] = {}
-    seen = set()
-    for location in (copies_folder(), None):
+    seen, shared = set(), open_places()
+    safe = copies_folder("tmp")
+    for location in (copies_folder(), safe, *shared):
         try:
             try:
-                place = Path(os.path.realpath(location or tempfile.gettempdir(), strict=True))
-                if place in seen:
+                place = Path(os.path.realpath(location, strict=True))
+                if place in seen or (location == safe and is_under(place, shared)):
                     continue
                 paths = sorted(place.iterdir())
             except (FileNotFoundError, NotADirectoryError):
-                continue  # no cache yet, or a session that can write nowhere
+                continue  # no cache yet
             seen.add(place)
             for path in paths:
                 named = MADE.fullmatch(path.name)
                 if not named or (named["title"] is None) != (named["kind"] == "tmp"):
                     continue
-                if location is None and GUARDED.fullmatch(named["kind"]):
-                    continue  # never take a snapshot from a place the sandbox can write
+                if (location == safe) != bool(GUARDED.fullmatch(named["kind"])):
+                    continue  # never take a snapshot from a place that a tool can write
                 try:
                     info = path.lstat()
                 except FileNotFoundError:
@@ -2775,8 +2792,8 @@ def main() -> int:
             if kind:
                 if GUARDED.fullmatch(kind[0]):
                     # The cache itself may be redirected into a writable tree.
-                    cache = Path(os.path.realpath(copies_folder()))
-                    if cache.is_relative_to(root) or cache.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+                    cache = Path(os.path.realpath(copies_folder(kind[0])))
+                    if is_under(cache, [root, *open_places()]):
                         sys.exit(f"No folder {kind[0]!r}, the sandbox could write in {cache}")
                 print(make_folder(home, feature, *kind))
             else:

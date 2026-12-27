@@ -2284,9 +2284,23 @@ def make_features(root: Path, **statuses: str) -> None:
     )
 
 
+def with_shared(repo: Repo) -> tuple[Path, Path]:
+    """Return a copy of the skill whose /tmp is a folder of the test, and that folder.
+
+    The tests run in /tmp themselves, where no snapshot is ever made.
+    """
+    script, shared = repo.root / "plugin/skills/azimut", repo.root / "shared"
+    shutil.copytree(Path(__file__).parent, script, ignore=shutil.ignore_patterns("test_*", "__pycache__"))
+    code = (script / "azimut.py").read_text(encoding="utf-8")
+    assert code.count('SHARED = "/tmp"') == 1
+    (script / "azimut.py").write_text(code.replace('SHARED = "/tmp"', f"SHARED = {str(shared)!r}"), encoding="utf-8")
+    shared.mkdir()
+    return script, shared
+
+
 def check_clean(repo: Repo) -> None:
     """What was made for a feature goes at its delivery, by one command, and --check tells what stayed."""
-    script = Path(__file__).parent
+    script, shared = with_shared(repo)
     root, cache, tmp = (repo.root / name for name in ("Mon Projet", "cache", "tmp"))
     for made in (root, tmp):
         made.mkdir()
@@ -2306,7 +2320,9 @@ def check_clean(repo: Repo) -> None:
     made += [folder("--copy", "a"), folder("--clone", "a")]
     kinds = ["brief", "s1", "r2", "tmp", "brief", "copy", "clone"]
     for path, kind in zip(made, kinds, strict=True):
-        assert path.parent == cache / "azimut_copies" and path.stat().st_mode & 0o777 == 0o700, path
+        # a rule of Antigravity opens the first one: what no tool must write is in the other
+        place = "azimut_guarded" if kind in ("s1", "r2", "tmp") else "azimut_copies"
+        assert path.parent == cache / place and path.stat().st_mode & 0o777 == 0o700, path
         title = "" if kind == "tmp" else "mon_projet_a_"
         assert re.fullmatch(rf"{title}[0-9a-f]{{16}}_{kind}_[a-z0-9_]{{8}}", path.name), path
     # a socket made there by a test runner: its whole path has to fit in 108 bytes
@@ -2360,14 +2376,25 @@ def check_clean(repo: Repo) -> None:
     redirected = repo.root / "redirected"
     redirected.mkdir()
     os.environ["XDG_CACHE_HOME"] = str(redirected)
-    for writable in (root, tmp):
-        target = redirected / "azimut_copies"
+    for writable in (root, tmp, shared):
+        target = redirected / "azimut_guarded"
         target.symlink_to(writable)
         done = ask(script, root, "--folder", "a", "s1")
         assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
         target.unlink()
+    # one that is there all the same was put by somebody else: never given as a snapshot
+    planted = shared / "cache/azimut_guarded" / made[1].name
+    planted.mkdir(parents=True)
+    os.environ["XDG_CACHE_HOME"] = str(shared / "cache")
+    assert not listed("a")
     os.environ["XDG_CACHE_HOME"] = str(cache)
-    (cache / "azimut_copies").chmod(0o555)
+    # made by a session with another TMPDIR: still found
+    elsewhere = shared / made[0].name
+    elsewhere.mkdir()
+    assert listed("a") == {elsewhere}
+    elsewhere.rmdir()
+    for name in ("azimut_copies", "azimut_guarded"):
+        (cache / name).chmod(0o555)
     try:
         if not os.access(cache / "azimut_copies", os.W_OK):  # root writes everywhere
             made = [folder("--folder", "a", "brief"), folder("--clone", "a")]
@@ -2393,7 +2420,8 @@ def check_clean(repo: Repo) -> None:
             done = ask(script, root, "--clean", "a_b")
             assert done.returncode and not done.stdout and done.stderr, done
     finally:
-        (cache / "azimut_copies").chmod(0o755)
+        for name in ("azimut_copies", "azimut_guarded"):
+            (cache / name).chmod(0o755)
         del os.environ["TMPDIR"]
     # what the method types: each kind is one that is accepted, and the delivery ends with it
     texts = {file.name: file.read_text(encoding="utf-8") for file in script.glob("*.md")}

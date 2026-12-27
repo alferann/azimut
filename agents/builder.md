@@ -22,7 +22,7 @@ Files not committed there are this step, interrupted: read them, then finish the
 
 **Done when** :
 - A test that fails without your change exists, and the tests of what you changed pass. The whole suite runs once, after the last step, by the main conversation.
-- You used what you built for real, as its user would: in a browser (Playwright) if it has a page, on the command line, or with what the project offers. Fake data only. What you could not try is said.
+- You used what you built for real, as its user would: in a browser (Playwright) if it has a page, on the command line, or with what the project offers. Fake data only, and nothing of it left in `/tmp` or elsewhere outside the project. What you could not try is said.
 - The sheet, once the commit is made: the step ticked; what you decided and why in `Decisions` (if your brief says the autopilot is on, what the user would want to know goes in `Decided alone` instead,
   with what you set aside); the files in `Where in the code`. If your brief says that other builders work at the same time, or that you cannot commit, leave the sheet
   alone and return this instead; in the second case, you do not commit either.
