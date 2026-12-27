@@ -2530,6 +2530,44 @@ def check_clean_only_its_own(repo: Repo) -> None:
     del os.environ["TMPDIR"]
 
 
+def check_clean_neighbours(repo: Repo) -> None:
+    """--check names a folder in its own project only, and leaves those of before or of elsewhere."""
+    script = Path(__file__).parent
+    cache, tmp = repo.root / "cache", repo.root / "tmp"
+    os.environ |= {"XDG_CACHE_HOME": str(cache), "TMPDIR": str(tmp)}
+    # two projects of the same name, with the same feature: delivered in one, going on in the other
+    over, active = (repo.root / place / "same" for place in ("one", "two"))
+    tmp.mkdir()
+    made = []
+    for root, status in ((over, "done"), (active, "active")):
+        root.mkdir(parents=True)
+        ignore_roadmap(Repo(str(root)))
+        make_features(root, a=status)
+        made.append(Path(ask(script, root, "--folder", "a", "brief").stdout.strip()))
+    mine, theirs = made
+    assert mine.is_dir() and theirs.is_dir()
+    # as the versions before made them, their key being of another form
+    older = [cache / f"azimut_{'0' * 16}_r1.x7Kq2mPz", cache / "tmp.x7Kq2mPz4L", tmp / "tmp.x7Kq2mPz4L"]
+    for path in older:
+        path.mkdir()
+
+    def named(root: Path) -> list[str]:
+        told = ask(script, root, "--check").stderr
+        assert not any(str(path) in told for path in older), told
+        return re.findall(r"--clean (.*)", told)
+
+    assert named(over) == [f"a ({mine})"] and not named(active)
+    # moved elsewhere, it no longer recognises its folders: they stay, and nothing else goes instead
+    moved = over.rename(repo.root / "one/moved")
+    assert not named(moved)
+    done = ask(script, moved, "--clean", "a")
+    assert done.returncode == 0 and "Nothing to delete" in done.stdout and mine.is_dir(), done
+    moved.rename(over)
+    assert ask(script, over, "--clean", "a").stdout == f"Deleted: {mine}\n"
+    assert not mine.exists() and theirs.is_dir() and all(path.is_dir() for path in older)
+    del os.environ["TMPDIR"]
+
+
 def check_claude(repo: Repo) -> None:
     """The command of models.md has Claude read a copy without a tool that runs anything."""
     folder = Path(__file__).parent
@@ -4645,6 +4683,7 @@ if __name__ == "__main__":
         check_clean,
         check_clean_worktrees,
         check_clean_only_its_own,
+        check_clean_neighbours,
         check_claude,
         check_codex_rule,
         check_codex_commit,
