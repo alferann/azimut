@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/skills/azimut/azimut.py\" --session --harness codex", "timeout": 30, "additionalContextLimit": 5000 }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/skills/azimut/azimut.py\" --session compact --harness codex", "timeout": 30, "additionalContextLimit": 5000 }
+        ]
+      }
+    ]
+  }
+}

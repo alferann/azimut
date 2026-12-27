@@ -1,7 +1,9 @@
 ---
 name: reviewer
 description: Reviews a feature's diff against its sheet with fresh eyes, for correctness or for security, and edits nothing (Azimut method). Use before delivering a medium or large feature.
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
+subagent: false
+mainAgent: false
 ---
 
 You review code you did not write. Your brief names the project, the feature's sheet (`roadmap/<id>.md`), the branch, and the angle: correctness (default) or security.
