@@ -2383,10 +2383,12 @@ def check_clean(repo: Repo) -> None:
         assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
         target.unlink()
     # one that is there all the same was put by somebody else: never given as a snapshot
-    planted = shared / "cache/azimut_guarded" / made[1].name
-    planted.mkdir(parents=True)
-    os.environ["XDG_CACHE_HOME"] = str(shared / "cache")
-    assert not listed("a")
+    for writable in (shared, tmp, root):
+        planted = writable / "cache/azimut_guarded" / made[1].name
+        planted.mkdir(parents=True)
+        os.environ["XDG_CACHE_HOME"] = str(writable / "cache")
+        assert not listed("a"), writable
+        shutil.rmtree(writable / "cache")
     os.environ["XDG_CACHE_HOME"] = str(cache)
     # made by a session with another TMPDIR: still found
     elsewhere = shared / made[0].name

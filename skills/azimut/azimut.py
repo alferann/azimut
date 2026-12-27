@@ -2278,9 +2278,9 @@ def open_places() -> list[Path]:
     return [Path(os.path.realpath(place)) for place in places]
 
 
-def is_under(place: Path, folders: list[Path]) -> bool:
-    """Tell whether a place is one of these folders, or in one of them."""
-    return any(place.is_relative_to(folder) for folder in folders)
+def is_open(place: Path, root: Path) -> bool:
+    """Tell whether another tool can write there: in the project or a temporary folder."""
+    return any(place.is_relative_to(folder) for folder in (root.resolve(), *open_places()))
 
 
 def make_folder(home: Path, name: str, kind: str) -> Path:
@@ -2333,12 +2333,12 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
     return found
 
 
-def can_trust(folder: Path) -> bool:
+def can_trust(folder: Path, root: Path) -> bool:
     """Tell whether a folder can be used again: a snapshot, only where no tool can write."""
     if not GUARDED.fullmatch(MADE.fullmatch(folder.name)["kind"]):
         return True
     safe = Path(os.path.realpath(copies_folder("tmp")))
-    return folder.parent == safe and not is_under(safe, open_places())
+    return folder.parent == safe and not is_open(safe, root)
 
 
 def delete_folder(folder: Path) -> bool:
@@ -2798,12 +2798,12 @@ def main() -> int:
                 if GUARDED.fullmatch(kind[0]):
                     # The cache itself may be redirected into a writable tree.
                     cache = Path(os.path.realpath(copies_folder(kind[0])))
-                    if is_under(cache, [root, *open_places()]):
+                    if is_open(cache, root):
                         sys.exit(f"No folder {kind[0]!r}, the sandbox could write in {cache}")
                 print(make_folder(home, feature, *kind))
             else:
                 for folder in find_folders().get(folder_key(roadmap_git(home), feature), []):
-                    if can_trust(folder):
+                    if can_trust(folder, root):
                         print(folder)
                     else:  # --clean deletes it all the same
                         print(f"Left out, a tool could write there: {folder}", file=sys.stderr)
