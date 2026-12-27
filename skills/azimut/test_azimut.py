@@ -4111,6 +4111,7 @@ def check_sheets_back(repo: Repo) -> None:
         "a squash": (("merge", "-q", "--squash", "feature/theirs"), ("rm", "-rq", "--cached", "roadmap")),
         "a cherry-pick": (("cherry-pick", "-n", "feature/theirs"), ("restore", "--staged", "roadmap")),
         "a merge that converts": (("merge", "-q", "--no-ff", "-m", "x", "crlf"), ("reset", "-q", "HEAD^")),
+        "a squash that converts": (("merge", "-q", "--squash", "crlf"), ("reset", "-q")),
     }
     for way, calls in ways.items():
         assert sheet.read_text() == "latest\n", way

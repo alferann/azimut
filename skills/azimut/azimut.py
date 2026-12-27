@@ -645,11 +645,21 @@ def held_by_git(home: Path) -> dict[str, set[str]]:
     return held
 
 
-def is_object(home: Path, sha: str) -> bool:
-    """Tell whether git holds this content in the project, without fetching it."""
+def in_objects(home: Path, path: Path) -> bool:
+    """Tell whether git holds this text in the project, without fetching it.
+
+    With the ends of lines of git too: core.autocrlf changes them on the way to the disk.
+    """
+    text = path.read_bytes()
     apart = os.environ | {"GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": secrets.token_hex(16)}
-    call = ["git", "-C", str(home), "cat-file", "-e", sha]
-    return not subprocess.run(call, check=False, capture_output=True, env=apart).returncode
+    for content in {text, text.replace(b"\r\n", b"\n")}:
+        sha = subprocess.run(
+            ["git", "hash-object", "--stdin"], input=content, cwd=home, capture_output=True, check=True
+        ).stdout.decode().strip()  # fmt: skip
+        call = ["git", "cat-file", "-e", sha]
+        if not subprocess.run(call, check=False, cwd=home, capture_output=True, env=apart).returncode:  # fmt: skip
+            return True
+    return False
 
 
 def put_back(home: Path) -> tuple[list[str], list[str]]:
@@ -675,7 +685,7 @@ def put_back(home: Path) -> tuple[list[str], list[str]]:
         if sha in held.get(name, ()):
             back.append(name)
         # converted on its way to the disk (end of lines), or by a merge --squash, a stash
-        elif name in held or is_object(home, sha):
+        elif name in held or in_objects(home, path):
             doubtful.append(name)
     # roadmap.toml last: stopped before it, the next call does it all again
     back.sort(key=lambda name: name == "roadmap.toml")
