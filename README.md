@@ -67,7 +67,7 @@ paseo plugin update azimut
 | `/azimut improve <feature>` | A critic suggests changes to a delivered feature. You pick what to build. Autopilot builds the recommendations |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
 | `/azimut:new` | Starts a project from nothing |
-| `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files |
+| `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files, or takes a roadmap already committed out of git |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
 
@@ -156,6 +156,8 @@ In the sidebar, each workspace shows where its feature stands: `2/5` steps, or a
 
 ## What is written in your project
 
+These files stay on your disk. Git ignores them, so that a repository, even one made public later, never shows your plans.
+
 ```text
 roadmap.toml          the parts of the project and its features, in order
 roadmap/<id>.md       the sheet of a feature
@@ -182,6 +184,13 @@ parent = "offline"          # the feature it grows from
 ```
 
 Dates, versions and what is in production are never written by hand: they are read from git.
+
+**Their history** is kept by Azimut in `.git/azimut`, a second repository that no push sends. When you come back from an old version that still had these files, they are put back at the next command. All the branches and worktrees share one roadmap. A hook refuses a push that would publish them.
+
+**What you lose with the disk.** Azimut copies them nowhere else: if the disk fails, or the project's folder is deleted, the roadmap, the sheets and their history are gone, unless your own backups hold them. A new clone has the code, not the roadmap.
+
+**A project that already committed its roadmap** is read as before, but `/azimut:convert` comes before anything new is written in it. It asks you first, says what is in the way (a feature in progress, commits not pushed), and leaves the files on your disk as they are. **The past is not rewritten**: the sheets in commits and tags already sent can still be read there, by anyone if the repository is public.
+In another clone, the next `git pull` takes the files away; `azimut.py` then gives the command that brings back the last version committed.
 
 ## Language
 
@@ -210,7 +219,7 @@ feature/photos    ●─●               one branch per feature, deleted once m
 - A commit says which feature it belongs to: `feat(photos): queue that survives a restart`. This is how the page knows when each feature was built.
 - One intent per commit, made as soon as it works and its tests pass.
 - A hook, installed once per clone with `azimut.py --hook`, refuses a malformed message, work directly on `main` or `dev`, an unknown feature,
-  and a new feature on a `release/` branch. It never replaces a hook you already have.
+  and a new feature on a `release/` branch. Another one refuses a push that would publish the roadmap. They never replace a hook you already have.
 - `azimut.py --check` reports the rest: merged branches still there, work started on a feature marked as an idea, commits outside the roadmap.
 - Pushing, tagging, deploying and merging into `main` wait for your go. The autopilot pushes `dev`, and only that.
 

@@ -563,8 +563,7 @@ def check_progress_unmerged(repo: Repo) -> None:
     (repo.root / "roadmap.toml").write_text(
         ROADMAP.split('[[feature]]\nid = "couleurs')[0]
     )
-    repo.git("add", ".")
-    repo.commit("chore: start")
+    ignore_roadmap(repo)
     repo.git("checkout", "-b", "dev")
     repo.git("checkout", "-b", "feature/agenda")
     repo.commit("feat(agenda): month view")
@@ -879,15 +878,19 @@ BEFORE_THE_RULE = {
 def check_older_projects(_: Repo) -> None:
     """Each feature of Azimut itself says what it asks of the projects older than it."""
     folder = Path(__file__).parent
-    roadmap = tomllib.loads((folder / "../../roadmap.toml").read_text(encoding="utf-8"))
     shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
-    status = {feature["id"]: feature["status"] for feature in roadmap["feature"]}
     asking = {choice["feature"] for choice in shipped["choice"]}
     silent = set(shipped["asks_nothing"])
-    unknown = (asking | silent) - set(status)
-    assert not unknown, f"choices.toml: no such feature in roadmap.toml, {unknown}"
     both = asking & silent
     assert not both, f"choices.toml: in asks_nothing, yet it has a choice, {both}"
+    file = azimut.roadmap_folder(folder.parents[1]) / "roadmap.toml"
+    if not file.exists():
+        print("no roadmap here, a clone has none: its features are not compared with choices.toml")
+        return
+    roadmap = tomllib.loads(file.read_text(encoding="utf-8"))
+    status = {feature["id"]: feature["status"] for feature in roadmap["feature"]}
+    unknown = (asking | silent) - set(status)
+    assert not unknown, f"choices.toml: no such feature in roadmap.toml, {unknown}"
     todo = (
         "say in skills/azimut/choices.toml what it asks of older projects: a [[choice]]"
         ' with this "feature", or its id in asks_nothing'
@@ -3699,6 +3702,175 @@ eval "$ANSWER"
     assert push(web, private, "1" * 40).returncode
 
 
+def check_convert(repo: Repo) -> None:
+    """A project that commits its roadmap takes it out of git, and loses nothing after that."""
+    script, root, hub = Path(__file__).parent, repo.root, repo.root / ".git" / "hub"
+    sheet, ignore, code = root / "roadmap/agenda.md", root / ".gitignore", root / "code.txt"
+    trees = {name: root / ".git" / name for name in ("tree", "other", "halfway", "alone")}
+
+    def read(*args: str, tree: Path = root) -> str:
+        return subprocess.check_output(["git", "-C", str(tree), *args], text=True)
+
+    def state() -> tuple[object, ...]:
+        """What a conversion that stops must leave as it was."""
+        files = [file.read_bytes() for file in (ignore, sheet, root / "roadmap.toml", code)]
+        return files, read("status", "--porcelain"), read("for-each-ref"), (root / ".git/azimut").exists()  # fmt: skip
+
+    def blocked(why: str) -> None:
+        before = state()
+        done = ask(script, root, "--convert")
+        assert done.returncode == 1 and "Nothing was changed" in done.stderr, done
+        assert why in done.stderr and not done.stdout, (why, done)
+        assert state() == before, why
+
+    def write(text: bytes, message: str) -> None:
+        sheet.write_bytes(text)
+        assert repo.git("commit", "-qam", message), message
+
+    sheet.parent.mkdir()
+    (root / "roadmap.toml").write_text(ROADMAP)
+    sheet.write_bytes(b"first\n")
+    code.write_text("code\n")
+    ignore.write_bytes(b"*.log")
+    repo.git("add", ".")
+    repo.commit("chore: start")
+    assert "no dev branch" in ask(script, root, "--convert").stderr
+    repo.git("checkout", "-b", "dev")
+    write(b"second $Id$\r\n", "docs(roadmap): second")
+    # a remote that has everything, and a branch with code alone, begun before
+    repo.git("init", "-q", "--bare", "-b", "main", str(hub))
+    repo.git("remote", "add", "origin", str(hub))
+    assert repo.git("push", "-q", "-u", "origin", "main", "dev")
+    for name in ("other", "halfway", "alone"):
+        assert repo.git("clone", "-q", "-b", "dev", str(hub), str(trees[name]))
+    repo.git("checkout", "-b", "feature/couleurs", "main")
+    (root / "more.txt").write_text("more\n")
+    repo.git("add", "more.txt")
+    repo.commit("feat(couleurs): code alone")
+    assert repo.git("push", "-q", "origin", "feature/couleurs")
+
+    # told, as something to settle; and what is in the way is said before anything changes
+    told = ask(script, root, "--check", "--harness", "codex")
+    assert told.returncode == 1 and "still commits its roadmap" in told.stderr and "$azimut:convert" in told.stderr
+    blocked("dev is not the branch checked out")
+    repo.git("worktree", "add", "-q", str(trees["tree"]), "dev")
+    blocked(f"dev is checked out in {trees['tree']}")
+    (trees["tree"] / "roadmap/agenda.md").write_text("elsewhere\n")
+    blocked("changes of the roadmap are not committed in")
+    repo.git("worktree", "remove", "--force", str(trees["tree"]))
+    repo.git("checkout", "dev")
+    write(b"third\n", "docs(roadmap): third")
+    blocked("commits not pushed yet hold the roadmap (1,")
+    repo.git("push", "-q", "origin", "dev")
+    repo.git("checkout", "-b", "feature/agenda")
+    write(b"fourth\n", "feat(agenda): with its sheet")
+    repo.git("push", "-q", "origin", "feature/agenda")
+    repo.git("checkout", "dev")
+    blocked("commits that dev does not have (feature/agenda)")
+    repo.git("branch", "-D", "feature/agenda")
+    blocked("commits that dev does not have (origin/feature/agenda)")
+    repo.git("merge", "-q", "--no-ff", "-m", "merge", "origin/feature/agenda")
+    assert repo.git("push", "-q", "origin", "dev")
+    code.write_text("staged\n")
+    repo.git("add", "code.txt")
+    blocked("changes are staged")
+    repo.git("reset", "-q")
+    ignore.write_bytes(b"*.tmp")
+    blocked(".gitignore has changes not committed")
+    ignore.write_bytes(b"*.log")
+    repo.git("init", "-q", str(root / "roadmap/inside"))
+    blocked("is a git repository")
+    shutil.rmtree(root / "roadmap/inside")
+
+    # a hook of the project refuses the commit: everything is as before
+    latest = b"not committed yet $Id$\r\n"
+    sheet.write_bytes(latest)
+    (root / "roadmap/new.md").write_text("new\n")
+    guard = root / ".git/hooks/pre-commit"
+    guard.parent.mkdir(exist_ok=True)
+    guard.write_text("#!/bin/sh\necho no commit today >&2\nexit 1\n")
+    guard.chmod(0o755)
+    os.environ |= {f"GIT_{who}_{what}": "t@t" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}  # fmt: skip
+    blocked("no commit today")
+    guard.unlink()
+
+    # the work in progress is neither in the way nor in the commit
+    done = ask(script, root, "--convert")
+    assert done.returncode == 0 and not done.stderr and "on this disk only" in done.stdout, done
+    assert sheet.read_bytes() == latest and (root / "roadmap/new.md").read_text() == "new\n"
+    assert (root / "roadmap.toml").read_text() == ROADMAP and code.read_text() == "staged\n"
+    assert read("status", "--porcelain") == " M code.txt\n"
+    assert read("show", "--name-status", "--format=%s").split() == [
+        "chore:", "keep", "the", "roadmap", "out", "of", "git",
+        "M", ".gitignore", "D", "roadmap.toml", "D", "roadmap/agenda.md",
+    ]  # fmt: skip
+    assert ignore.read_text().startswith("*.log\n# Azimut"), "the last line was not ended"
+    assert list_saves(repo) == ["convert"]
+    told = ask(script, root, "--check").stderr
+    assert "commits its roadmap" not in told and "hook" not in told, told
+    head = read("rev-parse", "HEAD")
+    assert ask(script, root, "--convert").returncode == 0 and read("rev-parse", "HEAD") == head
+
+    # what comes next: main and back, the branch of before, a release, each one pushed
+    repo.git("checkout", "code.txt")
+
+    def back() -> None:
+        assert repo.git("checkout", "dev")
+        ask(script, root, "--list")
+        assert sheet.read_bytes() == latest and (root / "roadmap/new.md").exists()
+        assert not read("status", "--porcelain")
+
+    assert repo.git("push", "-q", "origin", "dev")
+    assert repo.git("checkout", "main") and sheet.read_bytes() == b"first\n"
+    back()
+    assert repo.git("checkout", "feature/couleurs")
+    assert repo.git("commit", "--allow-empty", "-m", "feat(couleurs): more")
+    assert repo.git("merge", "-q", "--no-edit", "dev") and repo.git("push", "-q", "origin", "feature/couleurs")
+    back()
+    assert repo.git("merge", "-q", "--no-ff", "-m", "merge", "feature/couleurs")
+    assert repo.git("push", "-q", "origin", "dev") and (root / "more.txt").exists()
+    assert repo.git("checkout", "main") and repo.git("merge", "-q", "--no-ff", "-m", "merge", "dev")
+    assert not read("ls-files", "roadmap.toml", "roadmap") and repo.git("push", "-q", "origin", "main")
+    back()
+
+    # another clone: pulling takes the files away, and it is told how to have them again
+    other = trees["other"]
+    assert repo.git("-C", str(other), "pull", "-q") and not (other / "roadmap.toml").exists()
+    assert ask(script, other, "--json", "--folders", str(other)).stdout == json.dumps({str(other): None})
+    assert ask(script, other, "--convert").returncode == 2
+    done = ask(script, other, "--list")
+    assert done.returncode == 2 and "comes back with: git -C" in done.stderr, done
+    subprocess.run(shlex.split(done.stderr.split("comes back with: ")[1]), check=True)
+    assert (other / "roadmap/agenda.md").read_bytes() == b"fourth\n", "the last one committed"
+    assert not ask(script, other, "--list").stderr and not read("status", "--porcelain", tree=other)
+
+    # stopped halfway, just before the commit: run again; and a pre-push of its own is kept
+    half = trees["halfway"]
+    repo.git("-C", str(half), "rm", "-rq", "--cached", "roadmap.toml", "roadmap")
+    (half / ".gitignore").write_text("*.log\n/roadmap.toml\n/roadmap/\n/azimut.toml\n")
+    push = half / ".git/hooks/pre-push"
+    push.parent.mkdir(exist_ok=True)
+    push.write_text("#!/bin/sh\n")
+    done = ask(script, half, "--convert")
+    assert done.returncode == 1 and "on this disk only" in done.stdout, done
+    assert f"add to {push}" in done.stderr and push.read_text() == "#!/bin/sh\n"
+    assert not read("ls-files", "roadmap.toml", "roadmap", tree=half)
+    assert (half / "roadmap/agenda.md").read_bytes() == b"second $Id$\r\n"
+
+    # no remote: nothing to push first; from a worktree, it is the main folder that converts
+    alone = trees["alone"]
+    repo.git("-C", str(alone), "remote", "remove", "origin")
+    repo.git("-C", str(alone), "commit", "-q", "--allow-empty", "-m", "chore: here")
+    (alone / "roadmap/agenda.md").write_text("here\n")
+    repo.git("-C", str(alone), "commit", "-qam", "docs(roadmap): here")
+    repo.git("-C", str(alone), "worktree", "add", "-q", "-b", "feature/x", str(trees["tree"]))
+    done = ask(script, trees["tree"], "--convert")
+    assert done.returncode == 0 and str(alone) in done.stdout, done
+    assert (alone / ".git/azimut/HEAD").exists() and (alone / "roadmap/agenda.md").read_text() == "here\n"  # fmt: skip
+    for who in ("AUTHOR", "COMMITTER"):
+        del os.environ[f"GIT_{who}_NAME"], os.environ[f"GIT_{who}_EMAIL"]
+
+
 def check_mistakes(repo: Repo) -> None:
     """A mistake in the roadmap is reported, not a crash."""
     (repo.root / "roadmap.toml").write_text(
@@ -3850,6 +4022,7 @@ if __name__ == "__main__":
         check_commit_local,
         check_push,
         check_push_public,
+        check_convert,
         check_mistakes,
         check_model_value,
         check_odd_answers,

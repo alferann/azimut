@@ -25,8 +25,8 @@ Nothing else is written: no phase folder, no state file, no report.
 - **One for all branches and worktrees** : in the main folder, the one where `.git` is a folder (`git rev-parse --path-format=absolute --git-common-dir` gives its path). Read and write it there, whatever is checked out; a brief gives its whole path. `azimut.py` finds it from anywhere.
 - **Its history** : in `.git/azimut`, saved by `azimut.py` at each call. After a change, `azimut.py --save "<what changed>"`, then `--check`.
   Checking out a commit that tracked these files (an old tag) replaces them without a word: run `azimut.py` before, and again once back, it puts them back. Never `git clean -x` nor a stash with `-a`, which take them away.
-- **A clone has none** : `AGENTS.md` names the method, commits name features, and there is no roadmap: it is on another disk. Say so and stop, never write a new one.
-- **A project that still commits it** (on `dev` or a work branch, `git check-ignore roadmap.toml` prints nothing) : read it and say where it stands, but `/azimut:convert`, with the user's yes, comes before anything is written in it. In autopilot, stop there and say why.
+- **A clone has none** : `AGENTS.md` names the method, commits name features, and there is no roadmap: it is on another disk. Say so and stop, never write a new one. In a clone older than the conversion, `azimut.py` gives the command that takes back the last version committed: only if the user says that the work goes on from this disk.
+- **A project that still commits it** (on `dev` or a work branch, `git check-ignore roadmap.toml` prints nothing) : read it and say where it stands, but `/azimut:convert`, with the user's yes, comes before anything is written in it. One exception: a feature in progress that the conversion names as being in the way is finished and delivered first, as that project did until then, its sheet committed with the code wherever this method says `azimut.py --save`. In autopilot, stop there and say why.
 
 ## Files to read
 
@@ -63,7 +63,7 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut delive
   the switch at the top of a page only lasts for that visit.
 - `/azimut theme <neon|graphite>` : run `azimut.py --theme <neon|graphite>`, the look of the pages, also the user's own. Then run `azimut.py` again to show it.
 - `azimut.py --check` lists what disagrees between the files and git, and breaches of the git rules.
-  Run it after a change to the roadmap and at the start of a session on a project; fix what it reports. Two exceptions: a setting it does not know comes from a newer Azimut, leave it in the file; "New in Azimut" is for the user to settle, with `/azimut choices`.
+  Run it after a change to the roadmap and at the start of a session on a project; fix what it reports. Three exceptions: a roadmap still committed waits for `/azimut:convert`, with the user's yes; a setting it does not know comes from a newer Azimut, leave it in the file; "New in Azimut" is for the user to settle, with `/azimut choices`.
 
 ## roadmap.toml
 
