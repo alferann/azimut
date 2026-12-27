@@ -32,7 +32,7 @@ The table of *Commands* in `codex_autopilot.md` and its line *No `git fetch`* ho
 | delete a file of the project | `git rm -- <files>` |
 | `git reset --hard`, `git clean -fd` | `git add -- <files that git does not follow>`, then `git checkout -f -B <branch> <hash>` |
 
-- **Files** : written with the file tool, in the project, in the folder of artifacts of the conversation, or in a folder made by `--copy`; never with `cat`, `>` nor `mktemp`. No `rm` either: the folders made by `--copy` stay, say where at the end.
+- **Files** : written with the file tool, in the project, in the folder of artifacts of the conversation, or in a folder made by `--copy` or `--folder`; never with `cat`, `>` nor `mktemp`. No `rm` either: these folders stay until `--clean <id>`, at the delivery; say at the end which features not delivered still have some.
 - **Agents** : the builder, the improver and the tester run these commands, and the first two commit, as their files say. In an agent, a question ends by itself after a minute and counts as refused.
   For the critic and the reviewer, git writes the file itself: `git ls-files > "<file>"`, `git log --output="<file>" dev..`, `git diff --output="<file>" dev...`.
 - **Trying the feature** : what `<tests>` can run. Starting the project, a browser, an installation, the network have no rule: prove it with a test instead, and say at the end what nobody tried. What cannot do without them is parked.

@@ -31,6 +31,7 @@ asks_nothing = [
   "other_harnesses", # "other" is one more answer: a project that has answered keeps its own
   "antigravity", # one more tool to open a project with; a GEMINI.md already there still works
   "local_roadmap", # nothing to answer: --check and the page tell a project that commits its roadmap, until it converts
+  "clean_up", # nothing to answer: only the folders made from now on are concerned
 ]
 
 [[choice]]

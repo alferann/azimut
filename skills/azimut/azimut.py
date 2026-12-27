@@ -31,8 +31,11 @@ Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --
            commit and the roadmap in a new folder, whose path is printed)
        azimut.py [project] --patch <folder>  (what that tool changed there, as a patch;
            the project is not touched)
-       azimut.py [project] --clone  (for a critic who runs the project: dev, its history
-           and the roadmap in a new folder, whose path is printed)
+       azimut.py [project] --clone <feature>  (for a critic who runs the project: dev, its
+           history and the roadmap in a new folder, whose path is printed)
+       azimut.py [project] --folder <feature> [<kind>]  (an empty folder made for this
+           feature, whose path is printed; without a kind, those it has, copies included)
+       azimut.py [project] --clean <feature>  (deletes them all, once it is delivered)
        azimut.py [project] --convert  (a project that commits its roadmap: from now on git
            ignores it and its history starts here; what is in the way is said first, and
            nothing is changed then)
@@ -56,6 +59,7 @@ import argparse
 import base64
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import math
 import os
@@ -64,6 +68,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -134,6 +139,16 @@ HOOKED = (".agents", ".agent", "_agents", "_agent", ".gemini")
 LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", "/**")]
 # a .gitmodules can say that a submodule never shows in a diff
 WHOLE = "--ignore-submodules=none"
+# a folder made for a feature: <project>_<feature>_<key>_<kind>_<random>. Only the key tells
+# whose it is: two projects can have the same name, and "a" is the start of "a_b"
+KIND = r"[a-z][a-z0-9]{0,11}"
+MADE = re.compile(
+    rf"(?P<title>[a-z0-9_]{{0,30}}_[a-z0-9_]{{0,30}}_)?"
+    rf"(?P<key>[0-9a-f]{{16}})_(?P<kind>{KIND})_[a-z0-9_]{{8}}"
+)
+# what a sandbox must not write: the snapshots of a step or a pass, the TMPDIR of the tests
+GUARDED = re.compile(r"tmp|[rs][0-9]+")
+SHARED = "/tmp"  # Codex writes there and in $TMPDIR, which may be elsewhere
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 # what keeps it out, in .gitignore: the last ones win over those of the project
@@ -501,9 +516,14 @@ def is_local(home: Path) -> bool:
         return True
 
 
+def roadmap_git(home: Path) -> Path:
+    """Worktrees share their folders exactly when they share their roadmap."""
+    return git_path(home, "--path-format=absolute", "--git-dir")
+
+
 def saves_folder(home: Path) -> Path:
     """Return where the history of the roadmap is, next to the one of the project."""
-    return git_path(home, "--path-format=absolute", "--git-dir") / "azimut"
+    return roadmap_git(home) / "azimut"
 
 
 def roadmap_folder(root: Path) -> Path:
@@ -1696,6 +1716,7 @@ def build(
     settings, pending, mistakes = read_settings(home)
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
     by_id: dict[str, dict[str, Any]] = {}
+    unfinished = set()
     for feature in features:
         unnamed = not feature.get("id") or not feature.get("title")
         name = feature["id"] = feature.get("id") or "?"
@@ -1705,6 +1726,8 @@ def build(
                 both(f"{name}: duplicate id", f"{name} : identifiant en double")
             )
         by_id[name] = feature
+        if feature.get("status") not in ("done", "retired"):
+            unfinished.add(name)
         if unknown := set(feature) - FIELDS:
             problems.append(
                 both(
@@ -1840,6 +1863,21 @@ def build(
                 )
             )
 
+    if whole:
+        errors: list[OSError] = []
+        folders, shared = find_folders(errors), roadmap_git(home)
+        for error in errors:
+            problems.append(both(f"Cannot check folders: {error}", f"Dossiers non vérifiés : {error}"))
+        for name in by_id:
+            left = folders.get(folder_key(shared, name), [])
+            if left and name not in unfinished:
+                told = f"azimut.py --clean {shlex.quote(name)} ({', '.join(map(str, left))})"
+                problems.append(
+                    both(
+                        f"{name}: over, but folders made for it are left, to delete unless a session is at work on it: {told}",
+                        f"{name} : terminée, mais des dossiers faits pour elle restent, à supprimer sauf si une session y travaille : {told}",
+                    )
+                )
     orphans = sorted(
         {
             commit["scope"]
@@ -2204,12 +2242,160 @@ def add_roadmap(home: Path, copy: Path) -> None:
             shutil.copy2(kept, new, follow_symlinks=False)
 
 
-def make_clone(root: Path, home: Path) -> Path:
+def read_statuses(home: Path, name: str) -> list[Any]:
+    """Return the status of a feature, one for each time the roadmap has it; stop if never."""
+    # not by build(): it calls git with the settings of the project
+    features = read_toml(home / "roadmap.toml").get("feature")
+    found = [
+        feature.get("status")
+        for feature in (features if isinstance(features, list) else [])
+        if isinstance(feature, dict) and feature.get("id") == name
+    ]
+    if not found:
+        sys.exit(f"No feature {name!r} in roadmap.toml: --list gives them")
+    return found
+
+
+def folder_key(shared: Path, name: str) -> str:
+    """Return what tells the folders of this feature of this project from all others."""
+    whose = os.fsencode(shared) + b"\0" + name.encode("utf-8", "surrogateescape")
+    return hashlib.sha256(whose).hexdigest()[:16]
+
+
+def copies_folder(kind: str = "") -> Path:
+    """Return where these folders are, unless the sandbox of Codex refuses it."""
+    # Two folders of their own: a rule of Antigravity lets it write in the whole of the first,
+    # so what no tool must write is not there, nor anything else of ~/.cache.
+    name = "azimut_guarded" if GUARDED.fullmatch(kind) else "azimut_copies"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / name
+
+
+def open_places() -> list[Path]:
+    """Return the temporary folders: what is there, the sandbox of another tool can write."""
+    places = [SHARED]
+    with contextlib.suppress(OSError):  # a session that can write nowhere
+        places.append(tempfile.gettempdir())
+    return [Path(os.path.realpath(place)) for place in places]
+
+
+def is_open(place: Path, root: Path) -> bool:
+    """Tell whether another tool can write there: in the project or a temporary folder."""
+    return any(place.is_relative_to(folder) for folder in (root.resolve(), *open_places()))
+
+
+def make_folder(home: Path, name: str, kind: str) -> Path:
+    """Make an empty folder for a feature, that only the user can read, and return it."""
+    shared = roadmap_git(home)
+    # a TMPDIR has no title: a socket made in it has about a hundred characters for its path
+    titles = [] if kind == "tmp" else [
+        re.sub(r"[^a-z0-9]+", "_", title.lower())[:30] for title in (home.name, name)
+    ]  # fmt: skip
+    prefix = "_".join((*titles, folder_key(shared, name), kind, ""))
+    try:
+        copies_folder(kind).mkdir(parents=True, exist_ok=True)
+        made = tempfile.mkdtemp(prefix=prefix, dir=copies_folder(kind))
+    except OSError as error:
+        if GUARDED.fullmatch(kind):
+            sys.exit(f"No folder {kind!r}, a sandbox could write in the temporary one: {error}")
+        made = tempfile.mkdtemp(prefix=prefix)
+    return Path(made).resolve()
+
+
+def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
+    """Return the folders that make_folder made for this user, by key: never a link."""
+    user = os.getuid() if hasattr(os, "getuid") else 0  # Windows, where a file has none
+    found: dict[str, list[Path]] = {}
+    seen = set()
+    for location in (copies_folder(), copies_folder("tmp"), *open_places()):
+        try:
+            try:
+                place = Path(os.path.realpath(location, strict=True))
+                if place in seen:
+                    continue
+                paths = sorted(place.iterdir())
+            except (FileNotFoundError, NotADirectoryError):
+                continue  # no cache yet
+            seen.add(place)
+            for path in paths:
+                named = MADE.fullmatch(path.name)
+                if not named or (named["title"] is None) != (named["kind"] == "tmp"):
+                    continue
+                try:
+                    info = path.lstat()
+                except FileNotFoundError:
+                    continue  # removed since the listing
+                if stat.S_ISDIR(info.st_mode) and info.st_uid == user:
+                    found.setdefault(named["key"], []).append(path)
+        except OSError as error:
+            if errors is None:
+                raise
+            errors.append(error)
+    return found
+
+
+def can_trust(folder: Path, root: Path) -> bool:
+    """Tell whether a folder can be used again: a snapshot, only where no tool can write."""
+    if not GUARDED.fullmatch(MADE.fullmatch(folder.name)["kind"]):
+        return True
+    safe = Path(os.path.realpath(copies_folder("tmp")))
+    return folder.parent == safe and not is_open(safe, root)
+
+
+def delete_folder(folder: Path) -> bool:
+    """Delete a folder and tell whether it is gone; a link inside is removed, not followed."""
+    try:
+        try:
+            shutil.rmtree(folder)
+        except PermissionError:
+            # A read-only directory (Go's cache). Keep the walk anchored to each
+            # open directory, even if a link replaces a name since the listing.
+            if not hasattr(os, "fwalk") or not stat.S_ISDIR(folder.lstat().st_mode):
+                raise
+            folder.chmod(0o700, follow_symlinks=False)
+            for _, folders, _, parent in os.fwalk(folder):
+                for name in folders:
+                    with contextlib.suppress(OSError, NotImplementedError):
+                        if stat.S_ISDIR(os.lstat(name, dir_fd=parent).st_mode):
+                            os.chmod(name, 0o700, dir_fd=parent, follow_symlinks=False)
+            shutil.rmtree(folder)
+    except (OSError, NotImplementedError, RecursionError):
+        pass
+    try:
+        folder.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass  # inaccessible does not mean deleted
+    print(f"Not deleted, to look at: {folder}", file=sys.stderr)
+    return False
+
+
+def clean(home: Path, name: str) -> int:
+    """Delete the folders made for a feature that is over, and say which."""
+    if not all(status in ("done", "retired") for status in read_statuses(home, name)):
+        sys.exit(f"{name} is not delivered: its folders stay, its work may still need them")
+    errors: list[OSError] = []
+    folders = find_folders(errors).get(folder_key(roadmap_git(home), name), [])
+    for error in errors:
+        print(f"Cannot check folders: {error}", file=sys.stderr)
+    if not folders and not errors:
+        print(f"Nothing to delete for {name}")
+    left = int(bool(errors))
+    for folder in folders:
+        if delete_folder(folder):
+            print(f"Deleted: {folder}")
+        else:
+            left = 1
+    return left
+
+
+def make_clone(root: Path, home: Path, name: str) -> Path:
     """Clone dev for a critic who runs and writes there, and return the new folder.
 
     Nothing in it leads back to the project: no remote, no other branch, no shared file.
     """
-    folder = Path(tempfile.mkdtemp(prefix="azimut_clone."))
+    read_statuses(home, name)
+    folder = make_folder(home, name, "clone")
     try:
         git(
             root, "clone", "-q", "-o", "origin", "--no-local", "--single-branch",
@@ -2228,7 +2414,7 @@ def make_clone(root: Path, home: Path) -> Path:
                     if entry.is_symlink() or entry.name.casefold() == ".git":
                         sys.exit(f"No clone: {entry.relative_to(folder)} is a link or a repository")
     except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
+        delete_folder(folder)
         raise
     return folder
 
@@ -2239,24 +2425,12 @@ def make_copy(root: Path, home: Path, name: str) -> Path:
     `copy` has no .git, nothing git ignores but the roadmap, no live link and no folder of
     hooks. `given` says what git would have said. `base` is the commit, for make_patch.
     """
-    # not by build(): it calls git with the settings of the project
-    features = read_toml(home / "roadmap.toml").get("feature")
-    if not isinstance(features, list) or not any(
-        isinstance(feature, dict) and feature.get("id") == name for feature in features
-    ):
-        sys.exit(f"No feature {name!r} in roadmap.toml: --list gives them")
+    read_statuses(home, name)
     dev = find_ref(root, "dev")
     if not dev:
         sys.exit("No branch dev: nothing to compare the feature with")
     head, dev = (git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip() for ref in ("HEAD", dev))  # fmt: skip
-    # a folder of their own: a rule of Antigravity opens a whole folder, never ~/.cache
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
-    try:
-        cache.mkdir(parents=True, exist_ok=True)
-        made = tempfile.mkdtemp(dir=cache)
-    except OSError:  # the sandbox of Codex forbids it
-        made = tempfile.mkdtemp(prefix="azimut_copy.")
-    folder = Path(made).resolve()
+    folder = make_folder(home, name, "copy")
     try:
         copy, given = folder / "copy", folder / "given"
         copy.mkdir()
@@ -2276,7 +2450,7 @@ def make_copy(root: Path, home: Path, name: str) -> Path:
             if path.is_symlink() or path.name.casefold() in (*HOOKED, ".git"):
                 sys.exit(f"No copy: it would hold {path.relative_to(copy)}, a link or a place for hooks")  # fmt: skip
     except BaseException:  # stopped by the user too: nothing half made stays
-        shutil.rmtree(folder, ignore_errors=True)
+        delete_folder(folder)
         raise
     return folder
 
@@ -2514,7 +2688,9 @@ def main() -> int:
     mode.add_argument("--since", metavar="SAVE", help="what changed in the roadmap since a save")  # fmt: skip
     mode.add_argument("--put-back", nargs="+", metavar=("SAVE", "FILE"), help="files of the roadmap as they were in a save")  # fmt: skip
     mode.add_argument("--at-start", metavar="FEATURE", help="its sheet as it was when it was started")  # fmt: skip
-    mode.add_argument("--clone", action="store_true", help="copy dev and its history for a critic")  # fmt: skip
+    mode.add_argument("--folder", nargs="+", metavar=("FEATURE", "KIND"), help="make a folder for a feature, or list its own")  # fmt: skip
+    mode.add_argument("--clean", metavar="FEATURE", help="delete the folders of a delivered feature")  # fmt: skip
+    mode.add_argument("--clone", metavar="FEATURE", help="copy dev and its history for a critic")  # fmt: skip
     mode.add_argument("--copy", metavar="FEATURE", help="copy the last commit for another tool")  # fmt: skip
     mode.add_argument("--patch", metavar="FOLDER", type=Path, help="what that tool changed in its copy")  # fmt: skip
     mode.add_argument("--list", action="store_true", help="print the feature ids")
@@ -2539,6 +2715,9 @@ def main() -> int:
         parser.error("--since and --put-back need what --save printed")
     if args.put_back and not files:
         parser.error("--put-back needs the files to put back")
+    feature, *kind = args.folder or [None]
+    if len(kind) > 1 or not all(re.fullmatch(KIND, word) for word in kind):
+        parser.error("--folder needs a feature, then one short word: brief, tmp, s1, r2")
 
     for name in ("lang", "theme", "autopilot"):
         choice = getattr(args, name)
@@ -2613,8 +2792,26 @@ def main() -> int:
     if args.hook:
         return install_hook(root, speak(read_lang()))
     try:
-        if args.clone:
-            print(make_clone(root, home))
+        if feature is not None:
+            read_statuses(home, feature)
+            if kind:
+                if GUARDED.fullmatch(kind[0]):
+                    # The cache itself may be redirected into a writable tree.
+                    cache = Path(os.path.realpath(copies_folder(kind[0])))
+                    if is_open(cache, root):
+                        sys.exit(f"No folder {kind[0]!r}, the sandbox could write in {cache}")
+                print(make_folder(home, feature, *kind))
+            else:
+                for folder in find_folders().get(folder_key(roadmap_git(home), feature), []):
+                    if can_trust(folder, root):
+                        print(folder)
+                    else:  # --clean deletes it all the same
+                        print(f"Left out, a tool could write there: {folder}", file=sys.stderr)
+            return 0
+        if args.clean is not None:
+            return clean(home, args.clean)
+        if args.clone is not None:
+            print(make_clone(root, home, args.clone))
             return 0
         if args.copy is not None or args.patch is not None or args.at_start is not None:
             # an object that is missing is not fetched: a project says how, a command included

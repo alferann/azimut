@@ -17,7 +17,7 @@ what is promised: test that, not what the code happens to do.
 5. **Use it for real** : start the project and go through the feature as the user would, in the browser if it has a page, at phone size too if it is meant for it. Automated tests do not
    see a button that cannot be reached. Use fake data, and never the user's real accounts, production or money.
 
-You may add or change test files and test data only. Never change the code to make a test pass, never weaken or skip a test, commit nothing. Stop what you started.
+You may add or change test files and test data only. Never change the code to make a test pass, never weaken or skip a test, commit nothing. Stop what you started, and delete what you made in `/tmp` or anywhere outside the project.
 
 Answer in thirty lines at most:
 
