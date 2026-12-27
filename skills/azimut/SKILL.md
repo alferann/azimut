@@ -20,11 +20,11 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Where the roadmap is
 
-`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores them, so that what they say never leaves with the code: no commit holds them, not even by `git add -f`.
+`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores all three. Never force them into a commit with `git add -f`. Even if you delete them later, the earlier commit still holds them.
 
 - **One for all branches and worktrees** : in the main folder, the one where `.git` is a folder (`git rev-parse --path-format=absolute --git-common-dir` gives its path). Read and write it there, whatever is checked out; a brief gives its whole path. `azimut.py` finds it from anywhere.
-- **Its history** : in `.git/azimut`, saved by `azimut.py` at each call. After a change, `azimut.py --save "<what changed>"`, then `--check`.
-  Checking out a commit that tracked these files (an old tag) replaces them without a word: run `azimut.py` before, and again once back, it puts them back. Never `git clean -x` nor a stash with `-a`, which take them away.
+- **Its history** lives in `.git/azimut`. After a change, run `azimut.py --save "<what changed>"`, then `--check`. The views `--json`, `--stdout` and `--all` never save or restore files.
+  Checking out an old tag or branch that tracked these files can silently overwrite them. Run `azimut.py --save "before checkout"` first. Stop if it fails or prints no save ID. Once back, run `azimut.py --check` to restore missing files. Never use `git clean -x` or stash with `-a`, which take them away.
 - **A clone has none** : `AGENTS.md` names the method, commits name features, and there is no roadmap: it is on another disk. Say so and stop, never write a new one. In a clone older than the conversion, `azimut.py` gives the command that takes back the last version committed: only if the user says that the work goes on from this disk.
 - **A project that still commits it** (on `dev` or a work branch, `git check-ignore roadmap.toml` prints nothing) : read it and say where it stands, but `/azimut:convert`, with the user's yes, comes before anything is written in it. One exception: a feature in progress that the conversion names as being in the way is finished and delivered first, as that project did until then, its sheet committed with the code wherever this method says `azimut.py --save`. In autopilot, stop there and say why.
 
