@@ -138,6 +138,8 @@ WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
 ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 # what keeps it out, in .gitignore: the last ones win over those of the project
 IGNORED = ("/roadmap.toml", "/roadmap/", "/azimut.toml")
+# in the name of a file from someone else, they would rewrite what the terminal shows
+CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 IGNORE_TITLE = "# Azimut: the roadmap stays on this machine, never in git"
 # files of .git that say git was stopped in the middle of something
 HALFWAY = ("MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")  # fmt: skip
@@ -535,6 +537,7 @@ def git_saves(home: Path, *args: str) -> str:
     """Run git on the history of the roadmap: the files exactly as they are on the disk."""
     settings = {
         "core.attributesFile": os.devnull,
+        "core.quotePath": "false",
         "user.name": "Azimut",
         "user.email": "azimut@localhost",
     }
@@ -553,18 +556,33 @@ def git_saves(home: Path, *args: str) -> str:
     return os.fsdecode(done.stdout)
 
 
-def nested_repository(home: Path) -> Path | None:
-    """Return a git repository put inside the roadmap, if there is one.
+def unsafe_place(home: Path) -> tuple[str, str] | None:
+    """Tell why git must not go through the roadmap: a repository in it, or a closed folder.
 
-    git would run what its settings say, and save nothing of what it holds.
+    git would run what the settings of that repository say, and save nothing of what it
+    holds. It enters a folder that nobody can list, where one could hide.
     """
+
+    def stop(error: OSError) -> None:
+        raise error
+
     for name in ROADMAP:
-        if (home / name).is_symlink():
+        if (home / name).is_symlink() or not (home / name).is_dir():
             continue
-        for place, folders, files in os.walk(home / name):
-            for inside in (*folders, *files):
-                if inside.casefold() == ".git":
-                    return Path(place, inside)
+        try:
+            for place, folders, files in os.walk(home / name, onerror=stop):
+                for inside in (*folders, *files):
+                    if inside.casefold() == ".git":
+                        nested = Path(place, inside)
+                        return both(
+                            f"{nested} is a git repository, whose settings could run a command. Take it out of there",
+                            f"{nested} est un dépôt git, dont les réglages pourraient lancer une commande. Sors-le de là",
+                        )  # fmt: skip
+        except OSError as error:
+            return both(
+                f"{error.filename} cannot be read: look at its permissions",
+                f"{error.filename} ne peut pas être lu : regarde ses droits",
+            )
     return None
 
 
@@ -583,6 +601,66 @@ def missing_files(home: Path, names: str) -> list[str]:
             if path.is_symlink() or not path.is_dir():
                 break
     return gone
+
+
+def held_by_git(home: Path) -> dict[str, set[str]]:
+    """Return the files of the roadmap that git put on the disk since the last save.
+
+    They are those of the commits checked out since, or merged: git replaces ours with them,
+    then removes them when it leaves, without a word. Nothing is saved while such a commit
+    is checked out, so none is older than the last save.
+    """
+    held: dict[str, set[str]] = {}
+    since = int(git_saves(home, "log", "-1", "--format=%ct"))
+    try:
+        moves = git(home, "log", "-g", "--no-show-signature", "--date=unix", "--format=%gd %H %P", "HEAD")  # fmt: skip
+    except subprocess.CalledProcessError:  # no commit yet
+        return held
+    for move in moves.splitlines():
+        when, commit, *parents = move.split()
+        if int(when.partition("{")[2].rstrip("}")) < since:
+            break
+        for sha in (commit, *parents[1:]):
+            files = subprocess.run(
+                ["git", "ls-tree", "-rz", sha, "--", *ROADMAP],
+                cwd=home, capture_output=True, check=True,
+            ).stdout  # fmt: skip
+            for line in filter(None, os.fsdecode(files).split("\0")):
+                about, _, name = line.partition("\t")
+                held.setdefault(name, set()).add(about.split()[2])
+    return held
+
+
+def put_back(home: Path) -> list[str]:
+    """Put back, as last saved, what git took away or replaced, and return these files.
+
+    A sheet deleted or changed by the user stays so, unless roadmap.toml is gone too.
+    """
+    gone = missing_files(home, git_saves(home, "ls-tree", "-rz", "--name-only", "HEAD"))
+    names = git_saves(home, "diff", "-z", "--name-only", "HEAD", "--", *ROADMAP).split("\0")
+    changed = [name for name in names if name and name not in gone]
+    if not gone and not changed:
+        return []
+    held = held_by_git(home)
+    back = [name for name in gone if name in held or "roadmap.toml" in gone]
+    for name in changed:
+        path = home / name
+        if name not in held or not path.is_file() or path.resolve() != home.resolve() / name:
+            continue
+        if git(home, "hash-object", "--no-filters", "--", name).strip() in held[name]:
+            back.append(name)
+    # roadmap.toml last: stopped before it, the next call does it all again
+    back.sort(key=lambda name: name == "roadmap.toml")
+    for part in ([n for n in back if n != "roadmap.toml"], [n for n in back if n == "roadmap.toml"]):  # fmt: skip
+        if part:
+            git_saves(home, "checkout", "-q", "HEAD", "--", *part)
+    return back
+
+
+def name_files(names: list[str]) -> str:
+    """Return a few names of files, safe to show."""
+    shown = [CONTROLS.sub("?", name) for name in names[:5]]
+    return ", ".join([*shown, "..."] if len(names) > 5 else shown)
 
 
 def save_roadmap(
@@ -612,31 +690,31 @@ def save_roadmap(
                 f"Roadmap pas enregistrée : dans le commit où est {home}, git la suit ou ne l'ignore pas.{fr}",
             )
         ]  # fmt: skip
-    if nested := nested_repository(home):
-        return None, [
-            both(
-                f"Roadmap not saved: {nested} is a git repository, whose settings could run a command. Take it out of there",
-                f"Roadmap pas enregistrée : {nested} est un dépôt git, dont les réglages pourraient lancer une commande. Sors-le de là",
-            )
-        ]  # fmt: skip
+    if unsafe := unsafe_place(home):
+        en, fr = unsafe
+        return None, [both(f"Roadmap not saved: {en}", f"Roadmap pas enregistrée : {fr}")]
     told = []
     try:
-        if missing:
-            names = git_saves(home, "ls-tree", "-r", "-z", "--name-only", "HEAD")
-            gone = missing_files(home, names)
-            if "roadmap.toml" not in gone:
-                return None, [
-                    both(
-                        "Cannot put back roadmap.toml: check its path",
-                        "Impossible de remettre roadmap.toml : vérifier son chemin",
-                    )
-                ]
-            git_saves(home, "checkout", "-q", "HEAD", "--", *gone)
+        back = put_back(home) if kept else []
+        if missing and "roadmap.toml" not in back:
+            return None, [
+                both(
+                    "Cannot put back roadmap.toml: check its path",
+                    "Impossible de remettre roadmap.toml : vérifier son chemin",
+                )
+            ]
+        if back:
             date = git_saves(home, "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M").strip()  # fmt: skip
+            names = name_files(back)
             told.append(
                 both(
-                    f"roadmap.toml was gone, by a checkout or by hand: put back as last saved on {date}, files: {len(gone)}",
-                    f"roadmap.toml avait disparu, par un checkout ou à la main : remis comme au dernier enregistrement, le {date}, fichiers : {len(gone)}",
+                    f"roadmap.toml was gone, by a checkout or by hand: put back as last saved on {date}, files: {len(back)}",
+                    f"roadmap.toml avait disparu, par un checkout ou à la main : remis comme au dernier enregistrement, le {date}, fichiers : {len(back)}",
+                )
+                if missing
+                else both(
+                    f"git had taken away or replaced files of the roadmap ({names}): put back as last saved on {date}",
+                    f"git avait emporté ou remplacé des fichiers de la roadmap ({names}) : remis comme au dernier enregistrement, le {date}",
                 )
             )  # fmt: skip
         if not kept:
@@ -645,12 +723,26 @@ def save_roadmap(
                 check=True, capture_output=True, env=without_settings(),
             )  # fmt: skip
         changed = git_saves(home, "status", "--porcelain", "--ignored", "--", *ROADMAP)
-        if not changed and message is None:
+        # a save after what was put back: it is settled, and a sheet deleted next is a wish
+        if not changed and message is None and not back:
             return None, told
+        last, deleted = "", []
+        if kept:
+            last = git_saves(home, "rev-parse", "--short", "HEAD").strip()
+            names = git_saves(home, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=D", "HEAD", "--", *ROADMAP)  # fmt: skip
+            deleted = [name for name in names.split("\0") if name]
         there = [name for name in ROADMAP if os.path.lexists(home / name)]
         git_saves(home, "add", "-f", "--", *there)
         # -a: what was deleted too
         git_saves(home, "commit", "-qa", "--allow-empty", "-m", message or "azimut.py")
+        if deleted:
+            names = name_files(deleted)
+            told.append(
+                both(
+                    f"No longer in the roadmap: {names}. To take a file back: azimut.py --put-back {last} <file>",
+                    f"Plus dans la roadmap : {names}. Pour reprendre un fichier : azimut.py --put-back {last} <fichier>",
+                )
+            )
         return git_saves(home, "rev-parse", "--short", "HEAD").strip(), told
     except subprocess.CalledProcessError as error:
         # another session is saving, or .git is read-only (Codex)
@@ -673,12 +765,16 @@ def list_obstacles(home: Path) -> list[tuple[str, str]]:
     if not git(home, "for-each-ref", dev):
         return [both("this clone has no dev branch: git checkout dev", "ce clone n'a pas de branche dev : git checkout dev")]  # fmt: skip
     found = []
+    detached = []  # commits of no branch, in a worktree
+    kept = (saves_folder(home) / "HEAD").exists()  # converted once already
     on_dev = git(home, "branch", "--show-current").strip() == "dev"
     for block in git(home, "worktree", "list", "--porcelain").strip().split("\n\n"):
         lines = block.splitlines()
         tree = Path(lines[0].removeprefix("worktree "))
         if not tree.exists() or "bare" in lines or (on_dev and tree.samefile(home)):
             continue
+        if "detached" in lines:
+            detached += [line.split()[1] for line in lines if line.startswith("HEAD ")]
         if f"branch {dev}" in lines:
             found.append(
                 both(
@@ -729,7 +825,7 @@ def list_obstacles(home: Path) -> list[tuple[str, str]]:
         )  # fmt: skip
     apart = git(
         home, "log", "--no-show-signature", "--exclude=*/HEAD", "--branches", "--remotes",
-        "--not", dev, "--format=%S", "--", *ROADMAP,
+        *detached, "--not", dev, "--format=%S", "--", *ROADMAP,
     ).splitlines()  # fmt: skip
     if apart:
         names = ", ".join(dict.fromkeys(apart))
@@ -742,19 +838,24 @@ def list_obstacles(home: Path) -> list[tuple[str, str]]:
     if git(home, "remote"):
         # as pre-push sees them, merges included: it refuses them once the roadmap is local
         unsent = git(
-            home, "log", "--no-show-signature", "--branches", "--not", "--remotes", "--full-history",
+            home, "log", "--no-show-signature", "--branches", *detached, "--not", "--remotes", "--full-history",
             "--name-only", "--diff-merges=separate", "--diff-filter=d", "--format=%x00%h", "--", *ROADMAP,
         ).split("\0")  # fmt: skip
         held = list(dict.fromkeys(c.split()[0] for c in unsent if len(c.split()) > 1))
         if held:
             found.append(
                 both(
+                    f"commits not pushed yet brought the roadmap back into git ({len(held)}, the last one is {held[0]}), and their push is refused: take these files out of them (git rebase), or undo the merge that brought them",
+                    f"des commits pas encore poussés ont ramené la roadmap dans git ({len(held)}, le dernier est {held[0]}), et leur push est refusé : en retirer ces fichiers (git rebase), ou défaire la fusion qui les a apportés",
+                )
+                if kept
+                else both(
                     f"commits not pushed yet hold the roadmap ({len(held)}, the last one is {held[0]}): push their branches first, it is refused afterwards. Where anyone can read the repository it already is, and only the user can choose: send them (git push --no-verify), or take these files out of them",
                     f"des commits pas encore poussés contiennent la roadmap ({len(held)}, le dernier est {held[0]}) : pousser d'abord leurs branches, ce sera refusé ensuite. Si tout le monde peut lire le dépôt, ça l'est déjà, et seul l'utilisateur peut choisir : les envoyer (git push --no-verify), ou en retirer ces fichiers",
                 )
             )  # fmt: skip
-    if nested := nested_repository(home):
-        found.append(both(f"{nested} is a git repository: take it out of there", f"{nested} est un dépôt git : le sortir de là"))  # fmt: skip
+    if unsafe := unsafe_place(home):
+        found.append(unsafe)
     return found
 
 
@@ -874,7 +975,7 @@ def last_committed(home: Path) -> str | None:
                 cwd=home, capture_output=True, check=True,
             ).stdout
             missing = missing_files(home, os.fsdecode(names))
-            if "roadmap.toml" in missing:
+            if "roadmap.toml" in missing and not any(map(CONTROLS.search, missing)):
                 return shlex.join([
                     "git", "-C", str(home), "--literal-pathspecs", "restore",
                     f"--source={gone}^", "--", *missing,
@@ -1386,6 +1487,11 @@ def check_git(
         move = typed("/azimut:convert", harness)
         problems.append(
             both(
+                f"commits brought the roadmap back into git: take it out of those not pushed yet (git rebase), {move} for the others",
+                f"des commits ont ramené la roadmap dans git : la retirer de ceux pas encore poussés (git rebase), {move} pour les autres",
+            )
+            if (saves_folder(home) / "HEAD").exists()
+            else both(
                 f"this project still commits its roadmap, which now stays on this machine: {move}",
                 f"ce projet commite encore sa roadmap, qui reste maintenant sur cette machine : {move}",
             )
