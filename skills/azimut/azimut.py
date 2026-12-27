@@ -2292,14 +2292,13 @@ def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
     seen = set()
     for location in (copies_folder(), None):
         try:
-            place = location or Path(tempfile.gettempdir())
             try:
-                place = Path(os.path.realpath(place, strict=True))
+                place = Path(os.path.realpath(location or tempfile.gettempdir(), strict=True))
                 if place in seen:
                     continue
                 paths = sorted(place.iterdir())
             except (FileNotFoundError, NotADirectoryError):
-                continue  # no cache yet
+                continue  # no cache yet, or a session that can write nowhere
             seen.add(place)
             for path in paths:
                 named = MADE.fullmatch(path.name)

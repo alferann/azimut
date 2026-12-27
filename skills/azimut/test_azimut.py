@@ -2474,7 +2474,8 @@ def check_clean_only_its_own(repo: Repo) -> None:
 
     # a feature, never a path nor a pattern
     for name in ("", "b", "*", ".", "../a", str(mine), str(precious), mine.name, "a/", "A"):
-        for option in ("--clean", "--folder", "--clone"):
+        # all three read the name in one place: one word is enough for the two that delete nothing
+        for option in ("--clean", "--folder", "--clone") if name == "b" else ("--clean",):
             done = ask(script, root, f"{option}={name}")
             assert done.returncode and "No feature" in done.stderr and not done.stdout, (option, name, done)
     for words in (["a", "Brief"], ["a", "../x"], ["a", "x_y"], ["a", ""], ["a", "b" * 13], ["a", "b", "c"]):
@@ -2509,6 +2510,15 @@ def check_clean_only_its_own(repo: Repo) -> None:
         assert str(half) in failure.getvalue()
     finally:
         azimut.shutil.rmtree = removing
+    # a session that is read-only has no temporary folder: nothing to report
+    def nowhere() -> str:
+        raise FileNotFoundError("No usable temporary directory found")
+
+    asked, azimut.tempfile.gettempdir = tempfile.gettempdir, nowhere
+    try:
+        assert azimut.find_folders()[key] == [half]
+    finally:
+        azimut.tempfile.gettempdir = asked
     # a folder of somebody else on the machine is not one of ours
     getuid, os.getuid = os.getuid, lambda: -1
     try:
