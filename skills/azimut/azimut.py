@@ -2477,12 +2477,14 @@ def make_patch(root: Path, folder: Path) -> str:
             sys.exit(f"No patch: the copy holds a repository, {path.relative_to(copy)}")
     with git_apart(root, folder) as run:
         before = take_commit(run, commit)
+        run("add", "-A", "--", ".")
+        after = run("write-tree").decode().strip()
         # Neither .gitignore nor base is trusted. Even a base replaced with a
         # pre-conversion commit must not bring the local roadmap into the patch.
-        run("add", "-A", "--", ".", *(f":(exclude){name}" for name in ROADMAP))
-        after = run("write-tree").decode().strip()
-        changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", before, after)
-        summary = run("diff-tree", WHOLE, "--stat", "--text", before, after).decode()
+        # Not left out of "add": git fails when it is told the name of an ignored file.
+        wanted = (before, after, "--", ".", *(f":(exclude){name}" for name in ROADMAP))
+        changes = run("diff-tree", WHOLE, "-p", "--binary", "--text", *wanted)
+        summary = run("diff-tree", WHOLE, "--stat", "--text", *wanted).decode()
     patch.write_bytes(changes)
     return summary
 
