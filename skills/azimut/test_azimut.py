@@ -1,6 +1,8 @@
 """Self-check on throwaway repositories: python3 test_azimut.py"""
 
 import ast
+import contextlib
+import io
 import json
 import os
 import re
@@ -2334,6 +2336,7 @@ def check_clean(repo: Repo) -> None:
     make_features(root, a="done")
     (root / "roadmap.toml").write_text(text.replace('"a"\nstatus = ""', '"a"\nstatus = "active"') + (root / "roadmap.toml").read_text())
     assert ask(script, root, "--clean", "a").returncode
+    assert "--clean a " not in ask(script, root, "--check").stderr
     assert listed("a") == set(before), "nothing is deleted"
 
     # delivered, and a session that stopped before the end: the next one is told
@@ -2354,6 +2357,16 @@ def check_clean(repo: Repo) -> None:
     assert done.returncode == 0 and "Nothing to delete" in done.stdout, done
 
     # the sandbox of Codex refuses the cache: the temporary folder, but never for what it must not write
+    redirected = repo.root / "redirected"
+    redirected.mkdir()
+    os.environ["XDG_CACHE_HOME"] = str(redirected)
+    for writable in (root, tmp):
+        target = redirected / "azimut_copies"
+        target.symlink_to(writable)
+        done = ask(script, root, "--folder", "a", "s1")
+        assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
+        target.unlink()
+    os.environ["XDG_CACHE_HOME"] = str(cache)
     (cache / "azimut_copies").chmod(0o555)
     try:
         if not os.access(cache / "azimut_copies", os.W_OK):  # root writes everywhere
@@ -2368,6 +2381,17 @@ def check_clean(repo: Repo) -> None:
             assert done.returncode and str(longer) in done.stderr and not done.stdout, done
             assert longer.is_dir() and "Traceback" not in done.stderr
             assert ask(script, root, "--clean", "a").returncode == 0 and not any(tmp.iterdir())
+            # A cache we cannot even list must not hide a leftover in the other place.
+            (cache / "azimut_copies").chmod(0)
+            fallback = folder("--folder", "a", "brief")
+            told = ask(script, root, "--check")
+            assert str(fallback) in told.stderr and "--clean a " in told.stderr, told
+            assert str(cache / "azimut_copies") in told.stderr, told
+            done = ask(script, root, "--clean", "a")
+            assert done.returncode and str(fallback) in done.stdout and not fallback.exists(), done
+            assert str(cache / "azimut_copies") in done.stderr and "Traceback" not in done.stderr
+            done = ask(script, root, "--clean", "a_b")
+            assert done.returncode and not done.stdout and done.stderr, done
     finally:
         (cache / "azimut_copies").chmod(0o755)
         del os.environ["TMPDIR"]
@@ -2378,10 +2402,30 @@ def check_clean(repo: Repo) -> None:
     assert all(re.fullmatch(azimut.KIND, kind) for kind in typed if kind != "<n>")
     deliver = re.search(r"^\*\*Deliver\*\*(?:.*\n)*?(?=\n)", texts["SKILL.md"], re.M)[0]
     assert deliver.index('--save "deliver <id>"') < deliver.index("--clean <id>")
+    assert "only this session" in deliver and "naming anything left" in deliver
+    assert "self-reported" in texts["models.md"]
     # no cache at all, as in a new account: nothing to say, and no error
     shutil.rmtree(cache)
     assert ask(script, root, "--check").returncode in (0, 1) and not cache.exists()
     assert "Nothing to delete" in ask(script, root, "--clean", "a").stdout
+
+
+def check_clean_worktrees(repo: Repo) -> None:
+    """Before conversion, a delivered feature in one worktree may be active in another."""
+    script, root = Path(__file__).parent, repo.root
+    make_features(root, a="done")
+    assert repo.git("add", "roadmap.toml") and repo.commit("feat(a): delivered")
+    tree = root / "other"
+    assert repo.git("worktree", "add", "-b", "feature/a", str(tree))
+    make_features(tree, a="active")
+    active = Path(ask(script, tree, "--folder", "a", "brief").stdout.strip())
+    over = Path(ask(script, root, "--folder", "a", "brief").stdout.strip())
+    assert active.is_dir() and over.is_dir() and active != over
+    told = ask(script, root, "--check")
+    assert str(over) in told.stderr and str(active) not in told.stderr, told
+    done = ask(script, root, "--clean", "a")
+    assert not done.returncode and not over.exists() and active.is_dir(), done
+    assert ask(script, tree, "--folder", "a").stdout == f"{active}\n"
 
 
 def check_clean_only_its_own(repo: Repo) -> None:
@@ -2438,6 +2482,17 @@ def check_clean_only_its_own(repo: Repo) -> None:
         assert done.returncode == 2 and not done.stdout, (words, done)
     assert mine.exists() and len(list(places.iterdir())) == 13, sorted(places.iterdir())
 
+    # Only tmp omits the title, and the sandbox must never supply a saved snapshot.
+    for path in (places / f"{key}_brief_1234abcd", places / f"same_a_{key}_tmp_1234abcd",
+                 tmp / f"same_a_{key}_r2_1234abcd", tmp / f"{key}_tmp_1234abcd"):
+        path.mkdir()
+        (path / "file").write_text("kept\n")
+        kept.append(path)
+    assert ask(script, root, "--folder", "a").stdout == f"{mine}\n"
+    # What was a directory when listed may be a link when deletion starts.
+    with contextlib.redirect_stderr(io.StringIO()) as failure:
+        assert not azimut.delete_folder(link)
+    assert str(link) in failure.getvalue()
     done = ask(script, root, "--clean", "a")
     assert done.returncode == 0 and done.stdout == f"Deleted: {mine}\n" and not done.stderr, done
     assert not os.path.lexists(mine)
@@ -2449,7 +2504,9 @@ def check_clean_only_its_own(repo: Repo) -> None:
     calls: list[Path] = []
     removing, azimut.shutil.rmtree = shutil.rmtree, lambda path, **_: calls.append(path)
     try:
-        assert not azimut.delete_folder(half) and calls == [half]
+        with contextlib.redirect_stderr(io.StringIO()) as failure:
+            assert not azimut.delete_folder(half) and calls == [half]
+        assert str(half) in failure.getvalue()
     finally:
         azimut.shutil.rmtree = removing
     # a folder of somebody else on the machine is not one of ours
@@ -2970,6 +3027,7 @@ def check_improve(repo: Repo) -> None:
     (critic,) = re.findall(r"^2\. \*\*Critic\*\*(?:.*\n)*?(?=3\. )", text, re.M)
     told = re.findall(r"`azimut\.py (.*?)`", critic)
     assert told == ['--save "critique <id>"', "--clone <id>", "--clean <id>", "--since <save>"], told
+    assert "only if no other session uses the feature" in critic
     project, made = repo.root / "a project", repo.root / "made"
     project.mkdir()
     made.mkdir()
@@ -4575,6 +4633,7 @@ if __name__ == "__main__":
         check_agy,
         check_copy,
         check_clean,
+        check_clean_worktrees,
         check_clean_only_its_own,
         check_claude,
         check_codex_rule,

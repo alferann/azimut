@@ -68,6 +68,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -141,7 +142,10 @@ WHOLE = "--ignore-submodules=none"
 # a folder made for a feature: <project>_<feature>_<key>_<kind>_<random>. Only the key tells
 # whose it is: two projects can have the same name, and "a" is the start of "a_b"
 KIND = r"[a-z][a-z0-9]{0,11}"
-MADE = re.compile(rf"(?:[a-z0-9_]+_)?(?P<key>[0-9a-f]{{16}})_{KIND}_[a-z0-9_]{{8}}")
+MADE = re.compile(
+    rf"(?P<title>[a-z0-9_]{{0,30}}_[a-z0-9_]{{0,30}}_)?"
+    rf"(?P<key>[0-9a-f]{{16}})_(?P<kind>{KIND})_[a-z0-9_]{{8}}"
+)
 # what a sandbox must not write: the snapshots of a step or a pass, the TMPDIR of the tests
 GUARDED = re.compile(r"tmp|[rs][0-9]+")
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
@@ -511,9 +515,14 @@ def is_local(home: Path) -> bool:
         return True
 
 
+def roadmap_git(home: Path) -> Path:
+    """Worktrees share their folders exactly when they share their roadmap."""
+    return git_path(home, "--path-format=absolute", "--git-dir")
+
+
 def saves_folder(home: Path) -> Path:
     """Return where the history of the roadmap is, next to the one of the project."""
-    return git_path(home, "--path-format=absolute", "--git-dir") / "azimut"
+    return roadmap_git(home) / "azimut"
 
 
 def roadmap_folder(root: Path) -> Path:
@@ -1706,6 +1715,7 @@ def build(
     settings, pending, mistakes = read_settings(home)
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
     by_id: dict[str, dict[str, Any]] = {}
+    unfinished = set()
     for feature in features:
         unnamed = not feature.get("id") or not feature.get("title")
         name = feature["id"] = feature.get("id") or "?"
@@ -1715,6 +1725,8 @@ def build(
                 both(f"{name}: duplicate id", f"{name} : identifiant en double")
             )
         by_id[name] = feature
+        if feature.get("status") not in ("done", "retired"):
+            unfinished.add(name)
         if unknown := set(feature) - FIELDS:
             problems.append(
                 both(
@@ -1851,12 +1863,13 @@ def build(
             )
 
     if whole:
-        folders, shared = {}, shared_git(root)
-        with contextlib.suppress(OSError):  # a place that cannot be read: nothing to name
-            folders = find_folders()
-        for name, feature in by_id.items():
+        errors: list[OSError] = []
+        folders, shared = find_folders(errors), roadmap_git(home)
+        for error in errors:
+            problems.append(both(f"Cannot check folders: {error}", f"Dossiers non vérifiés : {error}"))
+        for name in by_id:
             left = folders.get(folder_key(shared, name), [])
-            if left and feature["status"] in ("done", "retired"):
+            if left and name not in unfinished:
                 told = f"azimut.py --clean {shlex.quote(name)} ({', '.join(map(str, left))})"
                 problems.append(
                     both(
@@ -2242,11 +2255,6 @@ def read_statuses(home: Path, name: str) -> list[Any]:
     return found
 
 
-def shared_git(root: Path) -> Path:
-    """Return the .git that all the worktrees share: one path for each project."""
-    return git_path(root, "--path-format=absolute", "--git-common-dir")
-
-
 def folder_key(shared: Path, name: str) -> str:
     """Return what tells the folders of this feature of this project from all others."""
     whose = os.fsencode(shared) + b"\0" + name.encode("utf-8", "surrogateescape")
@@ -2259,13 +2267,12 @@ def copies_folder() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "azimut_copies"
 
 
-def make_folder(root: Path, name: str, kind: str) -> Path:
+def make_folder(home: Path, name: str, kind: str) -> Path:
     """Make an empty folder for a feature, that only the user can read, and return it."""
-    shared = shared_git(root)
-    project = shared.parent if shared.name == ".git" else root
+    shared = roadmap_git(home)
     # a TMPDIR has no title: a socket made in it has about a hundred characters for its path
     titles = [] if kind == "tmp" else [
-        re.sub(r"[^a-z0-9]+", "_", title.lower())[:30] for title in (project.name, name)
+        re.sub(r"[^a-z0-9]+", "_", title.lower())[:30] for title in (home.name, name)
     ]  # fmt: skip
     prefix = "_".join((*titles, folder_key(shared, name), kind, ""))
     try:
@@ -2278,50 +2285,86 @@ def make_folder(root: Path, name: str, kind: str) -> Path:
     return Path(made).resolve()
 
 
-def find_folders() -> dict[str, list[Path]]:
+def find_folders(errors: list[OSError] | None = None) -> dict[str, list[Path]]:
     """Return the folders that make_folder made for this user, by key: never a link."""
-    places = [copies_folder()]
-    with contextlib.suppress(OSError):  # none can be written: a session that is read-only
-        places.append(Path(tempfile.gettempdir()))
     user = os.getuid() if hasattr(os, "getuid") else 0  # Windows, where a file has none
     found: dict[str, list[Path]] = {}
-    for place in dict.fromkeys(place.resolve() for place in places):
-        with contextlib.suppress(FileNotFoundError, NotADirectoryError):
-            for path in sorted(place.iterdir()):
+    seen = set()
+    for location in (copies_folder(), None):
+        try:
+            place = location or Path(tempfile.gettempdir())
+            try:
+                place = Path(os.path.realpath(place, strict=True))
+                if place in seen:
+                    continue
+                paths = sorted(place.iterdir())
+            except (FileNotFoundError, NotADirectoryError):
+                continue  # no cache yet
+            seen.add(place)
+            for path in paths:
                 named = MADE.fullmatch(path.name)
-                if named and path.is_dir() and not path.is_symlink() and path.stat().st_uid == user:
+                if not named or (named["title"] is None) != (named["kind"] == "tmp"):
+                    continue
+                if location is None and GUARDED.fullmatch(named["kind"]):
+                    continue  # never take a snapshot from a place the sandbox can write
+                try:
+                    info = path.lstat()
+                except FileNotFoundError:
+                    continue  # removed since the listing
+                if stat.S_ISDIR(info.st_mode) and info.st_uid == user:
                     found.setdefault(named["key"], []).append(path)
+        except OSError as error:
+            if errors is None:
+                raise
+            errors.append(error)
     return found
 
 
 def delete_folder(folder: Path) -> bool:
     """Delete a folder and tell whether it is gone; a link inside is removed, not followed."""
-    with contextlib.suppress(OSError):
-        folder.chmod(0o700)
-    # what is in a folder without the right to write (the cache of Go) goes too
-    for place, folders, _ in os.walk(folder):
-        for path in (Path(place, name) for name in folders):
-            with contextlib.suppress(OSError):
-                if not path.is_symlink():
-                    path.chmod(0o700)
-    shutil.rmtree(folder, ignore_errors=True)
-    return not os.path.lexists(folder)
+    try:
+        try:
+            shutil.rmtree(folder)
+        except PermissionError:
+            # A read-only directory (Go's cache). Keep the walk anchored to each
+            # open directory, even if a link replaces a name since the listing.
+            if not hasattr(os, "fwalk") or not stat.S_ISDIR(folder.lstat().st_mode):
+                raise
+            folder.chmod(0o700, follow_symlinks=False)
+            for _, folders, _, parent in os.fwalk(folder):
+                for name in folders:
+                    with contextlib.suppress(OSError, NotImplementedError):
+                        if stat.S_ISDIR(os.lstat(name, dir_fd=parent).st_mode):
+                            os.chmod(name, 0o700, dir_fd=parent, follow_symlinks=False)
+            shutil.rmtree(folder)
+    except (OSError, NotImplementedError, RecursionError):
+        pass
+    try:
+        folder.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass  # inaccessible does not mean deleted
+    print(f"Not deleted, to look at: {folder}", file=sys.stderr)
+    return False
 
 
-def clean(root: Path, home: Path, name: str) -> int:
+def clean(home: Path, name: str) -> int:
     """Delete the folders made for a feature that is over, and say which."""
     if not all(status in ("done", "retired") for status in read_statuses(home, name)):
         sys.exit(f"{name} is not delivered: its folders stay, its work may still need them")
-    folders = find_folders().get(folder_key(shared_git(root), name), [])
-    if not folders:
+    errors: list[OSError] = []
+    folders = find_folders(errors).get(folder_key(roadmap_git(home), name), [])
+    for error in errors:
+        print(f"Cannot check folders: {error}", file=sys.stderr)
+    if not folders and not errors:
         print(f"Nothing to delete for {name}")
-    left = 0
+    left = int(bool(errors))
     for folder in folders:
         if delete_folder(folder):
             print(f"Deleted: {folder}")
         else:
             left = 1
-            print(f"Not deleted, to look at: {folder}", file=sys.stderr)
     return left
 
 
@@ -2331,7 +2374,7 @@ def make_clone(root: Path, home: Path, name: str) -> Path:
     Nothing in it leads back to the project: no remote, no other branch, no shared file.
     """
     read_statuses(home, name)
-    folder = make_folder(root, name, "clone")
+    folder = make_folder(home, name, "clone")
     try:
         git(
             root, "clone", "-q", "-o", "origin", "--no-local", "--single-branch",
@@ -2350,7 +2393,7 @@ def make_clone(root: Path, home: Path, name: str) -> Path:
                     if entry.is_symlink() or entry.name.casefold() == ".git":
                         sys.exit(f"No clone: {entry.relative_to(folder)} is a link or a repository")
     except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
+        delete_folder(folder)
         raise
     return folder
 
@@ -2366,7 +2409,7 @@ def make_copy(root: Path, home: Path, name: str) -> Path:
     if not dev:
         sys.exit("No branch dev: nothing to compare the feature with")
     head, dev = (git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip() for ref in ("HEAD", dev))  # fmt: skip
-    folder = make_folder(root, name, "copy")
+    folder = make_folder(home, name, "copy")
     try:
         copy, given = folder / "copy", folder / "given"
         copy.mkdir()
@@ -2386,7 +2429,7 @@ def make_copy(root: Path, home: Path, name: str) -> Path:
             if path.is_symlink() or path.name.casefold() in (*HOOKED, ".git"):
                 sys.exit(f"No copy: it would hold {path.relative_to(copy)}, a link or a place for hooks")  # fmt: skip
     except BaseException:  # stopped by the user too: nothing half made stays
-        shutil.rmtree(folder, ignore_errors=True)
+        delete_folder(folder)
         raise
     return folder
 
@@ -2731,13 +2774,18 @@ def main() -> int:
         if feature is not None:
             read_statuses(home, feature)
             if kind:
-                print(make_folder(root, feature, *kind))
+                if GUARDED.fullmatch(kind[0]):
+                    # The cache itself may be redirected into a writable tree.
+                    cache = Path(os.path.realpath(copies_folder()))
+                    if cache.is_relative_to(root) or cache.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+                        sys.exit(f"No folder {kind[0]!r}, the sandbox could write in {cache}")
+                print(make_folder(home, feature, *kind))
             else:
-                for folder in find_folders().get(folder_key(shared_git(root), feature), []):
+                for folder in find_folders().get(folder_key(roadmap_git(home), feature), []):
                     print(folder)
             return 0
         if args.clean is not None:
-            return clean(root, home, args.clean)
+            return clean(home, args.clean)
         if args.clone is not None:
             print(make_clone(root, home, args.clone))
             return 0
