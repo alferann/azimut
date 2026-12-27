@@ -3011,6 +3011,183 @@ def check_instructions(repo: Repo) -> None:
     assert "?? AGENTS.md" in git("status", "--porcelain")
 
 
+def ignore_roadmap(repo: Repo) -> None:
+    """Commit once what keeps the roadmap out of git."""
+    (repo.root / ".gitignore").write_text("/roadmap.toml\n/roadmap/\n/azimut.toml\n")
+    repo.git("add", ".gitignore")
+    repo.commit("chore: keep the roadmap out of git")
+
+
+def list_saves(repo: Repo) -> list[str]:
+    """Return the messages of the history of the roadmap, the last one first."""
+    store = repo.root / ".git" / "azimut"
+    call = ["git", "-C", str(store), "log", "--format=%s"]
+    return subprocess.run(
+        call, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+
+
+def check_history(repo: Repo) -> None:
+    """The roadmap git ignores has its own history, and survives the checkout of an old one."""
+    script, root, saves = Path(__file__).parent, repo.root, repo.root / ".git" / "azimut"
+    roadmap, sheet, late = (
+        root / name for name in ("roadmap.toml", "roadmap/agenda.md", "roadmap/late.md")
+    )
+    sheet.parent.mkdir()
+    roadmap.write_text(ROADMAP)
+    sheet.write_text("old\n")
+    # neither an attribute of the project nor a setting of the user changes or stops a save
+    (root / ".gitattributes").write_text("*.md text eol=lf ident\n")
+    repo.git("add", ".")
+    repo.commit("docs(roadmap): start")
+    repo.git("tag", "v1")
+    repo.git("checkout", "-b", "dev")
+
+    # still committed: read as before, nothing is written
+    done = ask(script, root, "--list")
+    assert done.returncode == 0 and not done.stderr and not saves.exists(), done
+    done = ask(script, root, "--save", "x")
+    assert done.returncode == 1 and "not saved" in done.stderr and not saves.exists()
+
+    repo.git("rm", "-rq", "--cached", "roadmap.toml", "roadmap")
+    assert ask(script, root, "--save", "x").returncode == 1, "HEAD still holds it"
+    ignore_roadmap(repo)
+    new = b"new $Id$\r\n"
+    sheet.write_bytes(new)
+    late.write_text("late\n")
+    (root / "azimut.toml").write_text("autopilot = false\n")
+    # looking writes nothing: --all and Paseo
+    os.environ["XDG_CACHE_HOME"] = str(root / ".git" / "cache")
+    ask(script, root, "--json")
+    ask(script, root, "--stdout")
+    ask(script, root, "--json", "--folders", str(root))
+    ask(script, root, "--all", "--no-open")
+    assert not saves.exists()
+
+    hooks = root / ".git" / "gitconfig"
+    hooks.write_text("[commit]\n\tgpgSign = true\n[gpg]\n\tprogram = false\n")
+    os.environ["GIT_CONFIG_GLOBAL"] = str(hooks)
+    done = ask(script, root, "--list")
+    del os.environ["GIT_CONFIG_GLOBAL"]
+    assert done.returncode == 0 and not done.stderr, done
+    assert list_saves(repo) == ["azimut.py"]
+    ask(script, root, "--list")
+    assert len(list_saves(repo)) == 1, "nothing changed"
+    done = ask(script, root, "--save", "docs(agenda): relay 1 starts")
+    assert done.returncode == 0 and re.fullmatch(r"[0-9a-f]+\n", done.stdout), done
+    assert list_saves(repo)[0] == "docs(agenda): relay 1 starts", "a point, even unchanged"
+    assert ask(script, root, "--save", " ").returncode == 2
+
+    # seen neither by git status nor by a clone
+    call = ["git", "-C", str(root), "status", "--porcelain"]
+    assert not subprocess.run(call, check=True, capture_output=True).stdout
+    clone = root / ".git" / "clone"
+    assert repo.git("clone", "-q", str(root), str(clone))
+    assert not (clone / "roadmap.toml").exists()
+    assert not (clone / ".git" / "azimut").exists()
+
+    # an old commit overwrites it and takes it away: never saved, then put back
+    count = len(list_saves(repo))
+    assert repo.git("checkout", "v1") and sheet.read_text() == "old\n"
+    done = ask(script, root, "--list")
+    assert done.returncode == 0 and "not saved" in done.stderr, done
+    assert len(list_saves(repo)) == count
+    assert repo.git("checkout", "dev") and not roadmap.exists()
+    for looking in ("--json", "--stdout"):
+        done = ask(script, root, looking)
+        assert done.returncode == 1 and "--check puts it back" in done.stderr, done
+    assert not roadmap.exists()
+    late.write_text("written since\n")
+    done = ask(script, root, "--list")
+    assert done.returncode == 0 and "put back" in done.stderr, done
+    assert roadmap.read_text() == ROADMAP and sheet.read_bytes() == new
+    assert late.read_text() == "written since\n", "what is there is never overwritten"
+
+    # in the index, as an old branch being merged brings them: maybe not the user's
+    count = len(list_saves(repo))
+    repo.git("add", "-f", "roadmap")
+    ask(script, root, "--list")
+    assert len(list_saves(repo)) == count
+    repo.git("reset", "-q")
+
+    # a sheet deleted alone is a wish, still in the history
+    late.unlink()
+    assert not ask(script, root, "--list").stderr and not late.exists()
+    assert len(list_saves(repo)) == count + 1
+    call = ["git", "-C", str(saves), "show", "HEAD~1:roadmap/late.md"]
+    shown = subprocess.run(call, check=True, capture_output=True, text=True).stdout
+    assert shown == "written since\n"
+
+    # another session is saving: left alone, said, and the next call saves
+    sheet.write_text("newer\n")
+    lock = saves / "index.lock"
+    lock.touch()
+    done = ask(script, root, "--list")
+    assert done.returncode == 0 and "will try again" in done.stderr, done
+    assert ask(script, root, "--save", "x").returncode == 1
+    lock.unlink()
+    assert not ask(script, root, "--list").stderr
+    assert len(list_saves(repo)) == count + 2
+
+    # a session puts it back too, and tells the user
+    roadmap.unlink()
+    told = json.loads(ask(script, root, "--session").stdout)
+    assert "put back" in told["systemMessage"] and roadmap.exists(), told
+    assert "put back" in told["hookSpecificOutput"]["additionalContext"]
+    sheet.write_text("in a session\n")
+    assert "put back" not in ask(script, root, "--session", "compact").stdout
+    assert len(list_saves(repo)) == count + 3
+
+
+def check_history_worktrees(repo: Repo) -> None:
+    """All the worktrees use the roadmap of the main folder, each with its own branch."""
+    script, root = Path(__file__).parent, repo.root
+    ignore_roadmap(repo)
+    repo.git("checkout", "-b", "dev")
+    tree = root / ".git" / "elsewhere"
+    assert repo.git("worktree", "add", "-b", "feature/two", str(tree))
+    done = ask(script, tree, "--list")
+    assert done.returncode == 2 and "No roadmap.toml" in done.stderr, done
+    both = [str(root), str(tree)]
+    shown = json.loads(ask(script, root, "--json", "--folders", *both).stdout)
+    assert shown == dict.fromkeys(both), shown
+
+    (root / "roadmap").mkdir()
+    (root / "roadmap.toml").write_text(
+        "".join(
+            f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "active"\n'
+            for name in ("one", "two")
+        )
+    )
+    for name in ("one", "two"):
+        (root / "roadmap" / f"{name}.md").write_text("## Steps\n- [ ] a\n")
+    (root / "azimut.toml").write_text("autopilot = true\n")
+    shown = json.loads(ask(script, root, "--json", "--folders", *both).stdout)
+    assert [told["title"] for told in shown.values()] == ["one", "two"], shown
+    told = json.loads(ask(script, tree, "--json").stdout)
+    assert told["branch"] == "feature/two" and told["autopilot"] == "project", told
+    told = json.loads(ask(script, tree, "--session").stdout)
+    assert str(root / "azimut.toml") in told["hookSpecificOutput"]["additionalContext"]
+    assert len(list_saves(repo)) == 1 and not (tree / "roadmap.toml").exists()
+    copy = ask(script, tree, "--copy", "two")
+    assert copy.returncode == 0, copy
+    shutil.rmtree(copy.stdout.strip())
+
+    # erased in the main folder: put back from a worktree
+    (root / "roadmap.toml").unlink()
+    assert ask(script, tree, "--list").stdout.count("active") == 2
+    assert (root / "roadmap.toml").exists() and not (tree / "roadmap.toml").exists()
+
+    # never committed: the work made directly on dev counts since the first save
+    os.environ["GIT_COMMITTER_DATE"] = "2001-01-01T00:00:00Z"
+    repo.commit("feat(one): before")
+    del os.environ["GIT_COMMITTER_DATE"]
+    assert "directly" not in ask(script, root, "--check").stderr
+    repo.commit("feat(one): after")
+    done = ask(script, root, "--check").stderr
+    assert "after" in done and "before" not in done, done
+
+
 def check_mistakes(repo: Repo) -> None:
     """A mistake in the roadmap is reported, not a crash."""
     (repo.root / "roadmap.toml").write_text(
@@ -3149,6 +3326,8 @@ if __name__ == "__main__":
         check_improve,
         check_improve_rounds,
         check_instructions,
+        check_history,
+        check_history_worktrees,
         check_mistakes,
         check_model_value,
         check_odd_answers,

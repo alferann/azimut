@@ -6,6 +6,9 @@ roadmap.toml says what exists, roadmap/<id>.md holds the detail of a feature
 says when. A commit belongs to a feature when its conventional scope is the
 feature id: ``fix(agenda): ...``.
 
+When git ignores roadmap.toml, the roadmap stays on this machine: its history is in a
+repository of its own, .git/azimut, and all worktrees use the one of the main folder.
+
 The pages and messages speak the reader's language, English or French: the one set
 with --lang, else the one of the system. --theme sets the look of the pages. The page
 also has a switch for both.
@@ -18,6 +21,8 @@ works on it. choices.toml lists what there is to choose: a missing key is pendin
 
 Usage: azimut.py [project] [--progress | --list | --check | --hook | --json | --stdout]
        azimut.py [project] --next
+       azimut.py [project] --save "<message>"  (a point to find again in the history of
+           the roadmap, which every other call saves when it changed)
        azimut.py [project] --copy <feature>  (for a tool that only edits files: the last
            commit in a new folder, whose path is printed)
        azimut.py [project] --patch <folder>  (what that tool changed there, as a patch;
@@ -121,6 +126,7 @@ LEFT_OUT = [f":(glob,icase)**/{name}{rest}" for name in HOOKED for rest in ("", 
 # a .gitmodules can say that a submodule never shows in a diff
 WHOLE = "--ignore-submodules=none"
 WORK_BRANCH = re.compile(r"(feature|fix|experiment)/")
+ROADMAP = ("roadmap.toml", "roadmap", "azimut.toml")  # what stays out of git
 HOOK = Path(__file__).with_name("commit-msg")
 CHOICES = Path(__file__).with_name("choices.toml")
 # bytes of azimut.toml: far more than its few lines, little enough that no TOML fills the
@@ -444,6 +450,140 @@ def git_path(folder: Path, *args: str) -> Path:
     return Path(os.fsdecode(found.removesuffix(b"\n")))
 
 
+def ignored(root: Path, name: str) -> bool:
+    """Tell whether git is asked to ignore a file, even one that it tracks."""
+    call = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", name]
+    return subprocess.run(call, check=False, capture_output=True).returncode == 0
+
+
+def is_local(home: Path) -> bool:
+    """Tell whether the roadmap here is the user's: ignored, and not one of a commit."""
+    if not ignored(home, "roadmap.toml") or git(home, "ls-files", "--", *ROADMAP):
+        return False
+    try:
+        return not git(home, "ls-tree", "HEAD", "--", *ROADMAP)
+    except subprocess.CalledProcessError:  # no commit yet
+        return True
+
+
+def saves_folder(home: Path) -> Path:
+    """Return where the history of the roadmap is, next to the one of the project."""
+    return git_path(home, "--path-format=absolute", "--git-dir") / "azimut"
+
+
+def roadmap_folder(root: Path) -> Path:
+    """Return the folder whose roadmap counts: the main one for all the worktrees.
+
+    A project that still commits its roadmap has one in each of them.
+    """
+    own, shared = (
+        git_path(root, "--path-format=absolute", name)
+        for name in ("--git-dir", "--git-common-dir")
+    )
+    if own == shared or shared.name != ".git":
+        return root
+    main = shared.parent
+    kept = (shared / "azimut" / "HEAD").exists()  # even while an old commit is out there
+    return main if kept or (is_local(main) and (main / "roadmap.toml").exists()) else root
+
+
+def without_settings() -> dict[str, str]:
+    """Return an environment where git follows no setting of the user nor of the system."""
+    return {
+        name: value for name, value in os.environ.items() if not name.startswith("GIT_")
+    } | {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ATTR_NOSYSTEM": "1",
+    }
+
+
+def git_saves(home: Path, *args: str) -> str:
+    """Run git on the history of the roadmap: the files exactly as they are on the disk."""
+    settings = {
+        "core.attributesFile": os.devnull,
+        "user.name": "Azimut",
+        "user.email": "azimut@localhost",
+    }
+    options = [word for key, value in settings.items() for word in ("-c", f"{key}={value}")]  # fmt: skip
+    environment = without_settings() | {
+        "GIT_DIR": str(saves_folder(home)),
+        "GIT_WORK_TREE": str(home),
+        "GIT_ATTR_SOURCE": EMPTY_TREE,  # not the .gitattributes of the project
+        "GIT_LITERAL_PATHSPECS": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+    }
+    done = subprocess.run(
+        ["git", *options, *args], check=True, capture_output=True, cwd=home,
+        env=environment, stdin=subprocess.DEVNULL,
+    )  # fmt: skip
+    return os.fsdecode(done.stdout)
+
+
+def save_roadmap(
+    home: Path, message: str | None = None
+) -> tuple[str | None, list[tuple[str, str]]]:
+    """Put back a roadmap erased by a checkout, then save what changed.
+
+    Return the save made, if one was, and what to tell. With a message there is always one:
+    it is a point to find again.
+    """
+    saves = saves_folder(home)
+    kept = (saves / "HEAD").exists()
+    if not kept and not (home / "roadmap.toml").exists():
+        return None, []
+    if not is_local(home):
+        if not kept and message is None:
+            return None, []  # a project that commits its roadmap
+        later = both(
+            " The last one saved is kept, and comes back with your branch.",
+            " Le dernier enregistré est gardé, et revient avec ta branche.",
+        )
+        en, fr = later if kept else ("", "")
+        return None, [
+            both(
+                f"Roadmap not saved: in the commit checked out in {home}, git tracks it or does not ignore it.{en}",
+                f"Roadmap pas enregistrée : dans le commit où est {home}, git la suit ou ne l'ignore pas.{fr}",
+            )
+        ]  # fmt: skip
+    told = []
+    try:
+        if not (home / "roadmap.toml").exists():
+            names = git_saves(home, "ls-tree", "-r", "-z", "--name-only", "HEAD")
+            gone = [n for n in names.split("\0") if n and not os.path.lexists(home / n)]
+            git_saves(home, "checkout", "-q", "HEAD", "--", *gone)
+            date = git_saves(home, "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M").strip()  # fmt: skip
+            told.append(
+                both(
+                    f"roadmap.toml was gone, by a checkout or by hand: put back as last saved on {date}, files: {len(gone)}",
+                    f"roadmap.toml avait disparu, par un checkout ou à la main : remis comme au dernier enregistrement, le {date}, fichiers : {len(gone)}",
+                )
+            )  # fmt: skip
+        if not kept:
+            subprocess.run(
+                ["git", "init", "-q", "--bare", "--template=", "--object-format=sha1", str(saves)],
+                check=True, capture_output=True, env=without_settings(),
+            )  # fmt: skip
+        changed = git_saves(home, "status", "--porcelain", "--ignored", "--", *ROADMAP)
+        if not changed and message is None:
+            return None, told
+        there = [name for name in ROADMAP if os.path.lexists(home / name)]
+        git_saves(home, "add", "-f", "--", *there)
+        # -a: what was deleted too
+        git_saves(home, "commit", "-qa", "--allow-empty", "-m", message or "azimut.py")
+        return git_saves(home, "rev-parse", "--short", "HEAD").strip(), told
+    except subprocess.CalledProcessError as error:
+        # another session is saving, or .git is read-only (Codex)
+        why = (os.fsdecode(error.stderr).strip().splitlines() or ["git"])[0]
+        told.append(
+            both(
+                f"The history of the roadmap cannot be written, the next call will try again: {why}",
+                f"L'historique de la roadmap ne peut pas être écrit, le prochain appel réessaiera : {why}",
+            )
+        )  # fmt: skip
+        return None, told
+
+
 def find_ref(root: Path, name: str) -> str | None:
     """Return the most advanced of the local and remote branch of that name.
 
@@ -710,20 +850,16 @@ def move_instructions(root: Path, folder: Path) -> tuple[str, str] | None:
     if tracked and (tracked != "H" or git(root, "status", "--porcelain", "CLAUDE.md")):
         return None
 
-    def ignored(name: str) -> bool:
-        call = ["git", "-C", str(root), "check-ignore", "-q", "--no-index", name]
-        return subprocess.run(call, check=False).returncode == 0
-
     reason = unread(root, folder)
     if not reason:
         # what git did not see must not become ready to commit under another name
-        private = not tracked and ignored("CLAUDE.md")
+        private = not tracked and ignored(root, "CLAUDE.md")
         gap = "" if before.endswith("\n") or not before else "\n"
         line = "/AGENTS.md\n" if private else ""
         exclude.parent.mkdir(parents=True, exist_ok=True)
         exclude.write_text(f"{before}{gap}# {MOVED}\n{line}", encoding="utf-8")
         try:
-            if private and not ignored("AGENTS.md"):
+            if private and not ignored(root, "AGENTS.md"):
                 reason = both(
                     "git ignores the first and .gitignore asks for the second",
                     "git ignore le premier et .gitignore réclame le second",
@@ -856,7 +992,9 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     """Print what a session is told, for the hook: nothing most of the time."""
     try:
         root = git_path(folder, "--show-toplevel")
-        if not (root / "roadmap.toml").exists():
+        home = roadmap_folder(root)
+        _, history = save_roadmap(home)
+        if not (home / "roadmap.toml").exists():
             return
     except (OSError, ValueError, subprocess.CalledProcessError):
         return  # not a repository
@@ -872,12 +1010,15 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
     if told:
         messages.append(f"Azimut: {say(*told)}")
         contexts.append(after_move(root, messages[0], told[0].endswith("to commit")))
+    for text in history:
+        messages.append(f"Azimut: {say(*text)}")
+        contexts.append(f"{messages[-1]}. Tell the user in your first answer, in one line.")
     if harness != "claude" and (pointer := point_to_claude(root)):
         contexts.append(pointer)
     if behind := None if compacted else paseo_behind():
         messages.append(say(*behind))
         contexts.append(f"{say(*behind)}. Tell the user in your first answer, in one line; the update is theirs to run.")  # fmt: skip
-    if settings := hand_over(root):
+    if settings := hand_over(home):
         contexts.append(settings)  # last: it ends with a file of the project
     answer = {"systemMessage": "\n".join(messages)} if messages else {}
     if context := "\n\n".join(contexts):
@@ -889,7 +1030,17 @@ def start_session(folder: Path, compacted: bool, harness: str = "claude") -> Non
         print(json.dumps(answer))
 
 
-def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
+def first_save(home: Path) -> str | None:
+    """Return the date of the first save of the roadmap, if there is one."""
+    if not (saves_folder(home) / "HEAD").exists():
+        return None
+    try:
+        return git_saves(home, "log", "--format=%cI").split()[-1]
+    except subprocess.CalledProcessError:  # stopped before its first save
+        return None
+
+
+def check_git(root: Path, home: Path, branches: list[str]) -> list[tuple[str, str]]:
     """Report breaches of the branch rules since roadmap.toml exists."""
     problems = []
     target = hook_target(root)
@@ -921,11 +1072,13 @@ def check_git(root: Path, branches: list[str]) -> list[tuple[str, str]]:
     adopted = git(
         root, "log", "--diff-filter=A", "--format=%H", dev, "--", "roadmap.toml"
     ).split()
-    if adopted:
+    since = [f"{adopted[-1]}..{dev}"] if adopted else []
+    if not adopted and (saved := first_save(home)):  # never committed
+        since = [f"--since={saved}", dev]
+    if since:
         direct = git(
-            root, "log", "--first-parent", "--no-merges", "--format=%h %s",
-            f"{adopted[-1]}..{dev}",
-        )  # fmt: skip
+            root, "log", "--first-parent", "--no-merges", "--format=%h %s", *since
+        )
         problems += [
             both(
                 f"commit made directly on dev: {line}",
@@ -1037,7 +1190,8 @@ def build(
     Not `whole`, it is quicker, without the pictures nor the lines of the releases:
     enough for a summary, not for the page of the project.
     """
-    roadmap = read_toml(root / "roadmap.toml")
+    home = roadmap_folder(root)
+    roadmap = read_toml(home / "roadmap.toml")
     features: list[dict[str, Any]] = roadmap.get("feature", [])
     areas: list[dict[str, Any]] = roadmap.get("area", [])
     if not all(
@@ -1051,8 +1205,8 @@ def build(
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
     history = read_history(root, whole)
-    settings, pending, mistakes = read_settings(root)
-    problems = [*mistakes, *check_git(root, history["branches"])]
+    settings, pending, mistakes = read_settings(home)
+    problems = [*mistakes, *check_git(root, home, history["branches"])]
     by_id: dict[str, dict[str, Any]] = {}
     for feature in features:
         unnamed = not feature.get("id") or not feature.get("title")
@@ -1093,9 +1247,9 @@ def build(
                 )
             )
             feature["area"] = areas[0].get("id")
-        feature.update(read_sheet(root, name, whole))
-    if (root / "roadmap").is_dir():
-        for sheet in sorted((root / "roadmap").glob("*.md")):
+        feature.update(read_sheet(home, name, whole))
+    if (home / "roadmap").is_dir():
+        for sheet in sorted((home / "roadmap").glob("*.md")):
             if sheet.stem not in by_id:
                 problems.append(
                     both(
@@ -1215,14 +1369,14 @@ def build(
         )
     data = {
         "lang": read_lang(),
-        "project": str(roadmap.get("project", root.name)),
+        "project": str(roadmap.get("project", home.name)),
         "summary": str(roadmap.get("summary", "")),
         "autopilot": read_autopilot(settings, roadmap),
         "settings": resolve_settings(settings, harness),
         "pending": pending,
         "choices": list_settings(settings, roadmap),
         "today": dt.date.today(),
-        "areas": areas or [{"id": None, "title": roadmap.get("project", root.name)}],
+        "areas": areas or [{"id": None, "title": roadmap.get("project", home.name)}],
         "features": features,
         "releases": history["releases"],
         "to_release": history["to_release"],
@@ -1503,14 +1657,9 @@ def git_apart(root: Path, folder: Path) -> Iterator[Callable[..., bytes]]:
     options = [word for key, value in settings.items() for word in ("-c", f"{key}={value}")]  # fmt: skip
     # between quotes: a ":" in the path would make two of it
     objects = re.sub(r'(["\\])', r"\\\1", str(place("objects")))
-    environment = {
-        name: value for name, value in os.environ.items() if not name.startswith("GIT_")
-    } | {
+    environment = without_settings() | {
         "GIT_WORK_TREE": str(folder / "copy"),
         "GIT_ALTERNATE_OBJECT_DIRECTORIES": f'"{objects}"',
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_ATTR_NOSYSTEM": "1",
     }
 
     def run(*args: str) -> bytes:
@@ -1562,7 +1711,7 @@ def make_copy(root: Path, name: str) -> Path:
     says what git would have said. `base` is the commit, for make_patch.
     """
     # not by build(): it calls git with the settings of the project
-    features = read_toml(root / "roadmap.toml").get("feature")
+    features = read_toml(roadmap_folder(root) / "roadmap.toml").get("feature")
     if not isinstance(features, list) or not any(
         isinstance(feature, dict) and feature.get("id") == name for feature in features
     ):
@@ -1673,6 +1822,7 @@ def write_all(folder: Path, harness: str = "claude") -> Path:
     others = [
         path.parent.name
         for path in folder.glob("*/.git")
+        if path.is_dir()  # not a worktree, whose roadmap is in the main folder
         if not (path.parent / "roadmap.toml").exists()
     ]
     for problem in broken:
@@ -1730,8 +1880,10 @@ def run_apart(command: list[str], patience: float) -> tuple[int, str, str]:
     return process.returncode, out, error
 
 
-def read_apart(root: Path, patience: float) -> dict[str, Any]:
-    """Return the summary of a project, or its error, read in a process of its own.
+def read_apart(root: Path, patience: float) -> dict[str, Any] | None:
+    """Return the summary of a project, read in a process of its own, or its error.
+
+    None: git found no roadmap, neither there nor in the main folder.
 
     Anyone may have written it, and Paseo has it read without the user opening it: one that
     takes for ever, says too much or breaks what reads it must not take the others with it.
@@ -1743,6 +1895,8 @@ def read_apart(root: Path, patience: float) -> dict[str, Any]:
         )
         if len(out) + 5 * out.count("<") > LONGEST:  # the page writes it in six
             return {"error": say("too long to show here", "trop long pour s'afficher ici")}  # fmt: skip
+        if code == 2:
+            return None
         if code:
             last = (error.strip().splitlines() or ["?"])[-1]
             return {"error": last.removeprefix("roadmap.toml: ")[:500]}
@@ -1776,8 +1930,9 @@ def read_folders(folders: list[Path]) -> dict[Path, dict[str, Any] | None]:
             # the time left is shared out: slow projects cannot use up that of the last ones
             rounds = math.ceil(len(left) / WORKERS)
             try:
-                if not os.path.lexists(root / "roadmap.toml"):
-                    return None
+                here = os.path.lexists(root / "roadmap.toml")
+                if not here and not (root / ".git").is_file():
+                    return None  # and not a worktree, whose roadmap is in the main folder
                 share = (end - time.monotonic()) / rounds
                 return read_apart(root, min(PATIENCE, share))
             except (OSError, ValueError) as error:
@@ -1826,6 +1981,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--progress", action="store_true", help="where things stand")
     mode.add_argument("--next", action="store_true", help="next command in autopilot")
+    mode.add_argument("--save", metavar="MESSAGE", help="save the roadmap in its history")  # fmt: skip
     mode.add_argument("--copy", metavar="FEATURE", help="copy the last commit for another tool")  # fmt: skip
     mode.add_argument("--patch", metavar="FOLDER", type=Path, help="what that tool changed in its copy")  # fmt: skip
     mode.add_argument("--list", action="store_true", help="print the feature ids")
@@ -1842,6 +1998,8 @@ def main() -> int:
     mode.add_argument("--session", nargs="?", const="start", choices=("start", "compact"), help="for the plugin's hook")  # fmt: skip
     mode.add_argument("--autopilot", choices=("on", "off"), help="on this machine")
     args = parser.parse_args()
+    if args.save is not None and not args.save.strip():
+        parser.error("--save needs a message")
 
     for name in ("lang", "theme", "autopilot"):
         choice = getattr(args, name)
@@ -1873,9 +2031,25 @@ def main() -> int:
             folder = folder.parent
         return show(write_all(folder, args.harness), args.no_open)
     root = git_path(args.project, "--show-toplevel")
-    if not (root / "roadmap.toml").exists():
-        print(f"No roadmap.toml in {root}", file=sys.stderr)
+    home = roadmap_folder(root)
+    # --json and --stdout: Paseo looks at every project, which writes nothing there
+    if not (args.json or args.stdout):
+        saved, told = save_roadmap(home, args.save)
+        for text in told:
+            print(f"! {speak(read_lang())(*text)}", file=sys.stderr)
+    if not (home / "roadmap.toml").exists():
+        if (saves_folder(home) / "HEAD").exists():
+            print(speak(read_lang())(
+                f"roadmap.toml is gone from {home}, not its history: azimut.py --check puts it back",
+                f"roadmap.toml a disparu de {home}, pas son historique : azimut.py --check le remet",
+            ), file=sys.stderr)  # fmt: skip
+            return 1
+        print(f"No roadmap.toml in {home}", file=sys.stderr)
         return 2
+    if args.save is not None:
+        if saved:
+            print(saved)
+        return 0 if saved else 1
     if args.hook:
         return install_hook(root, speak(read_lang()))
     try:
