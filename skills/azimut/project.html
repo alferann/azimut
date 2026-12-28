@@ -344,7 +344,7 @@ if (data.plan.length) {
       ...(list.length ? [el("div", "", { className: "cells", ariaHidden: "true" }, ...list.map((f) => el("i", "", { className: f.status, title: f.title }))),
         el("div", "", { className: "what muted" }, ...list.map((f) => el("button", `${["done", "active"].includes(f.status) ? `${MARK[f.status]} ` : ""}${f.title}`, { type: "button", title: STATE[f.status], onclick: () => openFeature(f) })))] : [])));
   });
-  const without = (...statuses) => data.features.filter((f) => statuses.includes(f.status) && f.place === data.plan.length).length;
+  const without = (...statuses) => data.features.filter((f) => statuses.includes(f.status) && f.release === undefined).length;
   const toBuild = without("active", "planned"), ideas = without("idea");
   const left = [toBuild && plural(toBuild, say("feature to build", "feature à construire"), say("features to build", "features à construire")), ideas && plural(ideas, say("idea", "idée"))].filter(Boolean);
   if (left.length) $("plan").append(el("div", "", {}, el("p", `${say("Without a release:", "Sans version :")} ${left.join(", ")}`, { className: "muted" })));

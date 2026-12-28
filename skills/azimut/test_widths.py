@@ -107,7 +107,7 @@ PLAN = [
     "next release: 1.9|1.9|0 of 1 delivered|Share a day.|Day link",
     f"2.0|1 of 3|{LONG}|✓ Vue du mois|● {WORD}|{LONG}",
     f"{WORD}|no feature yet|{TRAP}",
-    "Without a release: 1 feature to build, 9 ideas",
+    "Without a release: 1 feature to build, 8 ideas",
 ]
 
 # The frames have the width under test, as a side panel would: the window does not change
@@ -348,7 +348,7 @@ def example(repo: Repo) -> dict[str, object]:
         (WORD, WORD, "active", 'parent = "agenda_mois"\nrelease = "2.0"'),
         ("export", "Export", "planned", f'parent = "{WORD}"'),
         ("import", LONG, "planned", 'release = "2.0"'),
-        ("partage", "Partage", "idea", ""),
+        ("partage", "Partage", "idea", 'release = "0.9"'),  # unknown: to put right, not without one
         ("day_link", "Day link", "idea", 'release = "1.9"'),
         ("vieille", "Ancienne", "retired", ""),
         *((f"idee_{n}", f"Idée {n}", "idea", "") for n in range(8)),
