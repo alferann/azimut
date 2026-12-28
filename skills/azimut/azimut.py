@@ -165,8 +165,8 @@ LINES = ONCE | {
 # "Label: text", or "Label (the model, or the option): text"
 LINE = re.compile(r"\**([^:(*]+)\**\s*(?:\((.*?)\))?\**\s*:\**\s*(.*)")
 DATE = r"\d{4}-\d{2}-\d{2}"
-# between two boxes of the drawing, not inside the parentheses of one
-LINK = re.compile(r"\s+(-+>|→|\+)\s+(?![^()]*\))")
+# Potential links between boxes, and the parentheses that enclose their details.
+LINK = re.compile(r"[()]|\s+(-+>|→|\+)\s+")
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # the folders where Antigravity finds hooks, which it runs without a question
@@ -1747,12 +1747,17 @@ def read_points(section: re.Pattern[str], text: str) -> list[str]:
     return [re.sub(r"\*\*|`", "", " ".join(point.split())) for point in points]
 
 
+def review_lines(body: str) -> Iterator[str]:
+    """Unwrap the reviews of a sheet or an architecture, one per line."""
+    for review in REVIEW.split(body):
+        if review.strip():
+            yield re.sub(r"\*\*|`", "", " ".join(review.split()))
+
+
 def read_passes(text: str) -> list[dict[str, Any]]:
     """Return what the models brought to a feature, from the Reviews of its sheet."""
     found = REVIEWS.search(text)
-    reviews = REVIEW.split(found[1]) if found else []
-    lines = (re.sub(r"\*\*|`", "", " ".join(review.split())) for review in reviews)
-    return [p for line in lines if (p := read_pass(line))]
+    return [p for line in review_lines(found[1]) if (p := read_pass(line))] if found else []
 
 
 def read_pass(line: str) -> dict[str, Any] | None:
@@ -1849,13 +1854,14 @@ def read_line(point: str) -> tuple[str | None, str, str]:
 
 def read_dated(text: str) -> tuple[str, str | None]:
     """Cut "SQLite, 2026-12-28" in two; no date when it is missing or cannot exist."""
-    if not (found := re.search(rf"({DATE})\)?\.?$", text)):
+    # A model version or the end of a pricing URL can itself look like a date.
+    if not (found := re.search(rf"(?:^|[,\s])\(?({DATE})\)?\.?$", text)):
         return text, None
     try:
         dt.date.fromisoformat(found[1])
     except ValueError:
         return text, None
-    return text[: found.start()].rstrip(" ,("), found[1]
+    return text[: found.start()].rstrip(" ,"), found[1]
 
 
 def cut_section(text: str) -> tuple[list[list[str]], list[str], list[str]]:
@@ -1910,6 +1916,11 @@ def tell_unread(lines: list[str], wrong: Callable[[str, str], None]) -> None:
         wrong(f"not read, unknown or written twice: {told}", f"pas lu, inconnu ou écrit deux fois : {told}")  # fmt: skip
 
 
+def filled(text: str) -> bool:
+    """A dash or a question mark is a placeholder, including in bold or code."""
+    return bool(text.strip(" -–—?.…*`"))
+
+
 def read_options(rows: list[list[str]], rest: list[str], wrong: Callable[[str, str], None]) -> list[dict[str, Any]]:  # fmt: skip
     """Read the table of a choice, one option in each column."""
     names = [re.sub(r"\*\*|`", "", name).strip() for name in rows[0][1:]] if rows else []
@@ -1923,10 +1934,10 @@ def read_options(rows: list[list[str]], rest: list[str], wrong: Callable[[str, s
     for key in ROWS:
         cells.setdefault(key, [""] * len(names))
     empty = {
-        key: [name for name, cell in zip(names, cells[key], strict=True) if not cell.strip(" -–—?.…*")]
+        key: [name for name, cell in zip(names, cells[key], strict=True) if not filled(cell)]
         for key in ROWS
     }  # fmt: skip
-    if "" in names:
+    if not all(map(filled, names)):
         wrong("an option of the table has no name", "une option du tableau n'a pas de nom")
     if any(empty.values()):
         en, fr = (
@@ -1942,13 +1953,18 @@ def read_options(rows: list[list[str]], rest: list[str], wrong: Callable[[str, s
 
 def check_cost(option: dict[str, Any], wrong: Callable[[str, str], None]) -> None:
     """A price has its source and the date it was read, or it is said to be unknown."""
-    name, cost = option["name"], option["cost"].strip("* ")
-    if not cost or re.match(r"unknown|inconnu", cost, re.IGNORECASE):
-        return
-    if not re.search(r"\d", cost):
+    name, cost = option["name"], option["cost"].strip("*` ")
+    unknown = not filled(cost) or re.match(r"(?:unknown|inconnu)\b", cost, re.IGNORECASE)
+    if not unknown and not re.search(r"\d", cost):
         wrong(f"cost of {name}: write a number, or unknown", f"coût de {name} : écrire un nombre, ou inconnu")  # fmt: skip
-    # nothing to pay for what runs at home; a free plan is written with its limit
-    elif re.search(r"[1-9]", cost) and not any(s["text"] and s["date"] for s in option["sources"]):
+        return
+    # Only a plain zero is exempt. A free plan may say "one user" in words.
+    currency = r"(?:[€$£¥₹]|[A-Z]{3}|euros?|dollars?)"
+    zero = re.fullmatch(rf"{currency}?\s*0+(?:[.,]0+)?\s*{currency}?", cost)
+    sources = option["sources"]
+    if (not sources and not (unknown or zero)) or any(
+        not filled(s["text"]) or not s["date"] for s in sources
+    ):
         wrong(
             f"cost of {name}: give its source and the date it was read, - Source ({name}): <address>, <yyyy-mm-dd>",
             f"coût de {name} : donner sa source et la date de lecture, - Source ({name}) : <adresse>, <aaaa-mm-jj>",
@@ -1963,6 +1979,8 @@ def read_shaping(title: str, text: str, observed: bool, wrong: Callable[[str, st
     rows, points, rest = cut_section(text)
     options = read_options(rows, rest, wrong)
     by_name = {fold(option["name"]): option for option in options}
+    if len(by_name) != len(options):
+        wrong("two options have the same name", "deux options portent le même nom")
     objections, points = read_objections(points, wrong)
     once: dict[str, str] = {}
     before = []
@@ -1983,18 +2001,19 @@ def read_shaping(title: str, text: str, observed: bool, wrong: Callable[[str, st
         check_cost(option, wrong)
     if not options:
         wrong("no table of its options", "pas de tableau de ses options")
-    elif len(by_name) < 2 and not once.get("only") and not observed:
+    elif len(by_name) < 2 and not filled(once.get("only", "")) and not observed:
         wrong("only one option: add another, or say why, - Only one: <reason>", "une seule option : en ajouter une autre, ou dire pourquoi, - Une seule option : <raison>")  # fmt: skip
     needed = ("why", "change") if len(by_name) < 2 else ("recommended", "why", "change")
-    if left := [ONCE[key] for key in needed if not once.get(key) and not observed]:
+    if left := [ONCE[key] for key in needed if not filled(once.get(key, "")) and not observed]:
         en, fr = (", ".join(names) for names in zip(*left, strict=True))
         wrong(f"missing: {en}", f"il manque : {fr}")
     picked = {"recommended": once.get("recommended", "")}
-    picked["chosen"], date = read_dated(once.get("chosen", ""))
+    chosen = once.get("chosen", "")
+    picked["chosen"], date = (chosen, None) if fold(chosen) in by_name else read_dated(chosen)
     for key, name in picked.items():
         if name and fold(name) not in by_name:
             wrong(f"{ONCE[key][0]}: {name} is not in the table", f"{ONCE[key][1]} : {name} n'est pas dans le tableau")  # fmt: skip
-        picked[key] = by_name.get(fold(name), {}).get("name")
+        picked[key] = by_name.get(fold(name), {}).get("name") if name else None
     if picked["chosen"] and not date and not observed:
         wrong("chosen without its date", "choisi sans sa date")
     return {
@@ -2008,17 +2027,29 @@ def read_shaping(title: str, text: str, observed: bool, wrong: Callable[[str, st
     }
 
 
+def drawing_boxes(line: str) -> Iterator[tuple[str, str]]:
+    """Keep links inside details like 'API (Python + SQLite (local))' as text."""
+    depth, start, link = 0, 0, ""
+    for token in LINK.finditer(line):
+        if token[0] == "(":
+            depth += 1
+        elif token[0] == ")":
+            depth = max(0, depth - 1)
+        elif not depth:
+            yield link, line[start:token.start()]
+            start, link = token.end(), "+" if token[1] == "+" else "->"
+    yield link, line[start:]
+
+
 def read_drawing(lines: list[str]) -> list[list[dict[str, str]]]:
     """Read "Browser (phone) -> Server + Files": on each line, boxes and what links them."""
     drawing = []
     for line in lines:
-        first, *others = LINK.split(line)
-        pairs = [("", first), *zip(others[::2], others[1::2], strict=True)]
         drawing.append([])
-        for link, box in pairs:
+        for link, box in drawing_boxes(line):
             found = re.fullmatch(r"(.+?)\s*\((.*)\)", box)
             name, detail = found.groups() if found else (box, "")
-            drawing[-1].append({"name": name, "detail": detail, "link": "+" if link == "+" else link and "->"})  # fmt: skip
+            drawing[-1].append({"name": name, "detail": detail, "link": link})
     return drawing
 
 
@@ -2045,7 +2076,7 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
         "choices": [],
         "small": {"points": [], "settled": None},
         "open": [],
-        "passes": read_passes(text),
+        "passes": [],
     }
     if not text.strip():
         report()("no roadmap/architecture.md", "pas de roadmap/architecture.md")
@@ -2055,6 +2086,11 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
     for title, body in zip(sections[::2], sections[1::2], strict=True):
         part, title, wrong = find_key(PARTS, title), title.strip(), report(title.strip())
         if part == "reviews":
+            for line in review_lines(body):
+                if reading := read_pass(line):
+                    found["passes"].append(reading)
+                else:
+                    tell_unread([line], wrong)
             continue
         if not part:
             choice = read_shaping(title, body, state == "observed", wrong)
@@ -2075,7 +2111,11 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
             key, _, said = read_line(point)
             if key != "settled":
                 small["points"].append(point)
-            elif not (date := read_dated(said)[1]):
+                continue
+            other, date = read_dated(said)
+            if small["settled"]:
+                tell_unread([point], wrong)
+            elif other or not date:
                 wrong("settled without its date", "réglés sans leur date")
             else:
                 small["settled"] = date

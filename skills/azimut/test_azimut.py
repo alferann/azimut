@@ -970,6 +970,10 @@ def check_architecture(repo: Repo) -> None:
     shown = ask(Path(__file__).parent, root, "--json")
     assert json.loads(shown.stdout)["architecture"] == found, shown.stderr
 
+    # Reviews use the same heading rules as Drawing, including case and bold.
+    again, problems = read(example.replace("## Reviews", "## **reviews**"))
+    assert not problems and again["passes"] == found["passes"], (again, problems)
+
     # in French, wrapped, in bold, with an arrow of another shape
     found, problems = read(FRENCH, '"approved"')
     assert not problems, problems
@@ -983,6 +987,9 @@ def check_architecture(repo: Repo) -> None:
     assert choice["objections"] == [{"model": "fable high", "text": "trop lent.", "answer": "non, essayé."}]  # fmt: skip
     assert choice["before"] == [{"name": "Postgres", "date": "2026-11-02", "why": "la seconde machine n'est pas venue."}]  # fmt: skip
     assert found["small"]["points"] == ["Tests : pytest"]
+    nested, problems = read(FRENCH.replace("C++ + Python", "C++ + Python (API)"))
+    assert not problems, problems
+    assert nested["drawing"][0][1] == {"link": "->", "name": "Serveur", "detail": "C++ + Python (API)"}
 
     # each mistake is said once, in words, and nothing is lost in silence
     source = "- Source (Postgres): https://example.com/pricing, 2026-12-28\n"
@@ -994,12 +1001,17 @@ def check_architecture(repo: Repo) -> None:
         ("| Against | one machine |", "| Against | one | machine |", "Storage: not read, unknown or written twice: | Against |"),
         ("| For |", "| Speed | a | b | c |\n| For |", "Storage: not read, unknown or written twice: | Speed |"),
         ("| | SQLite | Postgres |", "| | SQLite | |", "Storage: an option of the table has no name"),
+        ("| Hosted service |", "| **sqlite** |", "Storage: two options have the same name"),
         (source, "", "Storage: cost of Postgres: give its source and the date"),
         (source, "- Source (Postgres): https://example.com/pricing\n", "Storage: cost of Postgres: give its source and the date"),
+        (source, source.replace("pricing, ", "pricing/"), "Storage: cost of Postgres: give its source and the date"),
+        (source, source + "- Source (Postgres): https://example.com/limits\n", "Storage: cost of Postgres: give its source and the date"),
         (source, source.replace("2026-12-28", "2026-13-28"), "Storage: cost of Postgres: give its source and the date"),
         (source, source.replace("https://example.com/pricing, ", ""), "Storage: cost of Postgres: give its source and the date"),
+        (source, source.replace("https://example.com/pricing", "?"), "Storage: cost of Postgres: give its source and the date"),
         (source, source + "- Source (Oracle): https://example.com, 2026-12-28\n", "Storage: not read, unknown or written twice: Source (Oracle)"),
         ("| 0 € |", "| 0 € up to 500 MB |", "Storage: cost of SQLite: give its source and the date"),
+        ("| 0 € |", "| 0 € for one user |", "Storage: cost of SQLite: give its source and the date"),
         ("| 0 € |", "| cheap |", "Storage: cost of SQLite: write a number, or unknown"),
         ("- Recommended: SQLite\n", "", "Storage: missing: Recommended"),
         ("- Recommended: SQLite\n", "- Recommended: MySQL\n", "Storage: Recommended: MySQL is not in the table"),
@@ -1013,6 +1025,8 @@ def check_architecture(repo: Repo) -> None:
         (chosen, chosen + "- Before: Postgres, 2026-13-02: too slow\n", "Storage: not read, unknown or written twice: Before: Postgres"),
         (chosen, chosen + "\nAs we said.\n", "Storage: not read, unknown or written twice: As we said."),
         ("## Drawing\n", "## Drawing\n- a server\n", "Drawing: not read, unknown or written twice: a server"),
+        ("## Reviews\n", "## Reviews\n- read by Alice\n", "Reviews: not read, unknown or written twice: read by Alice"),
+        ("- Settled: 2026-12-28", "- Settled: 2026-12-28\n- Settled: 2026-12-29", "Small choices: not read, unknown or written twice: Settled"),
         ("## Drawing\n", "One family.\n\n## Drawing\n", "architecture: not read, unknown or written twice: One family."),
         ("Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Folder of photos (on the disk)\n", "", "architecture: no drawing of the whole"),
     ):  # fmt: skip
@@ -1028,7 +1042,12 @@ def check_architecture(repo: Repo) -> None:
     reasons = "- Why here: x\n- Would change it: y\n"
     assert read(alone + reasons)[1] == ["Language: only one option: add another, or say why, - Only one: <reason>"]  # fmt: skip
     assert read(alone + reasons + "- Only one: the library exists there alone\n")[1] == []
+    assert "only one option" in read(alone + reasons + "- Only one: **—**\n")[1][0]
     assert read(alone + "- Chosen: Python\n", '"observed"')[1] == []
+    # An option can itself end in a date, without the user having chosen it that day.
+    model = (alone + "- Chosen: Python\n").replace("Python", "Runtime 2026-01-03").replace("| 0 |", "| USD 0.00 |")
+    found, problems = read(model, '"observed"')
+    assert not problems and found["choices"][0]["date"] is None, (found, problems)
     assert read(alone, '"observed"')[1] == ["architecture: observed, but still to settle: Language"]
     assert read(alone + "- Chosen: Python\n## Small choices\n- Dates in UTC\n", '"observed"')[1] == []
 
@@ -1038,6 +1057,8 @@ def check_architecture(repo: Repo) -> None:
     assert read(left, '"approved"')[1] == ["architecture: approved, but still to settle: Storage, Small choices"]  # fmt: skip
     problems = read(example.replace("- Settled: 2026-12-28", "- Settled: yes"))[1]
     assert problems == ["Small choices: settled without its date"], problems
+    found, problems = read(example.replace("Settled: ", "Settled: waiting until "))
+    assert problems and found["open"] == ["Small choices"], (found, problems)
 
     # the word at the top of roadmap.toml, and the name it takes
     for state in ('"done"', "3", "true", '["approved"]'):
