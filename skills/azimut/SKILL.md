@@ -1,7 +1,7 @@
 ---
 name: azimut
-description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, wants a delivered one made better, wants to see or change how Azimut works on a project (its choices), or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
-argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the description of a new project] | autopilot <on|off> | choices [what to change] | deliver <feature> | improve <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
+description: Azimut, a light method to run a project (roadmap.toml, one sheet per feature, git). Use when the user asks where a project or all their projects stand, wants the overview / timeline / frise / versions, has an idea to note, starts, delivers or releases a feature, wants a delivered one made better, wants to see or draw the architecture of a project, wants to see or change how Azimut works on a project (its choices), or wants Claude to go on alone (autopilot). To dig into a feature use azimut:discuss, to start a project azimut:new, to move an existing one onto the method azimut:convert.
+argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the description of a new project] | autopilot <on|off> | architecture | choices [what to change] | deliver <feature> | improve <feature> | release <x.y> | lang <en|fr> | theme <neon|graphite>]"
 ---
 
 # Azimut
@@ -9,6 +9,7 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 In Codex, first read `codex.md`, in Antigravity `antigravity.md`, from the folder of this file, and wait for its text before any command: it says what is done otherwise there; without it, commits and agents are lost.
 
 - `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
+- `roadmap/architecture.md` : the choices that shape the project, when it has an `architecture` in `roadmap.toml`.
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
   brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.
 - `azimut.toml` : how Azimut works on this project, one key per choice. What there is to choose is in `${CLAUDE_SKILL_DIR}/choices.toml`.
@@ -20,7 +21,7 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Where the roadmap is
 
-`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores all three. Never force them into a commit with `git add -f`. Even if you delete them later, the earlier commit still holds them.
+`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores all three. Never force them into a commit with `git add -f`: deleted later, they stay in its history.
 
 - **One for all branches and worktrees** : in the main folder, the one where `.git` is a folder (`git rev-parse --path-format=absolute --git-common-dir` gives its path). Read and write it there, whatever is checked out; a brief gives its whole path. `azimut.py` finds it from anywhere.
 - **Its history** lives in `.git/azimut`. After a change, run `azimut.py --save "<what changed>"`, then `--check`. The views `--json`, `--stdout` and `--all` never save or restore files.
@@ -30,32 +31,35 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Files to read
 
-Four sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
+Seven sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
 
 | Section | File | Read it before |
 | --- | --- | --- |
 | *Agents* | `subagents.md` | building, delivering or improving anything, a small feature too; launching any agent |
 | *Models* | `models.md` | building, delivering or improving anything, a small feature too; launching an agent of Azimut or calling another model |
 | *Choices* | `choices.md` | `/azimut choices`; asking, settling or changing anything of `azimut.toml`, in autopilot too |
+| *Architecture* | `architecture.md` | `/azimut architecture`; a big change (*How much process*); reading or writing `roadmap/architecture.md` |
+| *Improve* | `improve.md` | `/azimut improve` |
+| *Release* | `release.md` | `/azimut release` |
 | *Autopilot* | `autopilot.md` | anything done in autopilot; going through a `Decided alone` with the user. In Codex `codex_autopilot.md` with it, in Antigravity `antigravity_autopilot.md`, before any command |
 
 On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut deliver` and `/azimut improve` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
 
 ## Commands
 
-`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
+`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are written in English, whatever the user's language.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
 - `/azimut:progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
-- `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
-  parent is the default. Then one line per project that needs something.
+- `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder holds the user's repositories; from inside one, its parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
-- `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
-- `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See **Improve** under *Git*.
+- `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below, *Release* for the last.
+- `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See *Improve*.
 - `/azimut auto [feature]` : start and deliver without asking anything, then the next features. See *Autopilot*.
-- `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot*. In any other project, a description that matches no feature is
+- `/azimut auto <description>` : creates a project, asks in one discussion, builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot*. In any other project, a description that matches no feature is
   a new one: add it, discuss it alone, build it.
 - `/azimut autopilot <on|off>` : run `azimut.py --autopilot <on|off>`, for this machine, all projects. For one project, `autopilot = true` (or `false`) in its `azimut.toml`.
+- `/azimut architecture` : shows the choices that shape the project, drawn from its code if they never were. See *Architecture*.
 - `/azimut choices [what to change]` : settles what is new in Azimut for this project, shows or changes what was settled. See *Choices*.
 - `<feature>` is whatever the user remembers: an id, part of a title, a description. Run `azimut.py --list`, take the match and say which;
   ask only when several fit. With no argument, offer the likely ones. Never send the user to look for an id.
@@ -67,7 +71,7 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut delive
 
 ## roadmap.toml
 
-At the top: `project`, `summary`.
+At the top: `project`, `summary`, and `architecture` if it has one: `"draft"` means no code before the user's yes (*Architecture*).
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 
@@ -75,6 +79,8 @@ At the top: `project`, `summary`.
 `planned`, `active`, `done`, `retired`), `goal` (one sentence, what it changes for the user), and when useful `parent` (the
 feature it grows from, possibly in another part), `review` (one text or a list: why a delivered feature needs attention),
 `delivered` (date), `scopes` (old commit scopes, wildcards allowed). Planned features are in the intended order.
+
+`[[release]]`, if releases are planned, in their order: `version` (`"0.1"`, for the tag `v0.1`), `goal` (one sentence, what the user can do with it). A feature joins one with `release = "0.1"`, an idea may have none. The features of a release are built before those of the next. Its progress is counted, never written.
 
 ## Sheet
 
@@ -101,6 +107,8 @@ The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-
 
 Tick each of the `Steps` once its commit is made. One that ends with `(codex)` or `(antigravity)` was built in a session of that tool; nothing else sets it apart. A decision made while building goes into the sheet at once.
 
+**A big change** : a database, a hosting, a framework or a way to log in that is new or replaced, a paid service, a service that receives data, a kind of sensitive data not kept until then (health, money, identity, children, places). Whatever the size of the feature, and in every project, the user settles it before any code. Look for it while discussing, again at *Start*, and while building: a builder can meet one. Unless it is already `Chosen` in `roadmap/architecture.md` or settled by the user in the sheet, do what *A big change* in `architecture.md` says; in autopilot, park the feature. The rest of the project goes on.
+
 ## Git
 
 - `main` : production only, one tag `vX.Y` per release. `dev` : integration. No work directly on either.
@@ -116,14 +124,14 @@ Tick each of the `Steps` once its commit is made. One that ends with `(codex)` o
   Then write a new `CLAUDE.md` whose only line is `@AGENTS.md`, and commit it alone too, `chore: CLAUDE.md points to AGENTS.md` (in two commits, git keeps the history of the renamed file). If git ignores it, it is written without being committed.
 - Pushing, tagging, deploying, and merging into `main` always wait for the user's go; the autopilot pushes `dev`, and only `dev`. Offer to push `dev` when a feature is delivered: until then it exists on one disk.
 
-**Start** : clean tree, sheet ready, the branch from `dev`, `status = "active"`, then `azimut.py --save "start <id>"`. This save tells the relay which decisions are the user's: make it with a new branch only, since the sheet of a feature taken up again also holds the choices of the models.
+**Start** : if `azimut.py --json` gives `architecture.state` as `draft`, go back to `/azimut:progress` before any branch or code, even for a fix. Otherwise, clean tree, sheet ready, no big change left to settle (*How much process*), the branch from `dev`, `status = "active"`, then `azimut.py --save "start <id>"`. This save tells the relay which decisions are the user's: make it with a new branch only, since the sheet of a feature taken up again also holds the choices of the models.
 For the same reason, what the user decides later (a blocked step, a review, a discussion) goes in `Decisions` with `(answered by the user)` at the end of its line.
 On an active feature that has a branch, take it, **merge `dev` into it** (other features may have been delivered since), and go on at the first unticked step. Files not committed there, or a relay line still `started`, that this session did not write may be the work of another one still open, in Claude Code or in another tool: outside autopilot, say what they are and **ask whether one is still at work before finishing or undoing anything**. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else** (unless `Reviews` has a relay line still `started`: then they are a pass, undone as *Agents* says; a step that another tool built is first checked against its snapshot, as a pass is), before any merge
 or change of branch, or those files end up in another feature. One command goes to the end, with no `/clear` and no question between two steps:
 
 1. For each unticked step, however small, `azimut.py --save "<id>: before step <n>"`, then launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on, the settings that concern it. Without `Steps`, build it yourself, or launch one builder for the whole sheet when `build` is not `"session"`.
 2. When it returns, do not take its word: `git log` and `git status`, its diff read, and `azimut.py --since <that save>`, which shows what it wrote in the roadmap: the step ticked, its decisions, nothing else. A line it marked `(answered by the user)` is taken out. The whole suite runs once, by you, after the last step and the relay (*Deliver*). Say one line to the user, then go on with the next step.
-3. `BLOCKED` : ask the user with AskUserQuestion, write the answer in `Decisions`, launch a new builder. A step that only the user can do (a real device, an account) waits: do the others first.
+3. `BLOCKED` on a big change follows *A big change* in `architecture.md`, including for a question from the relay. Otherwise ask the user with AskUserQuestion and write the answer in `Decisions`. Launch a new builder once settled. A step that only the user can do (a real device, an account) waits: do the others first.
 4. All steps ticked : the relay, or what is left of it, when `relay` lists models (*Agents*), then go on with **Deliver**. A step still waits for the user : stop there and say exactly what to do.
 
 **Deliver** : first, if files are not committed on the branch or `Reviews` has a relay line still `started`, settle them as in **Start**, its question included. Then merge `dev` into the branch, so that what is tested is what `dev` will be. Then the relay, or what is left of it (*Agents*), when `relay` lists models. Check every line of `Done when` by using the feature yourself, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface): ask the user
@@ -132,23 +140,7 @@ data only), `Reviews` written, `Decided alone` kept until the user has seen it. 
 A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`.
 Then stop only this session's agents for the feature and run `azimut.py --clean <id>`. Report both in one line, naming anything left.
 If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, before the merge, the sheet of `security_review` gets the unticked step
-"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features.
-
-**Improve** : for a feature `done`, on a clean `dev`. Otherwise say what comes next (`start` for an active one).
-
-1. **Round** : read the last `critique` line in `Reviews`, even after `/clear`. None means round 1. After `critique 1` with something kept, round 2 on the result. After `critique 2` or nothing kept, the request is over. Say what was set aside and start another at round 1 only with the user's yes. In autopilot stop there.
-2. **Critic** : note `git for-each-ref refs/heads refs/tags refs/stash`, `git symbolic-ref HEAD` and the save that `azimut.py --save "critique <id>"` prints. Then `azimut.py --clone <id>` copies only the history of `dev`, its files and the roadmap, and prints the new folder.
-   Launch one fresh `general-purpose` agent on the model of `test` (*Models*). Tell it to first `cat "${CLAUDE_SKILL_DIR}/../../agents/critic.md"` and follow it for a delivered feature. Give it the copy's path (never the original), the sheet there, how to run it, the round and any wish the user named.
-   Even on failure, delete just this copy (`azimut.py --clean <id>` only if no other session uses the feature), then compare the first two in the project (a commit made there by mistake leaves the status clean), check `git --no-optional-locks status --short`, and that `azimut.py --since <save>` prints nothing. Any change or no answer, say so and stop without writing.
-3. **Choose** : weigh the leads, never obey them. Show only those with a case or an existing measure, with gain and cost, recommendations first. Ask once with AskUserQuestion, one question per lead (keep or set aside), and wait before writing. No leads, no questions. In autopilot take only the recommendations without asking.
-4. **Write** : each lead with its reason in `Decisions` if kept (`Decided alone` in autopilot), otherwise in `Out of scope`, ending with `(critique)`. Only a lead kept becomes an unticked step, or if too large, an `idea` with this feature as `parent`. Add the line of `Reviews` even for zero kept, counting those that became steps: with ideas alone, there is no result to look at again.
-   With steps, set `active` and remove `delivered`. `azimut.py --save "improve <id>"`. Without steps, stop.
-   `/azimut start <feature>` builds them on a new branch from `dev`, at once in autopilot, otherwise after the end of the cycle. On delivery of round 1 offer a second look with `/azimut improve <feature>`. Never launch it yourself or offer a third.
-
-**Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
-if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
-then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
-yourself: did the method slow this release down or let something through? If so, propose one change to it.
+"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features, in the `release` of <id>.
 
 ## Security
 

@@ -64,7 +64,7 @@ const cells = (features) => features.length <= 40 ? features.map((f) => el("i", 
 const row = (p) => {
   const of = (status) => p.features.filter((f) => f.status === status);
   const counted = [...of("done"), ...of("active"), ...of("planned")];
-  const next = of("planned")[0], review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + (f.ready || f.status !== "idea" && f.status !== "planned" ? f.open : 0), 0); // an idea waits for a discussion
+  const next = p.features.find((f) => f.id === p.next[0]), review = p.features.filter((f) => f.review?.length || f.alone.length).length, open = p.features.reduce((n, f) => n + (f.ready || f.status !== "idea" && f.status !== "planned" ? f.open : 0), 0); // an idea waits for a discussion
   const notes = [
     open && `${plural(open, say("decision", "décision"))} ${say("to make", "à prendre")}`,
     review && `${review} ${say("to review", "à revoir")}`,
@@ -80,7 +80,7 @@ const row = (p) => {
     el("div", "", {}, el("div", "", { className: "cells" }, ...cells(counted)),
       el("div", "", { className: "mono muted" }, score(of("done").length, counted.length), p.version ? ` · ${p.version}` : "")),
     el("div", "", {}, cap(STATE.active), ...(of("active").length ? of("active").slice(0, 2).map((f) => task(f, f.steps[1] ? `${f.steps[0]}/${f.steps[1]} · ${f.next ?? ""}` : "")) : [el("span", "–", { className: "muted" })])),
-    el("div", "", {}, cap(say("Next", "Ensuite")), next ? task(next, next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
+    el("div", "", {}, cap(say("Next", "Ensuite")), next ? task(next, next.status === "planned" && next.ready ? say("ready", "prête") : say("to discuss", "à discuter")) : el("span", "–", { className: "muted" })),
     el("div", "", { className: "mono flag" }, ...notes.map((text) => el("div", text))),
     el("div", p.last ? ago(p.last) : "–", { className: "mono muted" }));
 };

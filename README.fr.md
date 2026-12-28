@@ -54,19 +54,20 @@ paseo plugin update azimut
 | --- | --- |
 | `/azimut` | Ouvre la page du projet et dit ce qui est en cours, ensuite et à revoir |
 | `/azimut:progress` | Dit où tu en es en quelques lignes et donne la commande suivante, sans ouvrir de page |
+| `/azimut architecture` | Montre les choix qui structurent le projet : ce qui était possible d'autre, le coût, les points faibles. Les dessine à partir du code s'ils n'ont jamais été écrits |
 | `/azimut all` | Ouvre la page de tous tes projets |
 | `/azimut idea <texte>` | Note une idée |
 | `/azimut lang <en\|fr>` | Choisit la langue de l'interface |
 | `/azimut theme <neon\|graphite>` | Choisit l'apparence des pages |
 | `/azimut start <feature>` | Construit une feature étape par étape, l'essaie, la relit et la fusionne dans `dev` |
 | `/azimut auto [feature]` | Pareil sans rien te demander, puis continue avec les features suivantes |
-| `/azimut auto <description>` | Là où il n'y a pas encore de projet : le crée et construit seul sa première version |
+| `/azimut auto <description>` | Là où il n'y a pas encore de projet : le crée, règle son architecture avec toi en une discussion, puis construit seul sa première version |
 | `/azimut autopilot <on\|off>` | En fait la règle sur cette machine |
 | `/azimut choices` | Règle ce qu'une mise à jour d'Azimut te laisse choisir pour ce projet, et montre ou change ses réglages |
 | `/azimut deliver <feature>`, `release <x.y>` | Livre une feature déjà construite, puis une version, dans git |
 | `/azimut improve <feature>` | Un critique propose des améliorations à une feature livrée. Tu choisis quoi construire. L'autopilote applique les recommandations |
 | `/azimut:discuss <feature>` | Approfondit une feature avant de la construire, et apporte des idées auxquelles tu n'avais pas pensé |
-| `/azimut:new` | Crée un projet à partir de zéro |
+| `/azimut:new` | Crée un projet à partir de zéro, son architecture réglée avec toi avant tout code |
 | `/azimut:convert` | Passe un projet existant à la méthode, avec ou sans fichiers GSD, ou sort de git une roadmap déjà commitée |
 
 Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fiche affiche la commande à copier.
@@ -74,12 +75,20 @@ Pas besoin de retenir le nom d'une feature : quelques mots suffisent, et sa fich
 Chaque cycle (une feature discutée ou livrée, une version publiée) se termine de la même façon : Claude vérifie que tout est écrit et commité, te dit de faire `/clear` et donne la
 commande suivante. `/azimut:progress` reprend ensuite le travail là où il s'est arrêté, à partir des seuls fichiers.
 
+## L'architecture d'abord
+
+Un nouveau projet n'a pas de code avant que tu aies vu toute son architecture et dit oui. La page montre un schéma, puis un tableau pour chaque choix qui structure le projet (langage, stockage, hébergement, connexion, services extérieurs) : les options côte à côte, pour, contre, coût par mois avec sa source, de quoi cela dépend, s'il est difficile d'en sortir. Un autre modèle l'attaque d'abord, et ses objections sérieuses sont montrées avec leur réponse. Tu règles les choix un par un, puis l'ensemble ; d'ici là, un hook refuse le code.
+
+Plus tard, une feature qui amène une autre base de données, un service payant ou une autre façon de se connecter s'arrête jusqu'à ce que tu aies réglé ce choix, dans tous les projets. Les autres ne bougent pas. En autopilote, cette feature t'attend et la suivante avance.
+
+**Dans un projet déjà là**, `/azimut architecture` la dessine à partir du code, avec ses points faibles en mots simples. Rien ne change dans le code et rien n'est bloqué : un point faible ne devient une feature que si tu le veux.
+
 ## Autopilote
 
-`/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, discute seul celles qui ne sont pas prêtes, et te laisse
+`/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, une version prévue après l'autre, discute seul celles qui ne sont pas prêtes, et te laisse
 une question dans la fiche quand il a vraiment besoin de toi, avant de passer à la suivante. Il fusionne dans `dev` et pousse `dev`, rien d'autre : `main`, les tags et les déploiements t'attendent.
 
-**D'une description à un MVP.** `/azimut auto une liste de courses triée par rayon` crée le projet, choisit sa base, dessine la plus petite roadmap qui tient la description, et la construit. Ce qui va au-delà est listé, pas construit.
+**D'une description à un MVP.** `/azimut auto une liste de courses triée par rayon` crée le projet et dessine la plus petite roadmap qui tient la description, puis s'arrête une fois, pour une courte discussion : les choix qui structurent le projet, ses versions, et ton oui à l'ensemble. Ensuite, tout se construit sans autre question. Ce qui va au-delà est listé, pas construit.
 
 À ton retour, `/azimut:progress` t'y emmène une feature à la fois : ce qu'elle fait, ce qui a été décidé sans toi et pourquoi, ce qui a été écarté, et tu gardes, changes ou retires. Après une interruption, la même commande reprend le travail.
 
@@ -131,7 +140,7 @@ La méthode, les fichiers et les commandes sont les mêmes que dans Claude Code 
 
 Les images sont en anglais, mais l'interface existe aussi en français.
 
-**La vue d'ensemble**, l'image du haut : ce qui est en cours, chaque partie du projet, ses réglages, et ce que chaque modèle a apporté dans les discussions et au relais : combien de ses propositions ont été gardées, et combien de fois il a été laissé de côté.
+**La vue d'ensemble**, l'image du haut : les versions à venir si tu en prévois, chacune avec son but, ses features et combien sont livrées, ce qui est en cours, chaque partie du projet, ses réglages, et ce que chaque modèle a apporté dans les discussions et au relais : combien de ses propositions ont été gardées, et combien de fois il a été laissé de côté.
 
 **Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
 
@@ -161,10 +170,11 @@ Dans la barre latérale, chaque workspace montre où en est sa feature : `2/5` �
 Ces fichiers restent sur ton disque. Git les ignore, pour qu'un dépôt, même rendu public plus tard, ne montre jamais tes plans.
 
 ```text
-roadmap.toml          les parties du projet et ses features, dans l'ordre
-roadmap/<id>.md       la fiche d'une feature
-roadmap/<id>.webp     son image, si elle en a une
-azimut.toml           comment Azimut travaille sur ce projet, si tu as choisi quelque chose
+roadmap.toml              les parties du projet et ses features, dans l'ordre
+roadmap/<id>.md           la fiche d'une feature
+roadmap/<id>.webp         son image, si elle en a une
+roadmap/architecture.md   les choix qui structurent le projet, s'ils ont été dessinés
+azimut.toml               comment Azimut travaille sur ce projet, si tu as choisi quelque chose
 ```
 
 ```toml
@@ -183,6 +193,11 @@ area = "log"
 status = "active"           # idea, planned, active, done, retired
 goal = "Joindre des photos à une sortie sans remplir le téléphone."
 parent = "offline"          # la feature dont elle découle
+release = "0.2"             # la version où elle est prévue, si tu en prévois
+
+[[release]]
+version = "0.2"             # sortie dès que git a le tag v0.2
+goal = "Une sortie est gardée en entier, avec ses photos."
 ```
 
 Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.
