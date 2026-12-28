@@ -2390,6 +2390,11 @@ def build(
         if f["status"] == "planned" or f["place"] < len(plan)
     ][:3]
     data["command"] = suggest(data)
+    if is_draft(data):
+        # A sheet has its own command to copy, even when the project says to wait.
+        for feature in features:
+            if feature["command"]:
+                feature["command"] = data["command"]
     say = speak(data["lang"])
     return data, [say(*problem) for problem in problems]
 

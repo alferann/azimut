@@ -1115,6 +1115,11 @@ def check_architecture_draft(repo: Repo) -> None:
     setting("lang").write_text("fr\n")
     assert "pas de code avant le oui" in commit("feat(couleurs): a").stderr
     write('architecture = "draft"')
+    # Opening a ready feature directly must not offer to start it either.
+    data = build(root)[0]
+    assert {f["id"]: f["command"] for f in data["features"]} == {
+        "agenda": None, "couleurs": "/azimut:progress", "perdue": "/azimut:progress",
+    }
     assert following() == "Plus rien ne peut avancer sans toi. Architecture, à régler : Storage"
     assert "Architecture : brouillon, pas de code avant ton oui\n  à régler : Storage" in run_progress(repo)  # fmt: skip
     setting("lang").unlink()
