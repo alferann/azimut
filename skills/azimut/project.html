@@ -12,6 +12,18 @@ nav button:hover { color: var(--ink); }
 nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
 #overview, #timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
+/* Overview: the releases to come */
+#plan > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 12px 18px; }
+#plan > div + div { border-top: 1px solid var(--line); }
+#plan > div > :not(h3, .mono) { grid-column: 1 / -1; min-width: 0; }
+#plan h3 { min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+#plan .cells { margin: 4px 0; }
+#plan .cells i { height: 8px; }
+#plan .what { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 13px; }
+#plan .what button { max-width: 100%; padding: 0; overflow-wrap: anywhere; }
+#plan .what button:hover { color: var(--ink); text-decoration: underline; }
+#plan .what button:not(:last-child)::after { content: " ·"; }
+
 /* Overview: now */
 #now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #now > div { padding: 14px 10px 14px 18px; }
@@ -174,6 +186,7 @@ svg .hit { fill: transparent; cursor: pointer; }
   nav { gap: 12px; justify-content: space-between; }
   nav button { font-size: 13px; }
   #now > div { padding-left: 14px; }
+  #plan > div { padding-inline: 14px; }
   :is(#news > div, #settings dl, #settings > p) { padding-inline: 14px; }
   #parts > section > :is(:first-child, .list) { padding-inline: 14px; }
   #models :is(.line, .unread) { padding-inline: 14px; }
@@ -217,6 +230,7 @@ __GRAPHITE__
     <button type="button" data-view="versions">Versions</button>
   </nav>
   <div id="overview">
+    <section class="panel" id="plan" hidden><header><h2 data-fr="Où va le projet">Where the project is going</h2></header></section>
     <section class="panel"><header><h2 data-fr="Où on en est">Where things stand</h2></header><div id="now"></div></section>
     <section class="panel"><header><h2 data-fr="Les parties du projet">The parts of the project</h2></header><div id="parts"></div></section>
     <section class="panel" id="settings"><header><h2 data-fr="Réglages d'Azimut pour ce projet">Azimut settings for this project</h2><code>azimut.toml</code></header></section>
@@ -319,6 +333,23 @@ $("settings").append(data.settings
   : el("p", say("The file cannot be read: see \"To put right\" above. Until then, Azimut works with its defaults, autopilot off.",
     "Le fichier ne peut pas être lu : voir « À remettre en ordre » plus haut. D'ici là, Azimut garde ses valeurs par défaut, autopilote éteint."), { className: "muted" }));
 
+// Overview: the releases to come, each with its goal, its features and how many are delivered
+if (data.plan.length) {
+  $("plan").hidden = false;
+  q("#plan header").append(el("span", `${say("next release:", "prochaine version :")} ${data.plan[0].version}`, { className: "mono muted" }));
+  data.plan.forEach((release, i) => {
+    const list = release.features.map((id) => all.get(id)), delivered = list.filter((f) => f.status === "done").length;
+    const count = list.length ? `${delivered} ${say("of", "sur")} ${list.length}${i ? "" : say(" delivered", " livrées")}` : say("no feature yet", "aucune feature");
+    $("plan").append(el("div", "", {}, el("h3", release.version), el("span", count, { className: "mono muted" }), el("p", release.goal, { className: "muted" }),
+      ...(list.length ? [el("div", "", { className: "cells", ariaHidden: "true" }, ...list.map((f) => el("i", "", { className: f.status, title: f.title }))),
+        el("div", "", { className: "what muted" }, ...list.map((f) => el("button", `${["done", "active"].includes(f.status) ? `${MARK[f.status]} ` : ""}${f.title}`, { type: "button", title: STATE[f.status], onclick: () => openFeature(f) })))] : [])));
+  });
+  const without = (...statuses) => data.features.filter((f) => statuses.includes(f.status) && f.release === undefined).length;
+  const toBuild = without("active", "planned"), ideas = without("idea");
+  const left = [toBuild && plural(toBuild, say("feature to build", "feature à construire"), say("features to build", "features à construire")), ideas && plural(ideas, say("idea", "idée"))].filter(Boolean);
+  if (left.length) $("plan").append(el("div", "", {}, el("p", `${say("Without a release:", "Sans version :")} ${left.join(", ")}`, { className: "muted" })));
+}
+
 // Overview: now
 const task = (f, note, sub) => el("button", "", { type: "button", className: "task", onclick: () => openFeature(f) },
   mark(f), el("span", f.title), el("span", note, { className: "note mono" }),
@@ -328,7 +359,7 @@ const column = (title, list, empty) => $("now").append(
   el("div", "", {}, el("h3", title, { className: "muted" }), ...(list.length ? list : [el("p", empty, { className: "muted" })])));
 const building = data.features.filter((f) => f.status === "active" || (f.status === "done" && f.unmerged.length));
 column(STATE.active, building.map((f) => task(f, f.status === "done" ? say("not merged", "pas fusionnée") : f.steps[1] ? `${f.steps[0]}/${f.steps[1]}` : "", f.next ? `${say("Next step:", "Prochaine étape :")} ${f.next}` : f.goal)), say("Nothing in progress.", "Rien en cours."));
-column(say("Next", "Ensuite"), inOrder("planned").slice(0, 3).map((f) => task(f, f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
+column(say("Next", "Ensuite"), data.next.map((id) => all.get(id)).map((f) => task(f, f.status === "planned" && f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
 column(say("To review", "À revoir"), features.filter((f) => f.points.length).map((f) => task(f, plural(f.points.length, "point"), f.points[0])), say("Nothing to review.", "Rien à revoir."));
 
 // Overview: parts. Every part has the same shape, whatever it holds.

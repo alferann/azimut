@@ -96,7 +96,8 @@ HARNESSES = ("claude", "codex", "antigravity")
 OTHER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 STATUSES = ("idea", "planned", "active", "done", "retired")
 FIELDS = {
-    "id", "title", "status", "area", "parent", "goal", "review", "delivered", "scopes",
+    "id", "title", "status", "area", "parent", "goal", "release", "review", "delivered",
+    "scopes",
 }  # fmt: skip
 IMAGES = {
     ".png": "image/png",
@@ -1098,23 +1099,34 @@ def count_lines(root: Path, old: str, new: str) -> list[int]:
     return [added, removed]
 
 
-def read_releases(root: Path, main: str, whole: bool = True) -> list[dict[str, Any]]:
+def read_releases(
+    root: Path, main: str, planned: set[str], whole: bool
+) -> tuple[list[dict[str, Any]], set[str]]:
     """List what reached main: its tags and merges, with the commits each brought.
 
     The lines of each release take long to count, and only the whole page shows them.
     """
+    out: set[str] = set()
     tags: dict[str, tuple[str, str]] = {}
+    preferred: dict[str, tuple[str, str]] = {}
     for record in git(
         root,
         "for-each-ref",
+        f"--merged={main}",
         "refs/tags",
-        "--format=%(objecttype)%00%(objectname)%00%(*objectname)%00%(refname:short)"
+        "--format=%(objecttype)%00%(objectname)%00%(*objectname)%00%(refname:lstrip=2)%00%(refname:short)"
         "%00%(contents:subject)%0a%(contents:body)%01",
     ).split("\x01"):
         if record.strip():
-            kind, sha, target, name, message = record.lstrip("\n").split("\0", 4)
+            kind, sha, target, tag, name, message = record.lstrip("\n").split("\0", 5)
+            version = tag.removeprefix("v")
+            out.add(version)
+            # Versions names one tag per commit. Keep the planned one and its notes.
+            names = preferred if version in planned else tags
+            name = tag if version in planned else name
             note = message.strip() if kind == "tag" else ""
-            tags[target or sha] = (name, "" if note == name else note)
+            names[target or sha] = (name, "" if note == name else note)
+    tags.update(preferred)
     parents: dict[str, list[str]] = {}
     info: dict[str, tuple[str, str]] = {}
     for line in git(root, "log", "--format=%H%x00%P%x00%as%x00%s", main).splitlines():
@@ -1153,10 +1165,98 @@ def read_releases(root: Path, main: str, whole: bool = True) -> list[dict[str, A
             )
             fresh = []
             previous = sha
-    return releases
+    return releases, out
 
 
-def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
+def version_name(value: Any) -> str:
+    return value.strip().removeprefix("v") if isinstance(value, str) else ""
+
+
+def read_plan(roadmap: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]]]:
+    """Read the planned versions in order, including ones already out."""
+    problems: list[tuple[str, str]] = []
+    tables = roadmap.get("release", [])
+    if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
+        problems.append(
+            both("write [[release]], in double [[ ]]", "écrire [[release]], entre doubles [[ ]]")
+        )
+        tables = []
+
+    plan: dict[str, dict[str, Any]] = {}
+    for number, table in enumerate(tables, 1):
+        version, goal = version_name(table.get("version")), table.get("goal")
+        if not version:
+            problems.append(
+                both(
+                    f'[[release]] number {number}: version is required, in quotes, as in "0.1"',
+                    f'[[release]] numéro {number} : version est obligatoire, entre guillemets, comme "0.1"',
+                )
+            )
+            continue
+        if version in plan:
+            problems.append(
+                both(
+                    f"release {version}: written twice, the first one counts",
+                    f"version {version} : écrite deux fois, la première compte",
+                )
+            )
+            continue
+        if not isinstance(goal, str) or not goal.strip():
+            goal = ""
+            problems.append(
+                both(
+                    f"release {version}: goal is required, one sentence in quotes",
+                    f"version {version} : goal est obligatoire, une phrase entre guillemets",
+                )
+            )
+        if unknown := ", ".join(sorted(set(table) - {"version", "goal"})):
+            problems.append(
+                both(
+                    f"release {version}: unknown field {unknown}",
+                    f"version {version} : champ inconnu {unknown}",
+                )
+            )
+        plan[version] = {"version": version, "goal": goal, "features": []}
+    return plan, problems
+
+
+def assign_releases(
+    plan: dict[str, dict[str, Any]], features: list[dict[str, Any]], out: set[str]
+) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """Give each release its features. One that has its tag leaves the plan."""
+    problems: list[tuple[str, str]] = []
+    for feature in features:
+        if "release" not in feature:
+            continue
+        name, version = feature["id"], version_name(feature["release"])
+        if not version:
+            problems.append(
+                both(
+                    f'{name}: write its release in quotes, as in "0.1"',
+                    f'{name} : écrire sa release entre guillemets, comme "0.1"',
+                )
+            )
+        elif version in out:
+            if feature["status"] not in ("done", "retired"):
+                problems.append(
+                    both(
+                        f"{name}: release {version} is already out, give it a later one",
+                        f"{name} : la version {version} est déjà sortie, lui en donner une suivante",
+                    )
+                )
+        elif version not in plan:
+            problems.append(
+                both(
+                    f"{name}: release {version} does not exist",
+                    f"{name} : la version {version} n'existe pas",
+                )
+            )
+        elif feature["status"] != "retired":
+            plan[version]["features"].append(name)
+    return [plan[version] for version in plan if version not in out], problems
+
+
+def read_history(root: Path, planned: set[str], whole: bool) -> dict[str, Any]:
     """Read commits, releases and branches from git."""
     main, dev = find_ref(root, "main"), find_ref(root, "dev")
     ahead = [dev, *(["--not", main] if main else [])] if dev else []
@@ -1188,9 +1288,11 @@ def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
         unpushed = int(
             git(root, "rev-list", "--count", "--branches", "--not", "--remotes")
         )
+    releases, out = read_releases(root, main, planned, whole) if main else ([], set())
     return {
         "commits": commits,
-        "releases": read_releases(root, main, whole) if main else [],
+        "releases": releases,
+        "out": out,
         "branches": branches,
         "unmerged": (
             git(
@@ -1712,7 +1814,8 @@ def build(
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
-    history = read_history(root, whole)
+    declared, plan_problems = read_plan(roadmap)
+    history = read_history(root, set(declared), whole)
     settings, pending, mistakes = read_settings(home)
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
     by_id: dict[str, dict[str, Any]] = {}
@@ -1770,6 +1873,17 @@ def build(
                 )
 
     features = list(by_id.values())  # of two with the same id, the last
+
+    plan, mistakes = assign_releases(declared, features, history["out"])
+    problems += plan_problems + mistakes
+    places = {name: i for i, release in enumerate(plan) for name in release["features"]}
+    for feature in features:
+        feature["place"] = places.get(feature["id"], len(plan))
+    # what is left to build follows the releases; what is over keeps its place in the list
+    over = ("done", "retired")
+    left = (feature for feature in features if feature["status"] not in over)
+    in_order = iter(sorted(left, key=lambda feature: feature["place"]))
+    features = [f if f["status"] in over else next(in_order) for f in features]
 
     # feature/agenda_widget belongs to agenda_widget if it exists, else to agenda
     owner: dict[str, str] = {}
@@ -1905,6 +2019,7 @@ def build(
         "areas": areas or [{"id": None, "title": roadmap.get("project", home.name)}],
         "features": features,
         "releases": history["releases"],
+        "plan": plan,
         "to_release": history["to_release"],
         "unpushed": history["unpushed"],
         "uncommitted": history["uncommitted"],
@@ -1912,6 +2027,11 @@ def build(
         "last": max((commit["date"] for commit in history["commits"]), default=None),
         "problems": problems,
     }
+    # Both pages and --progress show the same three, including ideas promised for a release.
+    data["next"] = [
+        f["id"] for f in line_up(data)
+        if f["status"] == "planned" or f["place"] < len(plan)
+    ][:3]
     data["command"] = suggest(data)
     say = speak(data["lang"])
     return data, [say(*problem) for problem in problems]
@@ -1954,9 +2074,9 @@ def translate(choice: dict[str, Any], say: Say) -> dict[str, Any]:
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
-            "alone", "ready", "here", "unmerged", "command")  # fmt: skip
-    copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "to_release",
-              "unpushed", "uncommitted", "branch", "last", "command")  # fmt: skip
+            "alone", "ready", "here", "unmerged", "command", "place")  # fmt: skip
+    copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "plan",
+              "to_release", "unpushed", "uncommitted", "branch", "last", "next", "command")  # fmt: skip
     say = speak(data["lang"])
     return {
         **{key: data[key] for key in copied},
@@ -2000,17 +2120,38 @@ def badge(summary: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def line_up(summary: dict[str, Any]) -> list[dict[str, Any]]:
+    """List what is not begun, in order: each release, its ideas last, then the rest."""
+    features = [
+        feature
+        for status in ("planned", "idea")
+        for feature in summary["features"]
+        if feature["status"] == status
+    ]
+    return sorted(features, key=lambda feature: feature["place"])
+
+
+def missing(summary: dict[str, Any], release: dict[str, Any]) -> list[str]:
+    """List the features that a planned release still waits for."""
+    done = {f["id"] for f in summary["features"] if f["status"] == "done"}
+    return [name for name in release["features"] if name not in done]
+
+
 def suggest(summary: dict[str, Any]) -> str:
     """Return the command that moves the project forward."""
-    planned, ideas = (
-        [feature for feature in summary["features"] if feature["status"] == status]
-        for status in ("planned", "idea")
-    )
-    if first := in_progress(summary) or planned:
-        return first[0]["command"]
+    if active := in_progress(summary):
+        return active[0]["command"]
+    plan = summary["plan"]
+    if plan and plan[0]["features"] and not missing(summary, plan[0]):
+        return f"/azimut release {plan[0]['version']}"
+    if following := summary["next"]:
+        return next(f["command"] for f in summary["features"] if f["id"] == following[0])
     if summary["to_release"]:
         return "/azimut release <x.y>"
-    return ideas[0]["command"] if ideas else "/azimut idea <text>"
+    return next(
+        (f["command"] for f in summary["features"] if f["status"] == "idea"),
+        "/azimut idea <text>",
+    )
 
 
 def waits(feature: dict[str, Any]) -> bool:
@@ -2021,13 +2162,9 @@ def waits(feature: dict[str, Any]) -> bool:
 
 def upcoming(summary: dict[str, Any]) -> str | None:
     """Return the next command in autopilot, if something can move without the user."""
-    by_status = [
-        [feature for feature in summary["features"] if feature["status"] == status]
-        for status in ("planned", "idea")
-    ]
     # a branch left on a delivered feature is a fix the user began: theirs to finish
     active = [f for f in in_progress(summary) if f["status"] == "active"]
-    for feature in (*active, *by_status[0], *by_status[1]):
+    for feature in (*active, *line_up(summary)):
         if not waits(feature):
             return feature["command"]
     return None
@@ -2082,9 +2219,10 @@ def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
             note = f"  {ticked}/{steps}" if steps else ""
             if feature["status"] == "done":
                 note = f"  ({say('built, not merged', 'développée, pas fusionnée')})"
-            if feature["status"] == "planned":
+            if feature["status"] in ("planned", "idea"):
                 ready = say("ready", "prête"), say("to discuss", "à discuter")
-                note = f"  ({ready[0] if feature['ready'] else ready[1]})"
+                prepared = feature["status"] == "planned" and feature["ready"]
+                note = f"  ({ready[0] if prepared else ready[1]})"
             lines.append(f"  {feature['id']:16} {feature['title']}{note}")
             if feature["status"] == "active" and feature["next"]:
                 label = say("next step:", "prochaine étape :")
@@ -2092,8 +2230,20 @@ def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
             if feature["open"]:
                 lines.append(f"    {feature['open']} {say('to decide', 'à décider')}")
 
+    if summary["plan"]:
+        release = summary["plan"][0]
+        size, waited = len(release["features"]), missing(summary, release)
+        count = f"{size - len(waited)}/{size} {say('delivered', 'livrées')}"
+        lines.append(f"\n{say('Next release:', 'Prochaine version :')} {release['version']} · {count}")  # fmt: skip
+        if release["goal"]:
+            lines.append(f"  {release['goal']}")
+        if waited:
+            lines.append(f"  {say('missing:', 'il manque :')} {', '.join(waited)}")
+        elif not size:
+            lines.append(f"  {say('no feature given to it yet', 'aucune feature ne lui est donnée')}")  # fmt: skip
     block(say("In progress", "En cours"), in_progress(summary))
-    block(say("Next", "Ensuite"), planned[:3])
+    by_id = {f["id"]: f for f in summary["features"]}
+    block(say("Next", "Ensuite"), [by_id[name] for name in summary["next"]])
     review = [feature["id"] for feature in summary["features"] if feature["review"]]
     if review:
         lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")

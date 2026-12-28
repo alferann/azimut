@@ -32,6 +32,7 @@ asks_nothing = [
   "antigravity", # one more tool to open a project with; a GEMINI.md already there still works
   "local_roadmap", # nothing to answer: --check and the page tell a project that commits its roadmap, until it converts
   "clean_up", # nothing to answer: only the folders made from now on are concerned
+  "release_plan", # nothing to answer: a project without a [[release]] is as before
 ]
 
 [[choice]]
