@@ -483,6 +483,8 @@ def list_settings(
     for choice in read_toml(CHOICES)["choice"]:
         if "option" not in choice:  # a change to read, nothing to set
             continue
+        if choice["id"] == "architecture" and "architecture" in roadmap:
+            continue  # it has its own panel
         row = {key: choice.get(key) for key in ("title", "unanswered", "optional")}
         if choice["id"] in answers:
             row["value"] = answers[choice["id"]]
@@ -2078,7 +2080,7 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
             else:
                 small["settled"] = date
         tell_unread(rest_of_table + rest, wrong)
-        if small["points"] and not small["settled"]:
+        if small["points"] and not small["settled"] and state != "observed":
             found["open"].append(title)
 
     if not found["drawing"]:
@@ -2119,6 +2121,8 @@ def build(
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
     architecture = None
     if "architecture" in roadmap:
+        # a new project settles it another way, one already drawn has nothing left to answer
+        pending = [choice for choice in pending if choice["id"] != "architecture"]
         architecture, mistakes = read_architecture(home, roadmap["architecture"])
         problems += mistakes
     by_id: dict[str, dict[str, Any]] = {}

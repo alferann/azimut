@@ -1030,6 +1030,7 @@ def check_architecture(repo: Repo) -> None:
     assert read(alone + reasons + "- Only one: the library exists there alone\n")[1] == []
     assert read(alone + "- Chosen: Python\n", '"observed"')[1] == []
     assert read(alone, '"observed"')[1] == ["architecture: observed, but still to settle: Language"]
+    assert read(alone + "- Chosen: Python\n## Small choices\n- Dates in UTC\n", '"observed"')[1] == []
 
     # nothing approved with a choice still open, the list of small ones included
     left = example.replace(chosen, "").replace("- Settled: 2026-12-28\n", "")
@@ -1071,8 +1072,9 @@ def check_architecture_draft(repo: Repo) -> None:
     def following() -> str:
         return ask(Path(__file__).parent, root, "--next").stdout.strip()
 
-    # without the key
+    # without the key, once the offer to draw it is turned down
     write("")
+    (root / "azimut.toml").write_text("architecture = false\n")
     assert build(root)[0]["architecture"] is None
     before = run_progress(repo), following(), build(root)[1]
     assert before[1] == "/azimut start couleurs" and "rchitecture" not in before[0]
@@ -1189,8 +1191,59 @@ def add_news(copy: Path) -> None:
     settled = text.replace('id = "models"', 'id = "models"\noptional = true')
     settled = settled.replace('id = "relay"', 'id = "relay"\noptional = true')
     settled = settled.replace('id = "discuss"', 'id = "discuss"\noptional = true')
+    settled = settled.replace('id = "architecture"', 'id = "architecture"\noptional = true')
     assert settled != text
     file.write_text(settled + NEWS, encoding="utf-8")
+
+
+def check_architecture_later(repo: Repo) -> None:
+    """In a project already there: offered once, never in the way, and a big change stops one feature."""
+    root, folder = repo.root, Path(__file__).parent
+    (root / "roadmap").mkdir()
+
+    def asked(line: str, settings: str = "") -> tuple[bool, bool]:
+        """Tell whether it is still to answer, and whether it is among the settings of the page."""
+        (root / "roadmap.toml").write_text(line + ROADMAP)
+        (root / "azimut.toml").write_text(settings)
+        data = build(root)[0]
+        said = "Draw it" in run_progress(repo)
+        assert said == any(choice["id"] == "architecture" for choice in data["pending"])
+        return said, any(row["title"][0] == "Architecture" for row in data["choices"])
+
+    assert asked("") == (True, True)
+    assert asked("", "architecture = false\n") == (False, True)
+    # a new project, or one already drawn: the question would change nothing
+    for state in ("draft", "observed", "approved"):
+        assert asked(f'architecture = "{state}"\n') == (False, False), state
+
+    # the option comes back beside the one the project runs on, then replaces it: nothing is ever open for the others
+    (root / "roadmap.toml").write_text('architecture = "approved"\n' + ROADMAP)
+    sheet, example = root / "roadmap/architecture.md", read_example()
+    back = example.replace("- Recommended: SQLite", "- Recommended: Postgres")
+    older = "- Before: SQLite, 2026-12-28: a second machine writes\n- Chosen: Postgres, 2027-03-01"
+    for text, chosen in ((back, "SQLite"), (back.replace("- Chosen: SQLite, 2026-12-28", older), "Postgres")):
+        sheet.write_text(text)
+        data, problems = build(root)
+        assert data["architecture"]["choices"][0]["chosen"] == chosen and not data["architecture"]["open"]
+        assert not [p for p in problems if p.startswith("architecture")], problems
+
+    texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "autopilot.md", "architecture.md", "choices.md")}
+    main, shape = texts["SKILL.md"], texts["architecture.md"]
+    big = main.split("**A big change** :")[1].split("\n")[0]
+    for word in ("database", "hosting", "framework", "log in", "paid service", "receives data", "in every project", "before any code", "park the feature"):
+        assert word in big, word
+    assert "no big change left to settle" in main.split("**Start** :")[1].split("\n")[0]
+    assert "a big change" in texts["autopilot.md"].split("6. **Park**")[1].split("\n")[0]
+    assert "`architecture` aside" in texts["autopilot.md"], "nobody is there to read it"
+    for name in ("builder", "improver"):  # they do not read the method
+        agent = (folder / f"../../agents/{name}.md").read_text(encoding="utf-8")
+        assert re.search(r"database, .*framework,\s.*way to log in", agent), name
+    # what the project runs on stays until the answer; without the file, the sheet holds the table
+    change, code = shape.split("## A big change\n")[1].split("## From the code\n")
+    assert "`Chosen` stays" in change and "No `roadmap/architecture.md`" in change and "`Before`" in change
+    assert "Nothing changes in the code" in code and "Ask once" in code
+    convert = (folder / "../convert/SKILL.md").read_text(encoding="utf-8")
+    assert convert.index("Merge into `dev`") < convert.index("ask the choice `architecture`")
 
 
 def check_choices(repo: Repo) -> None:
@@ -1220,11 +1273,11 @@ def check_choices(repo: Repo) -> None:
     repo.commit("chore: start")
     repo.git("checkout", "-b", "dev")
     run("--hook")
-    # what is shipped: the models, the relay and the discussion to choose, and every text in both languages
-    assert pending() == ["models", "relay", "discuss"]
+    # what is shipped: the models, the relay, the discussion and the architecture to choose, and every text in both languages
+    assert pending() == ["models", "relay", "discuss", "architecture"]
     assert run("--check") == (
         "New in Azimut: Models (/azimut choices)\nNew in Azimut: Relay (/azimut choices)\n"
-        "New in Azimut: Model in the discussion (/azimut choices)\n"
+        "New in Azimut: Model in the discussion (/azimut choices)\nNew in Azimut: Architecture (/azimut choices)\n"
     )
     shipped = tomllib.loads((folder / "choices.toml").read_text(encoding="utf-8"))
     for choice in shipped["choice"]:
@@ -1240,7 +1293,7 @@ def check_choices(repo: Repo) -> None:
     ids = [choice["id"] for choice in shipped["choice"]]
     assert "autopilot" in ids and len(set(ids)) == len(ids), ids
 
-    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\n')
+    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\narchitecture = false\n')
     before = run("--progress")
     assert "New in Azimut" not in before and run("--check") == ""
     file.unlink()
@@ -1254,7 +1307,7 @@ def check_choices(repo: Repo) -> None:
     }
     assert "option" not in moved, "nothing to answer but seen"
     # on the page, every setting without a single file, and not what is only to read
-    assert list(listed()) == ["Autopilot", "Models", "Relay", "Model in the discussion", "Who does what"]  # fmt: skip
+    assert list(listed()) == ["Autopilot", "Models", "Relay", "Model in the discussion", "Architecture", "Who does what"]  # fmt: skip
     assert not any("value" in row for row in listed().values())
     assert run("--check") == (
         "New in Azimut: Who does what (/azimut choices)\n"
@@ -1267,7 +1320,7 @@ def check_choices(repo: Repo) -> None:
         "  moved            The page moved\n    It is elsewhere.\n"
         "  to settle: /azimut choices\n"
     )
-    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\n')
+    file.write_text('models = "session"\nrelay = []\ndiscuss = "off"\narchitecture = false\n')
     text = run("--progress")
     file.unlink()
     assert news in text and text.replace(news, "") == before, text
@@ -1809,7 +1862,7 @@ def check_models(repo: Repo) -> None:
 
     def given(text: str) -> tuple[dict[str, str], str]:
         """Return the model of each role and what --check says."""
-        file.write_text('relay = []\ndiscuss = "off"\n' + text + "\n", encoding="utf-8")
+        file.write_text('relay = []\ndiscuss = "off"\narchitecture = false\n' + text + "\n", encoding="utf-8")
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr) and not checked.stdout, checked  # fmt: skip
         return json.loads(read.stdout)["settings"]["models"], checked.stderr
@@ -1865,7 +1918,7 @@ def check_relay(repo: Repo) -> None:
 
     def given(text: str) -> tuple[object, str]:
         """Return the relay as Claude reads it, and what --check says."""
-        file.write_text('models = "session"\ndiscuss = "off"\n' + text + "\n", encoding="utf-8")  # fmt: skip
+        file.write_text('models = "session"\ndiscuss = "off"\narchitecture = false\n' + text + "\n", encoding="utf-8")  # fmt: skip
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr), checked
         return json.loads(read.stdout)["settings"].get("relay"), checked.stdout + checked.stderr
@@ -1922,7 +1975,7 @@ def check_discuss(repo: Repo) -> None:
 
     def given(text: str) -> tuple[object, str]:
         """Return the model of the discussion as Claude reads it, and what --check says."""
-        file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
+        file.write_text('models = "session"\narchitecture = false\n' + text + "\n", encoding="utf-8")
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert checked.returncode == bool(checked.stderr), checked
         return json.loads(read.stdout)["settings"]["discuss"], checked.stdout + checked.stderr  # fmt: skip
@@ -1979,7 +2032,7 @@ def check_discuss_odd_relay(repo: Repo) -> None:
 
     def given(text: str) -> tuple[object, str]:
         """Return the model of the discussion as Claude reads it, and what --check says."""
-        file.write_text('models = "session"\n' + text + "\n", encoding="utf-8")
+        file.write_text('models = "session"\narchitecture = false\n' + text + "\n", encoding="utf-8")
         checked, read = ask(folder, root, "--check"), ask(folder, root, "--json")
         assert not read.returncode, read.stderr
         return json.loads(read.stdout)["settings"]["discuss"], checked.stdout + checked.stderr  # fmt: skip
@@ -2019,11 +2072,12 @@ def check_other(repo: Repo) -> None:
 
     def given(text: str, harness: str) -> dict[str, object]:
         """Return the settings as a session of this harness reads them."""
-        file.write_text(text + "\n", encoding="utf-8")
+        file.write_text("architecture = false\n" + text + "\n", encoding="utf-8")
         checked = ask(folder, root, "--check", "--harness", harness)
         assert not checked.stderr and not checked.returncode, checked
         read = json.loads(ask(folder, root, "--json", "--harness", harness).stdout)
         assert not read["pending"], "answered, so not asked again"
+        assert read["settings"].pop("architecture") is False
         return read["settings"]
 
     every = (
@@ -3554,7 +3608,7 @@ def check_codex_page(repo: Repo) -> None:
 def check_improve(repo: Repo) -> None:
     """The critic of a delivered feature works in a copy: the project stays as it was."""
     folder = Path(__file__).parent
-    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    text = (folder / "improve.md").read_text(encoding="utf-8")
     (critic,) = re.findall(r"^2\. \*\*Critic\*\*(?:.*\n)*?(?=3\. )", text, re.M)
     told = re.findall(r"`azimut\.py (.*?)`", critic)
     assert told == ['--save "critique <id>"', "--clone <id>", "--clean <id>", "--since <save>"], told
@@ -5160,6 +5214,7 @@ if __name__ == "__main__":
         check_architecture,
         check_architecture_draft,
         check_new_project,
+        check_architecture_later,
         check_choices,
         check_older_projects,
         check_command_list,

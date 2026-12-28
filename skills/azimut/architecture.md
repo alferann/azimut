@@ -10,9 +10,9 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
 
 - `"draft"` : nothing is built. The hook refuses every `feat` and `fix`, `--next` stops there and `--progress` says what is left to settle.
 - `"approved"` : the user has read the whole and said yes. **Only that yes writes it, never you by yourself**, in autopilot neither: a yes to one choice, or to go on, is not one.
-- `"observed"` : drawn from the code of a project already there. It refuses nothing.
+- `"observed"` : drawn from the code of a project already there (*From the code*). It refuses nothing.
 
-Without this key, nothing is asked of the project and nothing changes for it. With it, no feature can have `architecture` as its id.
+Without this key, the project is as before, but for *A big change*. With it, no feature can have `architecture` as its id.
 
 ## The file
 
@@ -60,7 +60,7 @@ Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Fol
 - **Recommended**, **Chosen** : the name of an option, as in the table. `Chosen` is written when the user has settled that choice, with the date. Without it, the choice is still open. `Settled` does the same for all the small ones.
 - **Objection** : the model that made it, by the name its tool gives (*Models*), then its `Answer` on the next line.
 - **Before** : settled again, a choice keeps the older one, `- Before: Postgres, 2026-11-02: the second machine never came`, with the date it had been chosen and why it changed.
-- **Observed** : the table can have a single option, what the code uses, named by `Chosen`; the date, `Recommended`, `Why here` and `Would change it` are not required.
+- **Observed** : the table can have a single option, what the code uses, named by `Chosen`; the date, `Recommended`, `Why here`, `Would change it` and `Settled` are not required.
 
 In French: `Schéma`, `Petits choix`, `Relectures` ; `Pour`, `Contre`, `Coût par mois` (`inconnu`), `Dépend de`, `Pour en sortir` ; `Source`, `Recommandé`, `Pourquoi ici`, `Changerait la réponse`, `Une seule option`, `Objection`, `Réponse`, `Choisi`, `Avant`, `Réglés`.
 
@@ -76,3 +76,25 @@ Stopped halfway, it goes on at the first thing missing: what is `Chosen` stays. 
 3. **One by one** : open the page, then with AskUserQuestion one choice at a time, the hardest to undo first: the recommended option first, each with what it changes and costs, and the objection if there is one. An option the user brings is searched and gets its column. Then the small ones, in one list and one question. That tool missing or in error: the same in the chat, ending your turn at each choice.
 4. **The whole** : show the drawing, what was chosen for each, what it costs a month in all, what depends on whom, and what is still `unknown`. Ask for the yes, alone in its question. A no: the choices they name lose their `Chosen` and are settled again, the others stay, then the whole again.
    Yes: `architecture = "approved"`, the roadmap put right if a choice changed it, `--save`, `--check`. For a new project, the skeleton comes next (step 6 of `azimut:new`).
+
+## A big change
+
+What counts as one is in *How much process*. Only that choice comes back: the others stay settled, `architecture` in `roadmap.toml` does not move, and only the feature that brings it waits, with the question as one point of its `To decide`. In autopilot, stop at that point, with the option you recommend: the feature is parked.
+
+1. **Write it** in `roadmap/architecture.md` : a column for each new option in the table of that choice, whose `To leave it` says, for the present one, what moves (code, data). `Recommended`, `Why here` and `Would change it` are put right. `Chosen` stays: the project runs on it until the user answers. A choice that is not there yet gets its section, whose first option is to do without.
+   No `roadmap/architecture.md` : the same table and the same lines in the `Decisions` of the sheet. The file is not created for that, and nothing else is asked.
+2. **The opponent**, on this choice alone, as in 2 of *From the draft to the yes*, even if a critic has read the sheet. Its line goes in `Reviews` of the file that has the table.
+3. **Ask**, alone in its question, with the page open on the table: what each option changes and costs, the objection. Keeping what is there is always one of them.
+4. **Write the answer** : `Chosen` with its date, and `Before` for the older one (without a date, the day it came into git). Kept as it was, `Chosen` does not move, and the feature does without or goes back to `idea`. In the sheet, one line in `Decisions`, ending with `(answered by the user)`, and the point leaves `To decide`. Then `--save`, `--check`. `AGENTS.md` changes with the code.
+
+## From the code
+
+`/azimut architecture`. The file exists: open the page, and say in a few lines the drawing, each choice and what is still open. A draft then goes on with *From the draft to the yes*, a choice the user wants to change with *A big change*.
+
+Otherwise, draw it from what the project does today. Nothing changes in the code, and nothing waits for it.
+
+1. **Read** the code, its configuration and how it is deployed, not only what a README says of them. Large project: one reader per part.
+2. **Write** `roadmap/architecture.md` as **Observed** says, then `architecture = "observed"` in `roadmap.toml`. `Against` holds the weak point, in plain words: what would happen to the user, and when ("two phones that write at once lose an entry"), only if the code shows it.
+   A feature whose id is `architecture` has that file as its sheet: ask for another id first, the old one going in its `scopes`.
+3. **Say it** : `azimut.py --save "architecture"`, `--check`, the page open, then the weak points that matter most, three at most, and what is `unknown`.
+4. **Ask once** which of them become a feature. Each one wanted is an `idea`, in its part. No answer, or in autopilot: none, they stay in the file.

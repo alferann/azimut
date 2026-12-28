@@ -132,3 +132,23 @@ changes = ["The same, read deeper: a few minutes more and more tokens for each s
 value = "off"
 label = ["Stay as before", "Rester comme avant"]
 changes = ["No other model in the discussion; the relay still takes each feature further once it is built.", "Pas d'autre modèle dans la discussion ; le relais reprend toujours chaque feature une fois développée."]
+
+# Not asked of a project whose roadmap.toml has an "architecture": a new one, or one already drawn. So "draw it" is
+# settled by the drawing, and needs no answer in azimut.toml.
+[[choice]]
+id = "architecture"
+feature = "architecture_first"
+title = ["Architecture", "Architecture"]
+question = ["Draw the architecture of this project from its code?", "Dessiner l'architecture de ce projet à partir de son code ?"]
+unanswered = ["Nothing is drawn. Only a big change (another database, a paid service) now waits for your yes.", "Rien n'est dessiné. Seul un grand changement (une autre base de données, un service payant) attend maintenant ton oui."]
+
+[[choice.option]]
+recommended = true
+value = true
+label = ["Draw it", "La dessiner"]
+changes = ["The page shows how the project holds together, what it depends on and its weak points. The code does not change, and nothing waits for it.", "La page montre comment le projet tient, de quoi il dépend et ses points faibles. Le code ne change pas, et rien ne l'attend."]
+
+[[choice.option]]
+value = false
+label = ["Stay as before", "Rester comme avant"]
+changes = ["Nothing is drawn, and it is not asked again. /azimut architecture draws it later.", "Rien n'est dessiné, et la question ne revient pas. /azimut architecture la dessine plus tard."]

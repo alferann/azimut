@@ -54,19 +54,20 @@ paseo plugin update azimut
 | --- | --- |
 | `/azimut` | Opens the project's page and says what is active, next and to review |
 | `/azimut:progress` | Says where you are in a few lines and gives the next command, without opening a page |
+| `/azimut architecture` | Shows the choices that shape the project: what else was possible, the cost, the weak points. Draws them from the code if they were never written |
 | `/azimut all` | Opens the page of all your projects |
 | `/azimut idea <text>` | Notes an idea |
 | `/azimut lang <en\|fr>` | Sets the language of the interface |
 | `/azimut theme <neon\|graphite>` | Sets the look of the pages |
 | `/azimut start <feature>` | Builds a feature step by step, tries it, reviews it and merges it into `dev` |
 | `/azimut auto [feature]` | The same without asking you anything, then goes on with the next features |
-| `/azimut auto <description>` | Where there is no project yet: creates it and builds its first version alone |
+| `/azimut auto <description>` | Where there is no project yet: creates it, settles its architecture with you in one discussion, then builds its first version alone |
 | `/azimut autopilot <on\|off>` | Makes that the rule on this machine |
 | `/azimut choices` | Settles what an update of Azimut leaves you to choose for this project, and shows or changes its settings |
 | `/azimut deliver <feature>`, `release <x.y>` | Delivers a feature already built, then a version, through git |
 | `/azimut improve <feature>` | A critic suggests changes to a delivered feature. You pick what to build. Autopilot builds the recommendations |
 | `/azimut:discuss <feature>` | Digs into a feature before it is built, and brings ideas you had not thought of |
-| `/azimut:new` | Starts a project from nothing |
+| `/azimut:new` | Starts a project from nothing, its architecture settled with you before any code |
 | `/azimut:convert` | Moves an existing project onto the method, with or without GSD planning files, or takes a roadmap already committed out of git |
 
 No need to remember the name of a feature: a few words are enough, and its sheet shows the command to copy.
@@ -74,12 +75,20 @@ No need to remember the name of a feature: a few words are enough, and its sheet
 Each cycle (a feature discussed or delivered, a version released) ends the same way: Claude checks that everything is written and committed, tells you to `/clear`, and gives the
 next command. `/azimut:progress` then picks the work up where it stopped, from the files alone.
 
+## The architecture first
+
+A new project has no code before you have seen its whole architecture and said yes to it. The page shows a drawing, then a table for each choice that shapes the project (language, storage, hosting, login, outside services): the options side by side, for, against, cost a month with its source, what it depends on, how hard it is to leave. Another model attacks it first, and its serious objections are shown with their answers. You settle the choices one by one, then the whole; until then, a hook refuses the code.
+
+Later, a feature that brings another database, a paid service, or another way to log in stops until you have settled that choice, in every project. The others stay as they are. In autopilot, that feature waits for you and the next one goes on.
+
+**In a project already there**, `/azimut architecture` draws it from the code, with its weak points in plain words. It changes nothing in the code and blocks nothing: a weak point becomes a feature only if you want it.
+
 ## Autopilot
 
 `/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, one planned release after the other, discusses with itself the ones that are not ready, and leaves
 you a question in the sheet when it really needs you, before going on with the next one. It merges into `dev` and pushes `dev`, nothing else: `main`, tags and deployments wait for you.
 
-**From a description to an MVP.** `/azimut auto a shopping list sorted by aisle` creates the project, chooses its base, draws the smallest roadmap that makes the description true, and builds it. What goes beyond is listed, not built.
+**From a description to an MVP.** `/azimut auto a shopping list sorted by aisle` creates the project and draws the smallest roadmap that makes the description true, then stops once, for one short discussion: the choices that shape the project, its releases, and your yes to the whole. After it, everything is built without another question. What goes beyond is listed, not built.
 
 When you come back, `/azimut:progress` takes you through it one feature at a time: what it does, what was decided without you and why, what was set aside, and you keep, change or drop. The same command goes on after an interruption.
 
@@ -159,10 +168,11 @@ In the sidebar, each workspace shows where its feature stands: `2/5` steps, or a
 These files stay on your disk. Git ignores them, so that a repository, even one made public later, never shows your plans.
 
 ```text
-roadmap.toml          the parts of the project and its features, in order
-roadmap/<id>.md       the sheet of a feature
-roadmap/<id>.webp     its picture, if it has one
-azimut.toml           how Azimut works on this project, if you chose something
+roadmap.toml              the parts of the project and its features, in order
+roadmap/<id>.md           the sheet of a feature
+roadmap/<id>.webp         its picture, if it has one
+roadmap/architecture.md   the choices that shape the project, if they were drawn
+azimut.toml               how Azimut works on this project, if you chose something
 ```
 
 ```toml

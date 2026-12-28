@@ -48,6 +48,9 @@ nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); 
   #architecture tbody th { width: auto; padding-block: 2px; font-size: 13px; }
   #architecture tbody td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; padding: 2px 0; }
   #architecture tbody td::before { content: attr(data-option); font-weight: 600; }
+  /* one option alone, as in a project drawn from its code: its name once, at the top */
+  #architecture tbody td:nth-child(2):last-child { display: block; }
+  #architecture tbody td:nth-child(2):last-child::before { content: none; }
 }
 
 /* Overview: the releases to come */
@@ -510,7 +513,7 @@ if (data.architecture) {
   panel.append(...shaping.map((choice) => part(choice.title, badge(choice.chosen, choice.date), ...(choice.options.length ? [table(choice)] : []),
     ...told([say("Only one option", "Une seule option"), choice.only]), ...told([say("Why here", "Pourquoi ici"), choice.why], [say("Would change it", "Changerait la réponse"), choice.change]),
     ...against(choice.objections), ...choice.before.flatMap(({ name, date, why }) => told([say("Before", "Avant"), `${name}, ${show(date)}${say(":", " :")} ${why}`])))));
-  if (small.points.length) panel.append(part(say("Small choices", "Petits choix"), badge(small.settled, small.settled), inline(el("p", "", { className: "muted" }), small.points.join(" · "))));
+  if (small.points.length) panel.append(part(say("Small choices", "Petits choix"), badge(small.settled || state === "observed", small.settled), inline(el("p", "", { className: "muted" }), small.points.join(" · "))));
   const read = told([say("Read by", "Relue par"), readings.map((p) => p.model ? `${p.model}, ${broughtBy([p])[0]}` : p.line).join(say("; ", " ; "))]);
   if (read.length) panel.append(el("div", "", {}, ...read));
 }
