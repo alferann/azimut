@@ -849,6 +849,55 @@ def check_plan(repo: Repo) -> None:
     assert data["command"] == upcoming(summarize(data)) == "/azimut:discuss free"
 
 
+def check_plan_life(repo: Repo) -> None:
+    """A release from its first feature to its tag, written 0.1 without the v."""
+    ignore_roadmap(repo)
+    repo.git("checkout", "-b", "dev")
+
+    def read(*features: tuple[str, str, str]) -> tuple[dict, list[str]]:
+        (repo.root / "roadmap.toml").write_text(
+            '[[release]]\nversion = "0.1"\ngoal = "One album."\n'
+            '[[release]]\nversion = "0.2"\ngoal = "Everyone adds."\n'
+            + "".join(
+                f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+                f'delivered = 2026-01-02\nrelease = "{release}"\n'
+                for name, status, release in features
+            )
+        )  # fmt: skip
+        data, problems = build(repo.root)
+        return summarize(data), [p for p in problems if "release" in p]
+
+    def commands(summary: dict) -> tuple[str, str | None]:
+        return suggest(summary), upcoming(summary)
+
+    # what is in progress goes first, whatever its release and even if 0.1 is complete
+    for status in ("planned", "done"):
+        summary, _ = read(("login", status, "0.1"), ("share", "active", "0.2"))
+        assert commands(summary) == ("/azimut start share",) * 2, (status, commands(summary))
+
+    # the last one missing is moved to 0.2: 0.1 can go out, with a tag on main only
+    summary, _ = read(("album", "done", "0.1"), ("login", "planned", "0.1"))
+    assert commands(summary) == ("/azimut:discuss login",) * 2
+    features = ("album", "done", "0.1"), ("login", "planned", "0.2")
+    repo.commit("feat(album): on dev")
+    repo.git("tag", "0.1")
+    summary, problems = read(*features)
+    assert [r["version"] for r in summary["plan"]] == ["0.1", "0.2"], "a tag on dev is not out"
+    assert commands(summary) == ("/azimut release 0.1", "/azimut:discuss login")
+
+    # main as a clone has it, on origin only, and a branch with the name of the tag
+    repo.git("branch", "-D", "main")
+    repo.git("branch", "0.1")
+    repo.git("update-ref", "refs/remotes/origin/main", "dev")
+    summary, problems = read(*features)
+    assert [r["version"] for r in summary["plan"]] == ["0.2"], summary["plan"]
+    assert summary["version"] == "0.1" and not problems, (summary["version"], problems)
+    assert commands(summary) == ("/azimut:discuss login",) * 2
+
+    # a delivered feature is reported too when its release was never planned
+    assert read(("album", "done", "0.7"))[1] == ["album: release 0.7 does not exist"]
+
+
 NEWS = """
 [[choice]]
 id = "team"
@@ -4847,6 +4896,7 @@ if __name__ == "__main__":
         check_commands,
         check_autopilot,
         check_plan,
+        check_plan_life,
         check_choices,
         check_older_projects,
         check_command_list,
