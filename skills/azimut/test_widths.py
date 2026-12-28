@@ -104,7 +104,8 @@ BROUGHT = [
 
 # The releases to come in English: each one, then what has none
 PLAN = [
-    f"next release: 2.0|2.0|1 of 3 delivered|{LONG}|✓ Vue du mois|● {WORD}|{LONG}",
+    "next release: 1.9|1.9|0 of 1 delivered|Share a day.|Day link",
+    f"2.0|1 of 3|{LONG}|✓ Vue du mois|● {WORD}|{LONG}",
     f"{WORD}|no feature yet|{TRAP}",
     "Without a release: 1 feature to build, 9 ideas",
 ]
@@ -168,6 +169,7 @@ async function probe() {
   for (const [look, html] of Object.entries(gathered)) for (const width of widths) {
     const node = await frame(html, width), doc = node.contentDocument, at = `${look} ${width}${touch ? " touch" : ""} all projects`;
     if (doc.querySelectorAll("#rows a").length !== 3) bad.add(`${at}: ${doc.querySelectorAll("#rows a").length} projects`);
+    if (!doc.querySelector("#rows a > div:nth-child(4) .task")?.textContent.includes("Day link")) bad.add(`${at}: next skips the idea of 1.9`);
     measure(doc, at);
     if ([...doc.querySelectorAll("#rows .cells i")].some((cell) => cell.getBoundingClientRect().width < 1)) bad.add(`${at}: a part of the progress cannot be seen`);
     doc.getElementById("help").click();
@@ -206,7 +208,9 @@ async function probe() {
     if (told !== plan.join("|")) bad.add(`the releases to come: ${told}`);
     await frames(doc);
     if (window.trapped || panel.querySelector("img")) bad.add("the releases to come: what they say was run");
-    panel.querySelector(".what button").click();
+    const next = doc.querySelector("#now > div:nth-child(2) .task")?.textContent;
+    if (!next?.includes("Day link") || !next.includes("to discuss")) bad.add(`next skips the idea of 1.9: ${next}`);
+    panel.querySelectorAll(".what button")[1].click();
     if (doc.getElementById("heading").textContent !== "Vue du mois") bad.add("the releases to come: a feature does not open its sheet");
     node.remove();
     const none = await frame(answers[0][1].replace(/"plan": \\[.*?\\], "to_release"/, '"plan": [], "to_release"'), 390);
@@ -345,6 +349,7 @@ def example(repo: Repo) -> dict[str, object]:
         ("export", "Export", "planned", f'parent = "{WORD}"'),
         ("import", LONG, "planned", 'release = "2.0"'),
         ("partage", "Partage", "idea", ""),
+        ("day_link", "Day link", "idea", 'release = "1.9"'),
         ("vieille", "Ancienne", "retired", ""),
         *((f"idee_{n}", f"Idée {n}", "idea", "") for n in range(8)),
     ]  # fmt: skip
@@ -356,7 +361,7 @@ def example(repo: Repo) -> dict[str, object]:
         area = list(areas)[i > 3]
         text += f'[[feature]]\nid = "{name}"\ntitle = "{title}"\narea = "{area}"\n'
         text += f'status = "{status}"\ngoal = "{LONG}, {LONG}."\n{more}\n'
-    for version, goal in (("2.0", LONG), (WORD, TRAP)):
+    for version, goal in (("1.9", "Share a day."), ("2.0", LONG), (WORD, TRAP)):
         text += f"[[release]]\nversion = '{version}'\ngoal = '{goal}'\n"
     (repo.root / "roadmap.toml").write_text(text)
     sheets = repo.root / "roadmap"

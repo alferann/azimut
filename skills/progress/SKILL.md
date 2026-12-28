@@ -15,7 +15,7 @@ In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity
    now, one feature at a time: *Review*, under *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`. Never as one long list.
 4. **New in Azimut** in the output: what this project has not settled. Say each one with the lines under it and the command that settles them; until then, a choice changes nothing.
    A line says that the Azimut tab of Paseo is behind: pass it on with its command, which the user runs.
-5. Answer in the user's language, ten lines at most : what was just done, what is in progress and its next step, what waits for a decision from them, what git needs
+5. Answer in the user's language, ten lines at most : what was just done, the next release if planned (version, goal, what is missing), what is in progress and its next step, what waits for a decision from them, what git needs
    (not committed, not pushed, to release, lines starting with `!`).
 6. End with the next command, the one the script suggests unless what you read says otherwise, and offer to go on with it now. When `git check-ignore roadmap.toml` prints nothing on `dev` or a work branch, the project still commits its roadmap: `/azimut:convert` comes first.
 

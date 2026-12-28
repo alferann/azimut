@@ -749,7 +749,12 @@ def check_plan(repo: Repo) -> None:
         "\nNext release: 0.1 · 1/3 delivered\n  One </script> album.\n  missing: view, login\n"
     ) in text, text
     assert "\nNext\n  login" in text, text
+    assert data["next"] == ["login", "view", "later"]
+    following = text.split("\nNext\n")[1].split("\n\n")[0].splitlines()
+    assert [line.split()[0] for line in following] == data["next"]
     skills = Path(__file__).parents[1]
+    answer = (skills / "progress/SKILL.md").read_text().partition("5. Answer")[2]
+    assert all(word in answer for word in ("next release", "goal", "missing"))
     # A discussion saves the assignment too. A release saves moves even if the user waits.
     discuss = (skills / "discuss/SKILL.md").read_text()
     assert discuss.index("which one it joins") < discuss.index('--save "discuss <id>"')
@@ -770,6 +775,12 @@ def check_plan(repo: Repo) -> None:
             data = read(two, *features)[0]
     for sheet in sheets.iterdir():
         sheet.unlink()
+
+    # An idea promised for 0.1 comes before work planned for 0.2, even with no other work in 0.1.
+    data, _ = read(two, ("later", "planned", second), ("view", "idea", first), ("free", "idea", ""))
+    assert data["next"] == ["view", "later"]
+    assert data["command"] == upcoming(summarize(data)) == "/azimut:discuss view"
+    assert "\nNext\n  view" in run_progress(repo)
 
     # complete: the user is told to release, the autopilot goes on
     data, _ = read(two, ("over", "done", first), ("later", "planned", second))
@@ -831,6 +842,7 @@ def check_plan(repo: Repo) -> None:
     # a project that plans none is as before: its order, its lines, its next command
     data, problems = read("", *(feature[:2] + ("",) for feature in features))
     assert data["plan"] == [] and not problems
+    assert data["next"] == ["free", "later", "login"]
     assert summarize(data)["version"] == "v0.1-checked"  # without a plan, as before
     assert [f["id"] for f in data["features"]] == [name for name, *_ in features]
     assert "release:" not in run_progress(repo)

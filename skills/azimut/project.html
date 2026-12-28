@@ -359,7 +359,7 @@ const column = (title, list, empty) => $("now").append(
   el("div", "", {}, el("h3", title, { className: "muted" }), ...(list.length ? list : [el("p", empty, { className: "muted" })])));
 const building = data.features.filter((f) => f.status === "active" || (f.status === "done" && f.unmerged.length));
 column(STATE.active, building.map((f) => task(f, f.status === "done" ? say("not merged", "pas fusionnée") : f.steps[1] ? `${f.steps[0]}/${f.steps[1]}` : "", f.next ? `${say("Next step:", "Prochaine étape :")} ${f.next}` : f.goal)), say("Nothing in progress.", "Rien en cours."));
-column(say("Next", "Ensuite"), inOrder("planned").slice(0, 3).map((f) => task(f, f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
+column(say("Next", "Ensuite"), data.next.map((id) => all.get(id)).map((f) => task(f, f.status === "planned" && f.ready ? say("ready", "prête") : say("to discuss", "à discuter"), f.goal)), say("Nothing planned.", "Rien de prévu."));
 column(say("To review", "À revoir"), features.filter((f) => f.points.length).map((f) => task(f, plural(f.points.length, "point"), f.points[0])), say("Nothing to review.", "Rien à revoir."));
 
 // Overview: parts. Every part has the same shape, whatever it holds.

@@ -2027,6 +2027,11 @@ def build(
         "last": max((commit["date"] for commit in history["commits"]), default=None),
         "problems": problems,
     }
+    # Both pages and --progress show the same three, including ideas promised for a release.
+    data["next"] = [
+        f["id"] for f in line_up(data)
+        if f["status"] == "planned" or f["place"] < len(plan)
+    ][:3]
     data["command"] = suggest(data)
     say = speak(data["lang"])
     return data, [say(*problem) for problem in problems]
@@ -2071,7 +2076,7 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "alone", "ready", "here", "unmerged", "command", "place")  # fmt: skip
     copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "plan",
-              "to_release", "unpushed", "uncommitted", "branch", "last", "command")  # fmt: skip
+              "to_release", "unpushed", "uncommitted", "branch", "last", "next", "command")  # fmt: skip
     say = speak(data["lang"])
     return {
         **{key: data[key] for key in copied},
@@ -2136,15 +2141,17 @@ def suggest(summary: dict[str, Any]) -> str:
     """Return the command that moves the project forward."""
     if active := in_progress(summary):
         return active[0]["command"]
-    plan, following = summary["plan"], line_up(summary)
+    plan = summary["plan"]
     if plan and plan[0]["features"] and not missing(summary, plan[0]):
         return f"/azimut release {plan[0]['version']}"
-    # an idea comes before a release only when it is planned for one
-    if following and (following[0]["status"] == "planned" or following[0]["place"] < len(plan)):  # fmt: skip
-        return following[0]["command"]
+    if following := summary["next"]:
+        return next(f["command"] for f in summary["features"] if f["id"] == following[0])
     if summary["to_release"]:
         return "/azimut release <x.y>"
-    return following[0]["command"] if following else "/azimut idea <text>"
+    return next(
+        (f["command"] for f in summary["features"] if f["status"] == "idea"),
+        "/azimut idea <text>",
+    )
 
 
 def waits(feature: dict[str, Any]) -> bool:
@@ -2212,9 +2219,10 @@ def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
             note = f"  {ticked}/{steps}" if steps else ""
             if feature["status"] == "done":
                 note = f"  ({say('built, not merged', 'développée, pas fusionnée')})"
-            if feature["status"] == "planned":
+            if feature["status"] in ("planned", "idea"):
                 ready = say("ready", "prête"), say("to discuss", "à discuter")
-                note = f"  ({ready[0] if feature['ready'] else ready[1]})"
+                prepared = feature["status"] == "planned" and feature["ready"]
+                note = f"  ({ready[0] if prepared else ready[1]})"
             lines.append(f"  {feature['id']:16} {feature['title']}{note}")
             if feature["status"] == "active" and feature["next"]:
                 label = say("next step:", "prochaine étape :")
@@ -2234,7 +2242,8 @@ def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
         elif not size:
             lines.append(f"  {say('no feature given to it yet', 'aucune feature ne lui est donnée')}")  # fmt: skip
     block(say("In progress", "En cours"), in_progress(summary))
-    block(say("Next", "Ensuite"), planned[:3])
+    by_id = {f["id"]: f for f in summary["features"]}
+    block(say("Next", "Ensuite"), [by_id[name] for name in summary["next"]])
     review = [feature["id"] for feature in summary["features"] if feature["review"]]
     if review:
         lines.append(f"\n{say('To review:', 'À revoir :')} {', '.join(review)}")
