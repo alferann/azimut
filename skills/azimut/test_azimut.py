@@ -1013,6 +1013,9 @@ def check_architecture(repo: Repo) -> None:
         (source, source + "- Source (Oracle): https://example.com, 2026-12-28\n", "Storage: not read, unknown or written twice: Source (Oracle)"),
         ("| 0 € |", "| 0 € up to 500 MB |", "Storage: cost of SQLite: give its source and the date"),
         ("| 0 € |", "| 0 € for one user |", "Storage: cost of SQLite: give its source and the date"),
+        (source, source.replace("https://example.com/pricing", "from memory"), "Storage: cost of Postgres: give its source and the date"),
+        (source, source.replace("2026-12-28", "2999-12-28"), "Storage: cost of Postgres: give its source and the date"),
+        ("unknown: price not found", "unknown, about 4 €", "Storage: cost of Hosted service: give its source and the date"),
         ("| 0 € |", "| cheap |", "Storage: cost of SQLite: write a number, or unknown"),
         ("- Recommended: SQLite\n", "", "Storage: missing: Recommended"),
         ("- Recommended: SQLite\n", "- Recommended: MySQL\n", "Storage: Recommended: MySQL is not in the table"),
@@ -1062,6 +1065,24 @@ def check_architecture(repo: Repo) -> None:
     assert problems == ["Small choices: settled without its date"], problems
     found, problems = read(example.replace("Settled: ", "Settled: waiting until "))
     assert problems and found["open"] == ["Small choices"], (found, problems)
+
+    # from someone else: a long line does not hold --all, nothing is obeyed by a terminal, no link is followed
+    began = time.monotonic()
+    for old, new in (("## Small", f"- a{' ' * 40_000}b\n\n## Small"), ("## Small", f"- a{'*' * 40_000}b\n\n## Small"), ("## Small", f"- Source ({')' * 40_000}\n\n## Small"),
+                     ("Browser", f"a{' ' * 40_000}b"), ("Browser", "(" * 40_000), ("# Arch", "<!--" * 20_000 + "\n# Arch")):  # fmt: skip
+        sheet.write_text(example.replace(old, new, 1))
+        read_architecture(root, "draft")
+    assert time.monotonic() - began < 5
+    found, problems = read(example.replace("## Storage", "## \x1b]0;x\x07\x1b[2KStorage").replace(chosen, ""))
+    assert found["open"] == ["]0;x[2KStorage"], found["open"]
+    secret = root / ".git/private"
+    secret.write_text("token: abc123\n")
+    sheet.unlink()
+    sheet.symlink_to(secret)
+    data, problems = build(root)
+    assert "abc123" not in json.dumps(data, default=str) + "".join(problems) and "not a link" in "".join(problems), problems
+    sheet.unlink()
+    assert "longer than" in read("x" * 100_001)[1][0]
 
     # the word at the top of roadmap.toml, and the name it takes
     for state in ('"done"', "3", "true", '["approved"]'):
@@ -1114,6 +1135,23 @@ def check_architecture_draft(repo: Repo) -> None:
             done = commit(subject)
             assert done.returncode and "no code before the user's yes" in done.stderr, (line, done)
         assert not commit("chore: ignore the secrets").returncode, line
+    # misplaced, or in quotes: no code on a doubt, and it is said
+    for text in ('"architecture" = "draft"\n' + ROADMAP, ROADMAP + 'architecture = "draft"\n', ROADMAP.replace("[[feature]]", 'architecture = "draft"\n[[feature]]', 1)):
+        (root / "roadmap.toml").write_text(text)
+        assert "no code before the user's yes" in commit("feat(couleurs): a").stderr, text
+        data, problems = build(root)
+        assert data["architecture"]["state"] == "draft", text
+        assert text.startswith('"') or "architecture in roadmap.toml: move it to the top, above the first [[area]]" in problems
+    # a breaking change, and a worktree, which has no roadmap of its own
+    write('architecture = "draft"')
+    assert "no code before the user's yes" in commit("feat(couleurs)!: a").stderr
+    tree = root / ".git" / "tree"
+    assert repo.git("worktree", "add", "-b", "feature/perdue", str(tree)) and not (tree / "roadmap.toml").exists()
+    call = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", "feat(perdue): a"]
+    done = subprocess.run(call, check=False, cwd=tree, capture_output=True, text=True)
+    assert done.returncode and "no code before the user's yes" in done.stderr, done
+    assert ask(Path(__file__).parent, tree, "--next").stdout.strip().endswith("Architecture, to settle: Storage")
+    assert repo.git("worktree", "remove", "--force", str(tree)) and repo.git("branch", "-D", "feature/perdue")
     setting("lang").parent.mkdir(parents=True, exist_ok=True)
     setting("lang").write_text("fr\n")
     assert "pas de code avant le oui" in commit("feat(couleurs): a").stderr
@@ -1263,6 +1301,26 @@ def check_architecture_later(repo: Repo) -> None:
         data, problems = build(root)
         assert data["architecture"]["choices"][0]["chosen"] == chosen and not data["architecture"]["open"]
         assert not [p for p in problems if p.startswith("architecture")], problems
+
+    # what was only read in the code gets a second option, then gives way to it: the others were still never weighed
+    section = "## {}\n| | {} |\n|---|---|\n| For | known |\n| Against | slow |\n| Cost a month | 0 |\n| Depends on | nothing |\n| To leave it | easy |\n- Chosen: {}\n"
+    seen = "## Drawing\nServer -> SQLite\n" + section.format("Language", "Python", "Python")
+    weighed = example.split("## Storage\n")[1].split("## Small choices")[0].replace("- Chosen: SQLite, 2026-12-28", older)
+    (root / "roadmap.toml").write_text('architecture = "observed"\n' + ROADMAP)
+    sheet.write_text(seen + "## Storage\n" + weighed)
+    data, problems = build(root)
+    assert not [p for p in problems if p.startswith("architecture")], problems
+    assert [(c["chosen"], c["date"], len(c["before"])) for c in data["architecture"]["choices"]] == [("Python", None, 0), ("Postgres", "2027-03-01", 1)]
+    # without the file, its table waits in the sheet: only that feature stops, until the answer
+    sheet.unlink()
+    following = '[[feature]]\nid = "search"\ntitle = "Search"\narea = "journal"\nstatus = "planned"\n'
+    (root / "roadmap.toml").write_text(ROADMAP + following)
+    (root / "roadmap/search.md").write_text("## Decisions\n- Words only.\n")
+    for question, command in (("## To decide\n- **Storage** : Postgres or SQLite?\n\n", "/azimut start search"), ("", "/azimut start couleurs")):
+        (root / "roadmap/couleurs.md").write_text(f"{question}## Decisions\n{weighed}")
+        assert ask(folder, root, "--next").stdout.strip() == command, question
+        assert not [p for p in build(root)[1] if "rchitecture" in p]
+    (root / "roadmap/couleurs.md").unlink()
 
     texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "autopilot.md", "architecture.md", "choices.md")}
     main, shape = texts["SKILL.md"], texts["architecture.md"]

@@ -163,7 +163,8 @@ LINES = ONCE | {
     "settled": ("Settled", "Réglés"),
 }
 # "Label: text", or "Label (the model, or the option): text"
-LINE = re.compile(r"\**([^:(*]+)\**\s*(?:\((.*?)\))?\**\s*:\**\s*(.*)")
+# (possessive: the file may come from someone else, and a long line must not take for ever)
+LINE = re.compile(r"\**+([^:(*]++)\**+\s*+(?:\((.*?)\)\**+\s*+)?:\**+\s*+(.*)")
 DATE = r"\d{4}-\d{2}-\d{2}"
 # Potential links between boxes, and the parentheses that enclose their details.
 LINK = re.compile(r"[()]|\s+(-+>|→|\+)\s+")
@@ -215,6 +216,8 @@ CHOICES = Path(__file__).with_name("choices.toml")
 LIMIT = 8000
 # bytes of roadmap.toml and of a sheet: twenty times the largest ones seen
 LARGEST = 5_000_000
+# roadmap/architecture.md is there to be read in one go
+READABLE = 100_000
 # seconds Paseo waits for one project, then for all of them: less than its plugin waits for us
 PATIENCE, DEADLINE = 8, 22
 WORKERS = 4  # projects read at once
@@ -282,7 +285,7 @@ class Refused(ValueError):
     """An azimut.toml that is not read: the reason, in English and in French."""
 
 
-def read_own(path: Path) -> str:
+def read_own(path: Path, limit: int = LIMIT) -> str:
     """Return the text of azimut.toml, which anyone may have put in the repository.
 
     It is read as soon as a session starts: never through a link, which could lead to a
@@ -293,9 +296,9 @@ def read_own(path: Path) -> str:
     if path.is_symlink() or not path.is_file():
         raise Refused("write a plain file, not a link nor a folder", "écris un simple fichier, ni lien ni dossier")  # fmt: skip
     with path.open("rb") as file:
-        content = file.read(LIMIT + 1)
-    if len(content) > LIMIT:
-        raise Refused(f"longer than {LIMIT} bytes", f"plus long que {LIMIT} octets")
+        content = file.read(limit + 1)
+    if len(content) > limit:
+        raise Refused(f"longer than {limit} bytes", f"plus long que {limit} octets")
     try:
         return content.decode("utf-8").replace("\r\n", "\n")
     except UnicodeDecodeError as error:
@@ -1868,7 +1871,7 @@ def cut_section(text: str) -> tuple[list[list[str]], list[str], list[str]]:
     """Return the rows of the table of a section, its points and its other lines."""
     rows, points, rest = [], [], []
     inside = False  # a point goes on until an empty line
-    for line in map(str.strip, text.split("\n")):
+    for line in text.split("\n"):
         if line.startswith("|"):
             if not re.fullmatch(r"[|\s:-]+", line):
                 cells = re.split(r"(?<!\\)\|", line)[1:]
@@ -1954,7 +1957,8 @@ def read_options(rows: list[list[str]], rest: list[str], wrong: Callable[[str, s
 def check_cost(option: dict[str, Any], wrong: Callable[[str, str], None]) -> None:
     """A price has its source and the date it was read, or it is said to be unknown."""
     name, cost = option["name"], option["cost"].strip("*` ")
-    unknown = not filled(cost) or re.match(r"(?:unknown|inconnu)\b", cost, re.IGNORECASE)
+    # "unknown, about 4 €" is a guess, not an unknown
+    unknown = not filled(cost) or re.fullmatch(r"(?:unknown|inconnu)\b\D*", cost, re.IGNORECASE)
     if not unknown and not re.search(r"\d", cost):
         wrong(f"cost of {name}: write a number, or unknown", f"coût de {name} : écrire un nombre, ou inconnu")  # fmt: skip
         return
@@ -1962,8 +1966,9 @@ def check_cost(option: dict[str, Any], wrong: Callable[[str, str], None]) -> Non
     currency = r"(?:[€$£¥₹]|[A-Z]{3}|euros?|dollars?)"
     zero = re.fullmatch(rf"{currency}?\s*0+(?:[.,]0+)?\s*{currency}?", cost)
     sources = option["sources"]
+    tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()  # already there, elsewhere
     if (not sources and not (unknown or zero)) or any(
-        not filled(s["text"]) or not s["date"] for s in sources
+        not re.search(r"\w\.\w", s["text"]) or not s["date"] or s["date"] > tomorrow for s in sources
     ):
         wrong(
             f"cost of {name}: give its source and the date it was read, - Source ({name}): <address>, <yyyy-mm-dd>",
@@ -2047,10 +2052,34 @@ def read_drawing(lines: list[str]) -> list[list[dict[str, str]]]:
     for line in lines:
         drawing.append([])
         for link, box in drawing_boxes(line):
-            found = re.fullmatch(r"(.+?)\s*\((.*)\)", box)
-            name, detail = found.groups() if found else (box, "")
-            drawing[-1].append({"name": name, "detail": detail, "link": link})
+            name, _, detail = box.partition("(")
+            if not name.strip() or not detail.endswith(")"):
+                name, detail = box, ")"
+            drawing[-1].append({"name": name.strip(), "detail": detail[:-1], "link": link})
     return drawing
+
+
+def tidy(text: str) -> str:
+    """Return a file without its comments, its indents nor what a terminal would obey."""
+    kept, start = [], 0
+    while (opening := text.find("<!--", start)) >= 0 and (end := text.find("-->", opening)) >= 0:
+        kept.append(text[start:opening])
+        start = end + 3
+    lines = "".join([*kept, text[start:]]).split("\n")
+    return "\n".join(CONTROLS.sub("", " ".join(line.split())) for line in lines)
+
+
+def empty_architecture(state: str) -> dict[str, Any]:
+    """Return what the page and the commands expect, with nothing read yet."""
+    return {
+        "state": state,
+        "drawing": [],
+        "objections": [],  # on the whole
+        "choices": [],
+        "small": {"points": [], "settled": None},
+        "open": [],
+        "passes": [],
+    }
 
 
 def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tuple[str, str]]]:
@@ -2065,19 +2094,15 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
         names = ", ".join(ARCHITECTURES)
         report()(f"in roadmap.toml, it must be one of {names}", f"dans roadmap.toml, elle doit valoir {names}")  # fmt: skip
         state = "draft"  # as the hook does: no code on a doubt
-    path = home / "roadmap" / "architecture.md"
-    text = read_text(path) if path.exists() else ""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    text = ""
+    try:
+        # what is not understood is repeated by --check: never what a link leads to
+        text = tidy(read_own(home / "roadmap" / "architecture.md", READABLE))
+    except Refused as error:
+        report("roadmap/architecture.md")(*error.args)
+        return empty_architecture(state), problems
     before, *sections = re.split(r"^## +(.+)\n?", text, flags=re.MULTILINE)
-    found: dict[str, Any] = {
-        "state": state,
-        "drawing": [],
-        "objections": [],  # on the whole
-        "choices": [],
-        "small": {"points": [], "settled": None},
-        "open": [],
-        "passes": [],
-    }
+    found = empty_architecture(state)
     if not text.strip():
         report()("no roadmap/architecture.md", "pas de roadmap/architecture.md")
         return found, problems
@@ -2154,6 +2179,11 @@ def build(
         for key in ("id", "title"):
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
+    misplaced = next((table for table in (*features, *areas) if "architecture" in table), None)
+    if misplaced and "architecture" not in roadmap:
+        roadmap["architecture"] = misplaced.pop("architecture")  # as the hook reads it
+    else:
+        misplaced = None
     area_ids = {area.get("id") for area in areas}
     declared, plan_problems = read_plan(roadmap)
     history = read_history(root, set(declared), whole)
@@ -2165,6 +2195,13 @@ def build(
         pending = [choice for choice in pending if choice["id"] != "architecture"]
         architecture, mistakes = read_architecture(home, roadmap["architecture"])
         problems += mistakes
+    if misplaced:
+        problems.append(
+            both(
+                "architecture in roadmap.toml: move it to the top, above the first [[area]]",
+                "architecture dans roadmap.toml : la mettre en haut, au-dessus du premier [[area]]",
+            )
+        )
     by_id: dict[str, dict[str, Any]] = {}
     unfinished = set()
     for feature in features:
