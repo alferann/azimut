@@ -789,6 +789,8 @@ def check_plan(repo: Repo) -> None:
         ("over", "done", first), ("gone", "retired", first), ("late", "active", first), ("lost", "idea", 'release = "0.9"'),
     )  # fmt: skip
     assert [release["version"] for release in data["plan"]] == ["0.2", "0.3"], data["plan"]
+    assert summarize(data)["version"] == "v0.1"
+    assert data["releases"][-1]["note"] == "One album"
     assert problems == [
         "late: release 0.1 is already out, give it a later one",
         "lost: release 0.9 does not exist",
@@ -821,6 +823,7 @@ def check_plan(repo: Repo) -> None:
     # a project that plans none is as before: its order, its lines, its next command
     data, problems = read("", *(feature[:2] + ("",) for feature in features))
     assert data["plan"] == [] and not problems
+    assert summarize(data)["version"] == "v0.1-checked"  # without a plan, as before
     assert [f["id"] for f in data["features"]] == [name for name, *_ in features]
     assert "release:" not in run_progress(repo)
     assert data["command"] == upcoming(summarize(data)) == "/azimut:discuss free"

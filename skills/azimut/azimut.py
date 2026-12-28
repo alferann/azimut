@@ -1099,23 +1099,34 @@ def count_lines(root: Path, old: str, new: str) -> list[int]:
     return [added, removed]
 
 
-def read_releases(root: Path, main: str, whole: bool = True) -> list[dict[str, Any]]:
+def read_releases(
+    root: Path, main: str, planned: set[str], whole: bool
+) -> tuple[list[dict[str, Any]], set[str]]:
     """List what reached main: its tags and merges, with the commits each brought.
 
     The lines of each release take long to count, and only the whole page shows them.
     """
+    out: set[str] = set()
     tags: dict[str, tuple[str, str]] = {}
+    preferred: dict[str, tuple[str, str]] = {}
     for record in git(
         root,
         "for-each-ref",
+        f"--merged={main}",
         "refs/tags",
-        "--format=%(objecttype)%00%(objectname)%00%(*objectname)%00%(refname:short)"
+        "--format=%(objecttype)%00%(objectname)%00%(*objectname)%00%(refname:lstrip=2)%00%(refname:short)"
         "%00%(contents:subject)%0a%(contents:body)%01",
     ).split("\x01"):
         if record.strip():
-            kind, sha, target, name, message = record.lstrip("\n").split("\0", 4)
+            kind, sha, target, tag, name, message = record.lstrip("\n").split("\0", 5)
+            version = tag.removeprefix("v")
+            out.add(version)
+            # Versions names one tag per commit. Keep the planned one and its notes.
+            names = preferred if version in planned else tags
+            name = tag if version in planned else name
             note = message.strip() if kind == "tag" else ""
-            tags[target or sha] = (name, "" if note == name else note)
+            names[target or sha] = (name, "" if note == name else note)
+    tags.update(preferred)
     parents: dict[str, list[str]] = {}
     info: dict[str, tuple[str, str]] = {}
     for line in git(root, "log", "--format=%H%x00%P%x00%as%x00%s", main).splitlines():
@@ -1154,18 +1165,16 @@ def read_releases(root: Path, main: str, whole: bool = True) -> list[dict[str, A
             )
             fresh = []
             previous = sha
-    return releases
+    return releases, out
 
 
-def read_plan(
-    roadmap: dict[str, Any], features: list[dict[str, Any]], tags: list[str]
-) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """List the releases to come with their features, and what is wrong in what is written.
+def version_name(value: Any) -> str:
+    return value.strip().removeprefix("v") if isinstance(value, str) else ""
 
-    One that has its tag is out: it leaves the plan, git says the rest.
-    """
+
+def read_plan(roadmap: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]]]:
+    """Read the planned versions in order, including ones already out."""
     problems: list[tuple[str, str]] = []
-    out = {tag.removeprefix("v") for tag in tags}
     tables = roadmap.get("release", [])
     if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
         problems.append(
@@ -1173,12 +1182,9 @@ def read_plan(
         )
         tables = []
 
-    def named(value: Any) -> str:
-        return value.strip().removeprefix("v") if isinstance(value, str) else ""
-
     plan: dict[str, dict[str, Any]] = {}
     for number, table in enumerate(tables, 1):
-        version, goal = named(table.get("version")), table.get("goal")
+        version, goal = version_name(table.get("version")), table.get("goal")
         if not version:
             problems.append(
                 both(
@@ -1211,10 +1217,18 @@ def read_plan(
                 )
             )
         plan[version] = {"version": version, "goal": goal, "features": []}
+    return plan, problems
+
+
+def assign_releases(
+    plan: dict[str, dict[str, Any]], features: list[dict[str, Any]], out: set[str]
+) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """Give each release its features. One that has its tag leaves the plan."""
+    problems: list[tuple[str, str]] = []
     for feature in features:
         if "release" not in feature:
             continue
-        name, version = feature["id"], named(feature["release"])
+        name, version = feature["id"], version_name(feature["release"])
         if not version:
             problems.append(
                 both(
@@ -1242,7 +1256,7 @@ def read_plan(
     return [plan[version] for version in plan if version not in out], problems
 
 
-def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
+def read_history(root: Path, planned: set[str], whole: bool) -> dict[str, Any]:
     """Read commits, releases and branches from git."""
     main, dev = find_ref(root, "main"), find_ref(root, "dev")
     ahead = [dev, *(["--not", main] if main else [])] if dev else []
@@ -1274,21 +1288,11 @@ def read_history(root: Path, whole: bool = True) -> dict[str, Any]:
         unpushed = int(
             git(root, "rev-list", "--count", "--branches", "--not", "--remotes")
         )
+    releases, out = read_releases(root, main, planned, whole) if main else ([], set())
     return {
         "commits": commits,
-        "releases": read_releases(root, main, whole) if main else [],
-        # all of them: a commit may have two, and each release above names one
-        "tags": (
-            git(
-                root,
-                "for-each-ref",
-                "--format=%(refname:lstrip=2)",
-                f"--merged={main}",
-                "refs/tags",
-            ).split()
-            if main
-            else []
-        ),
+        "releases": releases,
+        "out": out,
         "branches": branches,
         "unmerged": (
             git(
@@ -1810,7 +1814,8 @@ def build(
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
     area_ids = {area.get("id") for area in areas}
-    history = read_history(root, whole)
+    declared, plan_problems = read_plan(roadmap)
+    history = read_history(root, set(declared), whole)
     settings, pending, mistakes = read_settings(home)
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
     by_id: dict[str, dict[str, Any]] = {}
@@ -1869,8 +1874,8 @@ def build(
 
     features = list(by_id.values())  # of two with the same id, the last
 
-    plan, mistakes = read_plan(roadmap, features, history["tags"])
-    problems += mistakes
+    plan, mistakes = assign_releases(declared, features, history["out"])
+    problems += plan_problems + mistakes
     places = {name: i for i, release in enumerate(plan) for name in release["features"]}
     for feature in features:
         feature["place"] = places.get(feature["id"], len(plan))
