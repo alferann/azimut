@@ -107,7 +107,7 @@ The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-
 
 Tick each of the `Steps` once its commit is made. One that ends with `(codex)` or `(antigravity)` was built in a session of that tool; nothing else sets it apart. A decision made while building goes into the sheet at once.
 
-**A big change** : a database, a hosting, a framework or a way to log in that is new or replaced, a paid service, a service that receives data. Whatever the size of the feature, and in every project, the user settles it before any code. Look for it while discussing, again at *Start*, and while building: a builder can meet one. Unless it is already `Chosen` in `roadmap/architecture.md` or settled by the user in the sheet, do what *A big change* in `architecture.md` says; in autopilot, park the feature. The rest of the project goes on.
+**A big change** : a database, a hosting, a framework or a way to log in that is new or replaced, a paid service, a service that receives data, a kind of sensitive data not kept until then (health, money, identity, children, places). Whatever the size of the feature, and in every project, the user settles it before any code. Look for it while discussing, again at *Start*, and while building: a builder can meet one. Unless it is already `Chosen` in `roadmap/architecture.md` or settled by the user in the sheet, do what *A big change* in `architecture.md` says; in autopilot, park the feature. The rest of the project goes on.
 
 ## Git
 

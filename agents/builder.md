@@ -15,7 +15,7 @@ Files not committed there are this step, interrupted: read them, then finish the
 
 **The limits** :
 - Login, secrets, personal data, money and encryption are never simplified to go faster and never home-made. Each protection gets its test. The sheet says what is expected.
-- A detail the sheet forgot: take the sensible default and write it down. **A choice that changes what the user gets, a database, a hosting, a framework, a way to log in or a service that neither the sheet nor `roadmap/architecture.md` settles, a real device, an account, a real secret or key** (one you generate for a test is
+- A detail the sheet forgot: take the sensible default and write it down. **A choice that changes what the user gets, a database, a hosting, a framework, a way to log in, a service or a kind of sensitive data that neither the sheet nor `roadmap/architecture.md` settles, a real device, an account, a real secret or key** (one you generate for a test is
   not): do not guess. Commit what works, leave the step unticked and return the question.
 - The same check failing twice means the approach is wrong: look for the cause instead of patching. A third time, stop and return what you know.
 - Commit on the branch, `feat(<id>): ...`, as the project's rules say. Never `--no-verify`, never `git add -f`, never `roadmap.toml`, never another branch, never push.
