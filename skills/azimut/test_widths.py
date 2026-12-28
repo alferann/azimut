@@ -365,7 +365,7 @@ async function probe() {
   page.getElementById("detail").scrollTop = 60;
   await wait(400);
   const command = said.find((message) => message.command)?.command, place = said.findLast((message) => message.place)?.place, left = where(page);
-  if (!command?.startsWith("/azimut ")) bad.add(`in Paseo: the command is not handed over, ${JSON.stringify(said)}`);
+  if (command !== "/azimut:progress") bad.add(`in Paseo: the command is not handed over, ${JSON.stringify(said)}`);
   if (!(left.timeline && left.sheet && left.y === 40 && left.sheetY === 60)) bad.add(`in Paseo: the probe could not move, ${JSON.stringify(left)}`);
   first.remove();
   const again = await frame(paseo(place), 390);
