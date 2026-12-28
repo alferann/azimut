@@ -15,7 +15,7 @@ git commit -m check --date=azimut-check && git add -- azimut-check && git rm -- 
 It commits nothing: git stops at a date that is none, before the hooks of a commit, and what follows never runs. It is there because one part without a rule has the whole line asked for. The answer says:
 
 - **the date `azimut-check`** : the rules are there. Then the one of Claude, when it is installed: its command (*Commands*) with `<copies>/check/copy` as its folder. "No such file": go on, nothing was sent. Refused: say that what needs Claude will wait, and go on without it.
-- **not a git repository** : stop. For a new project (`auto <description>`) too: the rules name its tests, which do not exist yet. The user creates it with `/azimut:new`, then `/azimut auto` builds it.
+- **not a git repository** : stop. For a new project (`auto <description>`) too: the rules name its tests, which do not exist yet. The user creates it with `/azimut:new`, then `/azimut auto` builds it. The same for one whose architecture is still a draft: `/azimut:progress` settles it, outside autopilot.
 - **`index.lock` with "File exists"**, or a conflict: another git is at work or left something. Say so and stop.
 - **refused** (`rules` from the user, "permission denied"), or anything else: stop, nothing written, and show the user *The rules*.
 

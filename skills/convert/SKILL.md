@@ -27,7 +27,7 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`, read it first; when an agent is worth it, in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`. Nothing is deleted.
 
 1. **Check the ground** : uncommitted work, another session at work there (stop and say so), branches, what is on the server, existing git hooks, whether
-   the repository is public. Work on a `feature/roadmap` branch, whose first commit adds to `.gitignore` the three lines of step 5 of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: the roadmap never enters git. If git already follows a `roadmap/` folder that is something else, ask before anything.
+   the repository is public. Work on a `feature/roadmap` branch, whose first commit adds to `.gitignore` the three lines of step 4 of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: the roadmap never enters git. If git already follows a `roadmap/` folder that is something else, ask before anything.
 2. **Read** : README, `AGENTS.md`, `CLAUDE.md`, the code's structure, `git log` by scope and by period. With GSD, `.planning/` : ROADMAP, STATE (blockers), REQUIREMENTS (v2,
    out of scope), todos, deferred items, reviews, the CONTEXT of each phase. Large project : one reader per part, each returning its features, the decisions worth
    keeping and the concerns still open, never the files themselves.

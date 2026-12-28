@@ -65,3 +65,14 @@ Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Fol
 In French: `Schéma`, `Petits choix`, `Relectures` ; `Pour`, `Contre`, `Coût par mois` (`inconnu`), `Dépend de`, `Pour en sortir` ; `Source`, `Recommandé`, `Pourquoi ici`, `Changerait la réponse`, `Une seule option`, `Objection`, `Réponse`, `Choisi`, `Avant`, `Réglés`.
 
 `azimut.py --check` says what is missing, and any line it does not read: the page would not show it. A draft with choices still open is not a mistake. `azimut.py --json` gives all of it, already read, in `architecture`, with the choices left to settle in `open`.
+
+## From the draft to the yes
+
+Stopped halfway, it goes on at the first thing missing: what is `Chosen` stays. `azimut.py --save "architecture"` after each point, and each answer of 3.
+
+1. **Write** the file, nothing `Chosen` yet. Compare the options for this project: its releases, who uses it, what it holds. Fewest pieces first. Prices, limits and what a tool can do are searched now, never remembered, one researcher per open question if there are several; not found, or no network: `unknown`.
+   Login, exposure and sensitive data are choices of their own, or together in a tiny project, never small ones, even when the answer is "none".
+2. **The opponent**, before the user sees anything (*Agents*, **Critic** in `subagents.md`). A serious point goes under its choice, as `Objection` and `Answer`; one that convinces you changes the table or the recommendation too, and the answer says so. The others take one line in the chat, with why. Then `--check`.
+3. **One by one** : open the page, then with AskUserQuestion one choice at a time, the hardest to undo first: the recommended option first, each with what it changes and costs, and the objection if there is one. An option the user brings is searched and gets its column. Then the small ones, in one list and one question. That tool missing or in error: the same in the chat, ending your turn at each choice.
+4. **The whole** : show the drawing, what was chosen for each, what it costs a month in all, what depends on whom, and what is still `unknown`. Ask for the yes, alone in its question. A no: the choices they name lose their `Chosen` and are settled again, the others stay, then the whole again.
+   Yes: `architecture = "approved"`, the roadmap put right if a choice changed it, `--save`, `--check`. For a new project, the skeleton comes next (step 6 of `azimut:new`).

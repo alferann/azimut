@@ -4,7 +4,9 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
 
 Its purpose: a first version that works, so that the user has something real to discuss and change. Between two good answers, take the simplest and the easiest to undo.
 
-Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
+One exception, before anything is built: a new project whose architecture is a draft, or whose skeleton is not committed, goes on as *In autopilot* of `azimut:new` says, with its single discussion.
+
+After that, nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
 
 1. `git fetch`, then `dev` brought up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests; a conflict there: `git merge --abort`, stop and say so. Before that, files not committed on the
    branch of an active feature are an interrupted step, or pass of the relay: finish or undo it first, see *Start*. Anywhere else they belong to the user: stop and say so.

@@ -1110,6 +1110,54 @@ def check_architecture_draft(repo: Repo) -> None:
         assert "rchitecture" not in run_progress(repo)
 
 
+def check_new_project(repo: Repo) -> None:
+    """A new project: the architecture, its opponent and the yes come before anything that runs."""
+    root, skills = repo.root, Path(__file__).parents[1]
+    names = ("new/SKILL.md", "azimut/architecture.md", "azimut/autopilot.md", "azimut/subagents.md",
+             "azimut/models.md", "azimut/codex.md", "progress/SKILL.md", "convert/SKILL.md")  # fmt: skip
+    new, shape, autopilot, agents, models, codex, progress, convert = (
+        (skills / name).read_text(encoding="utf-8") for name in names
+    )
+    alone, steps = new.split("## In autopilot\n")[1].split("## Steps\n")
+    steps = dict(re.findall(r"^(\d)\. (.*?)(?=^\d\. |\Z)", steps, re.M | re.S))
+    # the models are chosen on a draft, with nothing that runs; the skeleton waits for the yes
+    ground = steps["4"]
+    assert "with nothing that runs" in ground and "passing test" not in ground
+    assert 0 < ground.index('architecture = "draft"') < ground.index("--hook") < ground.index("choices.toml")
+    assert "*From the draft to the yes*" in steps["5"]
+    assert "`approved`" in steps["6"] and "passing test" in steps["6"] and "`chore: ...`" in steps["6"]
+    given = re.search(r"three lines of step (\d) of `[^`]*new/SKILL.md`", convert)[1]
+    assert "/roadmap.toml\n/roadmap/\n/azimut.toml\n" in steps[given]
+    order = ("**Write**", "**The opponent**", "**One by one**", "**The whole**", 'architecture = "approved"')
+    settle = shape.split("## From the draft to the yes\n")[1]
+    places = [settle.index(word) for word in order]
+    assert places == sorted(places), places
+
+    # in autopilot, one discussion, and nothing without someone to say yes
+    talk = alone.split("- Step 5 :")[1].split("\n- ")[0]
+    for said in ("two rounds of four questions at most", "Login, exposure and sensitive data are always", "the releases",
+                 "**Nobody there** (`claude -p`", "nothing is built", "`/azimut auto <the same description>`"):  # fmt: skip
+        assert said in talk, said
+    assert autopilot.index("*In autopilot* of `azimut:new`") < autopilot.index("nobody is there to answer")
+    assert "*From the draft to the yes*" in progress and "*In autopilot* in" in progress
+    assert "not even there" in codex.split("**Asking**")[1].split("\n")[0]
+    # the opponent is replaced when it does not answer, unlike the critic of a discussion
+    assert "a fresh `azimut:critic` of the session" in agents.split("**For an architecture**")[1]
+    assert "except the critic of an architecture" in models.split("**Not answering**")[1]
+    critic = (skills.parent / "agents/critic.md").read_text(encoding="utf-8")
+    assert "\n## When your brief says it is an architecture\n" in critic
+
+    # another tool gets the draft, before the first line of code
+    (root / ".gitignore").write_text("/roadmap.toml\n/roadmap/\n/azimut.toml\n")
+    assert repo.git("add", ".") and repo.commit("chore: start") and repo.git("checkout", "-b", "dev")
+    (root / "roadmap").mkdir()
+    (root / "roadmap/architecture.md").write_text(read_example())
+    (root / "roadmap.toml").write_text('architecture = "draft"\n[[feature]]\nid = "photos"\ntitle = "P"\nstatus = "planned"\n')  # fmt: skip
+    made = ask(skills / "azimut", root, "--copy", "photos")
+    copy = Path(made.stdout.strip()) / "copy"
+    assert (copy / "roadmap/architecture.md").read_text() == read_example(), made
+
+
 NEWS = """
 [[choice]]
 id = "team"
@@ -5111,6 +5159,7 @@ if __name__ == "__main__":
         check_plan_life,
         check_architecture,
         check_architecture_draft,
+        check_new_project,
         check_choices,
         check_older_projects,
         check_command_list,
