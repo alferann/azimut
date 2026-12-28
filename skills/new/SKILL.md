@@ -26,7 +26,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
   holds something, with `git init -b main`, a `.gitignore` with the lines of step 5 and an `AGENTS.md` whose last line is the mark, committed on `main` before anything else, then `dev`. That line stays for good. No remote repository.
 - Step 2 : answer yourself, as the person who wrote the description would. Name who it is for, and what is sensitive (*Security* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`). Skip the ideas they did not mention.
 - Step 3 : the base you would recommend, the one with the fewest pieces.
-- Step 4 : two to six features, all `planned`, in order, each with a sheet. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each.
+- Step 4 : two to six features, all `planned`, in order, each with a sheet. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each. One `[[release]]`, `0.1`, has them all, `security_review` included.
   Write it in step 5, not before: the skeleton runs, then `roadmap.toml` and the sheets, the hooks (they need that file) and the commit. Otherwise `--next` would start a feature on nothing.
 - What you chose for the whole project (name, base, storage, hosting, protection, the choices of Azimut, written as *Autopilot* says) goes in `Decided alone` of the first sheet. Each feature has, in its own sheet, a line there that says why it exists.
 - The last feature is always `security_review`, on the whole project and not on a diff, since a hole often lies between two features. Its sheet begins with one unticked step, "read the whole project", and says how it goes, for whoever takes it up after an interruption:
@@ -44,8 +44,8 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
    did not mention, with what each costs.
 3. **Choose the base** : language, framework, storage, tests, hosting. One recommendation with its reasons, the fewest pieces possible, versions checked in
    the current docs, one researcher per open question if there are several. The user confirms : it is the hardest choice to undo.
-4. **Draw the roadmap** : the parts the user thinks in, then the features in order, the first one small and usable from end to end, the rest as `idea`. Show
-   the list, adjust.
+4. **Draw the roadmap** : the parts the user thinks in, then the features in order, the first one small and usable from end to end, the rest as `idea`,
+   then the first releases (`[[release]]`): the goal of each and its features, the first one as small as what is already useful. Show the list, adjust.
 5. **Lay the ground**, after the user's go : the folder, `git init -b main`, then the `.gitignore` before anything it must keep out. It has the secrets, Claude's files if the user keeps them out, and always these three lines, which keep the roadmap on this disk:
 
 ```

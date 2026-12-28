@@ -76,7 +76,7 @@ commande suivante. `/azimut:progress` reprend ensuite le travail là où il s'es
 
 ## Autopilote
 
-`/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, discute seul celles qui ne sont pas prêtes, et te laisse
+`/azimut start` ne s'arrête que pour une décision qui manque. `/azimut auto` ne s'arrête pas : il prend les features dans l'ordre de la roadmap, une version prévue après l'autre, discute seul celles qui ne sont pas prêtes, et te laisse
 une question dans la fiche quand il a vraiment besoin de toi, avant de passer à la suivante. Il fusionne dans `dev` et pousse `dev`, rien d'autre : `main`, les tags et les déploiements t'attendent.
 
 **D'une description à un MVP.** `/azimut auto une liste de courses triée par rayon` crée le projet, choisit sa base, dessine la plus petite roadmap qui tient la description, et la construit. Ce qui va au-delà est listé, pas construit.
@@ -131,7 +131,7 @@ La méthode, les fichiers et les commandes sont les mêmes que dans Claude Code 
 
 Les images sont en anglais, mais l'interface existe aussi en français.
 
-**La vue d'ensemble**, l'image du haut : ce qui est en cours, chaque partie du projet, ses réglages, et ce que chaque modèle a apporté dans les discussions et au relais : combien de ses propositions ont été gardées, et combien de fois il a été laissé de côté.
+**La vue d'ensemble**, l'image du haut : les versions à venir si tu en prévois, chacune avec son but, ses features et combien sont livrées, ce qui est en cours, chaque partie du projet, ses réglages, et ce que chaque modèle a apporté dans les discussions et au relais : combien de ses propositions ont été gardées, et combien de fois il a été laissé de côté.
 
 **Tous les projets**, une ligne chacun : l'avancement, ce qui se construit, ce qui vient ensuite, ce qui t'attend.
 
@@ -183,6 +183,11 @@ area = "log"
 status = "active"           # idea, planned, active, done, retired
 goal = "Joindre des photos à une sortie sans remplir le téléphone."
 parent = "offline"          # la feature dont elle découle
+release = "0.2"             # la version où elle est prévue, si tu en prévois
+
+[[release]]
+version = "0.2"             # sortie dès que git a le tag v0.2
+goal = "Une sortie est gardée en entier, avec ses photos."
 ```
 
 Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.

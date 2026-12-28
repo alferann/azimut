@@ -30,13 +30,14 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Files to read
 
-Four sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
+Five sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
 
 | Section | File | Read it before |
 | --- | --- | --- |
 | *Agents* | `subagents.md` | building, delivering or improving anything, a small feature too; launching any agent |
 | *Models* | `models.md` | building, delivering or improving anything, a small feature too; launching an agent of Azimut or calling another model |
 | *Choices* | `choices.md` | `/azimut choices`; asking, settling or changing anything of `azimut.toml`, in autopilot too |
+| *Release* | `release.md` | `/azimut release` |
 | *Autopilot* | `autopilot.md` | anything done in autopilot; going through a `Decided alone` with the user. In Codex `codex_autopilot.md` with it, in Antigravity `antigravity_autopilot.md`, before any command |
 
 On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut deliver` and `/azimut improve` are in autopilot when `azimut.py --progress` says `Autopilot: on`. With `/azimut start <feature>`, say at the start that it is on.
@@ -50,7 +51,7 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut delive
 - `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
   parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
-- `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below.
+- `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below, *Release* for the last.
 - `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See **Improve** under *Git*.
 - `/azimut auto [feature]` : start and deliver without asking anything, then the next features. See *Autopilot*.
 - `/azimut auto <description>` : creates a project and builds its MVP. First look for the mark of the description, see *In autopilot* of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: a project it already began is gone on with, whatever state it is in. No mark, and no `roadmap.toml` here or above: a new project, but if there is code, say that `/azimut:convert` comes first, and stop. Follow *In autopilot*, then *Autopilot*. In any other project, a description that matches no feature is
@@ -75,6 +76,8 @@ At the top: `project`, `summary`.
 `planned`, `active`, `done`, `retired`), `goal` (one sentence, what it changes for the user), and when useful `parent` (the
 feature it grows from, possibly in another part), `review` (one text or a list: why a delivered feature needs attention),
 `delivered` (date), `scopes` (old commit scopes, wildcards allowed). Planned features are in the intended order.
+
+`[[release]]`, if releases are planned, in their order: `version` (`"0.1"`, for the tag `v0.1`), `goal` (one sentence, what the user can do with it). A feature joins one with `release = "0.1"`, an idea may have none. The features of a release are built before those of the next. Its progress is counted, never written.
 
 ## Sheet
 
@@ -132,7 +135,7 @@ data only), `Reviews` written, `Decided alone` kept until the user has seen it. 
 A feature whose code was taken out ends `retired` instead: check that it is gone, not its old `Done when`.
 Then stop only this session's agents for the feature and run `azimut.py --clean <id>`. Report both in one line, naming anything left.
 If *Security* concerns the feature and **another** one, `security_review`, has already read the project, the whole was never read with it. So, before the merge, the sheet of `security_review` gets the unticked step
-"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features.
+"an `azimut:reviewer`, not a builder, reads the whole project again, with <id>; findings are handled as *In autopilot* of `azimut:new` says for `security_review`"; if such a step already waits there, add <id> to it instead. If it was `done`, it goes back to `planned`, without `delivered`, and to the end of `roadmap.toml`, after the other planned features, in the `release` of <id>.
 
 **Improve** : for a feature `done`, on a clean `dev`. Otherwise say what comes next (`start` for an active one).
 
@@ -144,11 +147,6 @@ If *Security* concerns the feature and **another** one, `security_review`, has a
 4. **Write** : each lead with its reason in `Decisions` if kept (`Decided alone` in autopilot), otherwise in `Out of scope`, ending with `(critique)`. Only a lead kept becomes an unticked step, or if too large, an `idea` with this feature as `parent`. Add the line of `Reviews` even for zero kept, counting those that became steps: with ideas alone, there is no result to look at again.
    With steps, set `active` and remove `delivered`. `azimut.py --save "improve <id>"`. Without steps, stop.
    `/azimut start <feature>` builds them on a new branch from `dev`, at once in autopilot, otherwise after the end of the cycle. On delivery of round 1 offer a second look with `/azimut improve <feature>`. Never launch it yourself or offer a third.
-
-**Release** : `--check` clean, branch `release/x.y`, pre-production checks, user's go, merge `--no-ff` into `main` (pull request
-if the repository works that way), annotated tag `vX.Y`, merge `main` back into `dev`, delete the branch. The tag message is what the Versions view shows: one line,
-then a few, in the project's language, on what changes for the user, not the commits (`git tag -a v1.2 -m "<line>" -m "<details>"`). Then one question to
-yourself: did the method slow this release down or let something through? If so, propose one change to it.
 
 ## Security
 

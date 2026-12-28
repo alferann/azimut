@@ -710,6 +710,122 @@ def check_autopilot(repo: Repo) -> None:
     assert "Autopilot" not in run("--progress"), "only true turns it on"
 
 
+def check_plan(repo: Repo) -> None:
+    """The releases to come: what each waits for, in which order it is built, what is wrong."""
+    roadmap, sheets = repo.root / "roadmap.toml", repo.root / "roadmap"
+    sheets.mkdir()
+
+    def read(releases: str, *features: tuple[str, str, str]) -> tuple[dict, list[str]]:
+        roadmap.write_text(
+            releases + "".join(
+                f'[[feature]]\nid = "{name}"\ntitle = "{name}"\nstatus = "{status}"\n'
+                f'delivered = 2026-01-02\n{more}\n'
+                for name, status, more in features
+            )
+        )  # fmt: skip
+        data, problems = build(repo.root)
+        return data, [p for p in problems if "release" in p]
+
+    first, second = 'release = "0.1"', 'release = "0.2"'
+    two = '[[release]]\nversion = "0.1"\ngoal = "One </script> album."\n[[release]]\nversion = "v0.2"\ngoal = "Everyone adds."\n'
+    ignore_roadmap(repo)
+    repo.git("checkout", "-b", "dev")
+    features = [
+        ("free", "planned", ""), ("later", "planned", second), ("over", "done", first),
+        ("view", "idea", first), ("gone", "retired", first), ("login", "planned", first),
+        ("old", "done", ""),
+    ]  # fmt: skip
+    data, problems = read(two, *features)
+    assert not problems, problems
+    assert data["plan"] == [
+        {"version": "0.1", "goal": "One </script> album.", "features": ["over", "view", "login"]},
+        {"version": "0.2", "goal": "Everyone adds.", "features": ["later"]},
+    ], data["plan"]  # fmt: skip
+    assert render(data).count("</script>") == 1
+    # what is over does not move, the rest follows the releases
+    assert [f["id"] for f in data["features"]] == ["view", "login", "over", "later", "gone", "free", "old"]  # fmt: skip
+    text = run_progress(repo)
+    assert (
+        "\nNext release: 0.1 · 1/3 delivered\n  One </script> album.\n  missing: view, login\n"
+    ) in text, text
+    assert "\nNext\n  login" in text, text
+
+    # all of a release before the next one, its ideas too, then what has none
+    asked = "## Decisions\n- one\n\n## To decide\n- which?\n"
+    for name in ("login", "view", "later", "free", None):
+        summary = summarize(data)
+        wanted = name and f"/azimut:discuss {name}"
+        assert upcoming(summary) == wanted, (name, upcoming(summary))
+        assert name != "login" or suggest(summary) == wanted
+        if name:  # parked: the next one is taken
+            (sheets / f"{name}.md").write_text(asked)
+            data = read(two, *features)[0]
+    for sheet in sheets.iterdir():
+        sheet.unlink()
+
+    # complete: the user is told to release, the autopilot goes on
+    data, _ = read(two, ("over", "done", first), ("later", "planned", second))
+    assert suggest(summarize(data)) == data["command"] == "/azimut release 0.1"
+    assert upcoming(summarize(data)) == "/azimut:discuss later"
+    assert "Next release: 0.1 · 1/1 delivered\n  One" in (text := run_progress(repo)), text
+    assert "missing:" not in text, text
+    data, _ = read(two, ("later", "planned", second))  # nothing given to 0.1 yet
+    assert suggest(summarize(data)) == "/azimut:discuss later"
+    assert "0/0 delivered\n  One </script> album.\n  no feature given" in run_progress(repo)
+
+    # out once main has its tag, even with another tag on the same commit
+    repo.git("tag", "v0.2", "dev")
+    repo.git("checkout", "main")
+    repo.commit("chore: more")
+    repo.git("tag", "-a", "v0.1", "-m", "One album")
+    repo.git("tag", "v0.1-checked")
+    repo.git("checkout", "-b", "aside")
+    repo.commit("chore: not in production")
+    repo.git("tag", "v0.3")
+    repo.git("tag", "-d", "v0.2")
+    repo.git("checkout", "dev")
+    data, problems = read(
+        two + '[[release]]\nversion = "0.3"\ngoal = "Share."\n',
+        ("over", "done", first), ("gone", "retired", first), ("late", "active", first), ("lost", "idea", 'release = "0.9"'),
+    )  # fmt: skip
+    assert [release["version"] for release in data["plan"]] == ["0.2", "0.3"], data["plan"]
+    assert problems == [
+        "late: release 0.1 is already out, give it a later one",
+        "lost: release 0.9 does not exist",
+    ], problems
+    told = ask(Path(__file__).parent, repo.root, "--check")
+    assert told.returncode == 1 and "! lost: release 0.9 does not exist" in told.stderr, told
+    # its [[release]] may be taken out of the file, git still knows it
+    assert not read("", ("over", "done", first))[1]
+
+    # written by hand: said in words, and the page is still there
+    for releases, more, expected in (
+        ("release = 3\n", "", "write [[release]]"),
+        ("release = [1]\n", "", "write [[release]]"),
+        ("[release]\nversion = '0.2'\n", "", "write [[release]]"),
+        ("[[release]]\nversion = 0.2\ngoal = 'a'\n", "", "[[release]] number 1: version is required, in quotes"),
+        ("[[release]]\ngoal = 'a'\n", "", "[[release]] number 1: version is required"),
+        ("[[release]]\nversion = ' '\n", "", "[[release]] number 1: version is required"),
+        ("[[release]]\nversion = '0.2'\n", "", "release 0.2: goal is required"),
+        ("[[release]]\nversion = '0.2'\ngoal = ['a']\n", "", "release 0.2: goal is required"),
+        ("[[release]]\nversion = '0.2'\ngoal = 'a'\ndate = 2026-01-02\n", "", "release 0.2: unknown field date"),
+        (two + "[[release]]\nversion = '0.2'\ngoal = 'b'\n", "", "release 0.2: written twice"),
+        (two, "release = 0.2", "a: write its release in quotes"),
+        (two, "release = ['0.2']", "a: write its release in quotes"),
+        (two, "release = ''", "a: write its release in quotes"),
+    ):  # fmt: skip
+        data, problems = read(releases, ("a", "planned", more))
+        assert len(problems) == 1 and problems[0].startswith(expected), (expected, problems)
+        assert render(data) and run_progress(repo)
+
+    # a project that plans none is as before: its order, its lines, its next command
+    data, problems = read("", *(feature[:2] + ("",) for feature in features))
+    assert data["plan"] == [] and not problems
+    assert [f["id"] for f in data["features"]] == [name for name, *_ in features]
+    assert "release:" not in run_progress(repo)
+    assert data["command"] == upcoming(summarize(data)) == "/azimut:discuss free"
+
+
 NEWS = """
 [[choice]]
 id = "team"
@@ -4707,6 +4823,7 @@ if __name__ == "__main__":
         check_progress_unmerged,
         check_commands,
         check_autopilot,
+        check_plan,
         check_choices,
         check_older_projects,
         check_command_list,

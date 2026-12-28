@@ -76,7 +76,7 @@ next command. `/azimut:progress` then picks the work up where it stopped, from t
 
 ## Autopilot
 
-`/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, discusses with itself the ones that are not ready, and leaves
+`/azimut start` only stops for a decision that is missing. `/azimut auto` does not stop: it takes the features in the order of the roadmap, one planned release after the other, discusses with itself the ones that are not ready, and leaves
 you a question in the sheet when it really needs you, before going on with the next one. It merges into `dev` and pushes `dev`, nothing else: `main`, tags and deployments wait for you.
 
 **From a description to an MVP.** `/azimut auto a shopping list sorted by aisle` creates the project, chooses its base, draws the smallest roadmap that makes the description true, and builds it. What goes beyond is listed, not built.
@@ -129,7 +129,7 @@ The method, the files and the commands are the same as in Claude Code: `/azimut:
 
 ## What you see
 
-**Overview**, the picture at the top: what is in progress, each part of the project, its settings, and what each model brought in the discussions and in the relay: how much of what it proposed was kept, and how often it was left out.
+**Overview**, the picture at the top: the releases to come if you plan some, each with its goal, its features and how many are delivered, what is in progress, each part of the project, its settings, and what each model brought in the discussions and in the relay: how much of what it proposed was kept, and how often it was left out.
 
 **All projects**, one line each: progress, what is being built, what comes next, what needs you.
 
@@ -181,6 +181,11 @@ area = "log"
 status = "active"           # idea, planned, active, done, retired
 goal = "Attach photos to a trip without filling the phone."
 parent = "offline"          # the feature it grows from
+release = "0.2"             # the release it is planned for, if you plan them
+
+[[release]]
+version = "0.2"             # out once git has the tag v0.2
+goal = "A whole trip is kept, with its photos."
 ```
 
 Dates, versions and what is in production are never written by hand: they are read from git.

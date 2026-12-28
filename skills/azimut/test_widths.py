@@ -102,9 +102,16 @@ BROUGHT = [
     f"Cannot be counted|{WORD}|relay 9, fable: {'9' * 100} changes, 1 kept",
 ]  # fmt: skip
 
+# The releases to come in English: each one, then what has none
+PLAN = [
+    f"next release: 2.0|2.0|1 of 3 delivered|{LONG}|✓ Vue du mois|● {WORD}|{LONG}",
+    f"{WORD}|no feature yet|{TRAP}",
+    "Without a release: 1 feature to build, 9 ideas",
+]
+
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, brought = __BROUGHT__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, plan = __PLAN__, brought = __BROUGHT__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -190,6 +197,22 @@ async function probe() {
     await frames(doc);
     if (window.trapped || doc.querySelector("main img")) bad.add(`${file}: what it says was run`);
     node.remove();
+  }
+  // The releases to come: the panel, the sheet behind a feature, and no panel without a release
+  {
+    window.trapped = 0;
+    const node = await frame(answers[0][1], 390), doc = node.contentDocument, panel = doc.getElementById("plan");
+    const told = [...panel.querySelectorAll("header .mono, h3, div > .mono, p, .what button")].map((found) => found.textContent).join("|");
+    if (told !== plan.join("|")) bad.add(`the releases to come: ${told}`);
+    await frames(doc);
+    if (window.trapped || panel.querySelector("img")) bad.add("the releases to come: what they say was run");
+    panel.querySelector(".what button").click();
+    if (doc.getElementById("heading").textContent !== "Vue du mois") bad.add("the releases to come: a feature does not open its sheet");
+    node.remove();
+    const none = await frame(answers[0][1].replace(/"plan": \\[.*?\\], "to_release"/, '"plan": [], "to_release"'), 390);
+    if (none.contentDocument.getElementById("plan").checkVisibility()) bad.add("the releases to come: an empty panel shows");
+    await frames(none.contentDocument);
+    none.remove();
   }
   // What each model brought: the panel, the sheet behind a pass, and no panel without a line
   {
@@ -317,10 +340,10 @@ def example(repo: Repo) -> dict[str, object]:
     """Return the data of a project with long names, every state and old commits."""
     features = [
         ("agenda", LONG, "done", 'delivered = 2026-03-02\nreview = ["Sur mobile"]'),
-        ("agenda_mois", "Vue du mois", "done", 'delivered = 2026-04-02\nparent = "agenda"'),
-        (WORD, WORD, "active", 'parent = "agenda_mois"'),
+        ("agenda_mois", "Vue du mois", "done", 'delivered = 2026-04-02\nparent = "agenda"\nrelease = "2.0"'),
+        (WORD, WORD, "active", 'parent = "agenda_mois"\nrelease = "2.0"'),
         ("export", "Export", "planned", f'parent = "{WORD}"'),
-        ("import", LONG, "planned", ""),
+        ("import", LONG, "planned", 'release = "2.0"'),
         ("partage", "Partage", "idea", ""),
         ("vieille", "Ancienne", "retired", ""),
         *((f"idee_{n}", f"Idée {n}", "idea", "") for n in range(8)),
@@ -333,6 +356,8 @@ def example(repo: Repo) -> dict[str, object]:
         area = list(areas)[i > 3]
         text += f'[[feature]]\nid = "{name}"\ntitle = "{title}"\narea = "{area}"\n'
         text += f'status = "{status}"\ngoal = "{LONG}, {LONG}."\n{more}\n'
+    for version, goal in (("2.0", LONG), (WORD, TRAP)):
+        text += f"[[release]]\nversion = '{version}'\ngoal = '{goal}'\n"
     (repo.root / "roadmap.toml").write_text(text)
     sheets = repo.root / "roadmap"
     sheets.mkdir()
@@ -439,7 +464,7 @@ def run(
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd), ("__BROUGHT__", BROUGHT)):  # fmt: skip
+    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd), ("__BROUGHT__", BROUGHT), ("__PLAN__", PLAN)):  # fmt: skip
         html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 
