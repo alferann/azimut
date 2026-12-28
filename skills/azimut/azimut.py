@@ -2066,7 +2066,7 @@ def tidy(text: str) -> str:
         kept.append(text[start:opening])
         start = end + 3
     lines = "".join([*kept, text[start:]]).split("\n")
-    return "\n".join(CONTROLS.sub("", " ".join(line.split())) for line in lines)
+    return "\n".join(" ".join(CONTROLS.sub(" ", line).split()) for line in lines)
 
 
 def empty_architecture(state: str) -> dict[str, Any]:
@@ -2094,9 +2094,10 @@ def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tupl
         names = ", ".join(ARCHITECTURES)
         report()(f"in roadmap.toml, it must be one of {names}", f"dans roadmap.toml, elle doit valoir {names}")  # fmt: skip
         state = "draft"  # as the hook does: no code on a doubt
-    text = ""
     try:
         # what is not understood is repeated by --check: never what a link leads to
+        if (home / "roadmap").is_symlink():
+            raise Refused("not read, roadmap/ is a link", "pas lue, roadmap/ est un lien")
         text = tidy(read_own(home / "roadmap" / "architecture.md", READABLE))
     except Refused as error:
         report("roadmap/architecture.md")(*error.args)
@@ -2179,8 +2180,9 @@ def build(
         for key in ("id", "title"):
             if not isinstance(table.get(key, ""), str):
                 raise tomllib.TOMLDecodeError(f"write {key} = {table[key]} in quotes")
-    misplaced = next((table for table in (*features, *areas) if "architecture" in table), None)
-    if misplaced and "architecture" not in roadmap:
+    tables = (value if isinstance(value, list) else [value] for value in roadmap.values())
+    misplaced = next((t for some in tables for t in some if isinstance(t, dict) and "architecture" in t), None)
+    if misplaced is not None and "architecture" not in roadmap:
         roadmap["architecture"] = misplaced.pop("architecture")  # as the hook reads it
     else:
         misplaced = None
@@ -2195,7 +2197,7 @@ def build(
         pending = [choice for choice in pending if choice["id"] != "architecture"]
         architecture, mistakes = read_architecture(home, roadmap["architecture"])
         problems += mistakes
-    if misplaced:
+    if misplaced is not None:
         problems.append(
             both(
                 "architecture in roadmap.toml: move it to the top, above the first [[area]]",

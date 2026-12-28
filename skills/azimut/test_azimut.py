@@ -1069,12 +1069,12 @@ def check_architecture(repo: Repo) -> None:
     # from someone else: a long line does not hold --all, nothing is obeyed by a terminal, no link is followed
     began = time.monotonic()
     for old, new in (("## Small", f"- a{' ' * 40_000}b\n\n## Small"), ("## Small", f"- a{'*' * 40_000}b\n\n## Small"), ("## Small", f"- Source ({')' * 40_000}\n\n## Small"),
-                     ("Browser", f"a{' ' * 40_000}b"), ("Browser", "(" * 40_000), ("# Arch", "<!--" * 20_000 + "\n# Arch")):  # fmt: skip
+                     ("Browser", f"a{' ' * 40_000}b"), ("Browser", "a" + "\x01 " * 40_000), ("Browser", "(" * 40_000), ("# Arch", "<!--" * 20_000 + "\n# Arch")):  # fmt: skip
         sheet.write_text(example.replace(old, new, 1))
         read_architecture(root, "draft")
     assert time.monotonic() - began < 5
     found, problems = read(example.replace("## Storage", "## \x1b]0;x\x07\x1b[2KStorage").replace(chosen, ""))
-    assert found["open"] == ["]0;x[2KStorage"], found["open"]
+    assert found["open"] == ["]0;x [2KStorage"], found["open"]
     secret = root / ".git/private"
     secret.write_text("token: abc123\n")
     sheet.unlink()
@@ -1082,6 +1082,13 @@ def check_architecture(repo: Repo) -> None:
     data, problems = build(root)
     assert "abc123" not in json.dumps(data, default=str) + "".join(problems) and "not a link" in "".join(problems), problems
     sheet.unlink()
+    (root / "roadmap").rename(root / ".git/elsewhere")
+    (root / ".git/elsewhere/architecture.md").write_text("token: abc123\n")
+    (root / "roadmap").symlink_to(root / ".git/elsewhere")
+    data, problems = build(root)
+    assert "abc123" not in json.dumps(data, default=str) + "".join(problems) and "roadmap/ is a link" in "".join(problems), problems
+    (root / "roadmap").unlink()
+    (root / ".git/elsewhere").rename(root / "roadmap")
     assert "longer than" in read("x" * 100_001)[1][0]
 
     # the word at the top of roadmap.toml, and the name it takes
@@ -1136,7 +1143,7 @@ def check_architecture_draft(repo: Repo) -> None:
             assert done.returncode and "no code before the user's yes" in done.stderr, (line, done)
         assert not commit("chore: ignore the secrets").returncode, line
     # misplaced, or in quotes: no code on a doubt, and it is said
-    for text in ('"architecture" = "draft"\n' + ROADMAP, ROADMAP + 'architecture = "draft"\n', ROADMAP.replace("[[feature]]", 'architecture = "draft"\n[[feature]]', 1)):
+    for text in ('"architecture" = "draft"\n' + ROADMAP, ROADMAP + 'architecture = "draft"\n', ROADMAP + '[models]\narchitecture = "draft"\n', ROADMAP + '[[release]]\nversion = "0.1"\ngoal = "x"\narchitecture = "draft"\n', ROADMAP.replace("[[feature]]", 'architecture = "draft"\n[[feature]]', 1)):
         (root / "roadmap.toml").write_text(text)
         assert "no code before the user's yes" in commit("feat(couleurs): a").stderr, text
         data, problems = build(root)
