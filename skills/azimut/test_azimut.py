@@ -749,6 +749,14 @@ def check_plan(repo: Repo) -> None:
         "\nNext release: 0.1 · 1/3 delivered\n  One </script> album.\n  missing: view, login\n"
     ) in text, text
     assert "\nNext\n  login" in text, text
+    skills = Path(__file__).parents[1]
+    # A discussion saves the assignment too. A release saves moves even if the user waits.
+    discuss = (skills / "discuss/SKILL.md").read_text()
+    assert discuss.index("which one it joins") < discuss.index('--save "discuss <id>"')
+    release = (skills / "azimut/release.md").read_text()
+    assert release.index("--json") < release.index('--save "release <x.y>"') < release.index("--check")
+    shown = ask(skills / "azimut", repo.root, "--json")
+    assert json.loads(shown.stdout)["plan"] == data["plan"]
 
     # all of a release before the next one, its ideas too, then what has none
     asked = "## Decisions\n- one\n\n## To decide\n- which?\n"

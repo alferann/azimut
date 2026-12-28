@@ -38,7 +38,7 @@ In autopilot (*Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`), nobo
    or dropped.
 6. **Show it** : for anything visible, draw a mockup in the project's own style, save it as the sheet's picture.
 7. **Write the sheet**. For each critic called, append one line in `Reviews` (*Sheet*), counting the numbered points and how many you used, or `left out` with the reason.
-   Split the feature if it holds several deliverable ones, mark which steps could be built in parallel. On a feature already started, what the user decided ends with `(answered by the user)`. Then `azimut.py --save "discuss <id>"`.
-   If the roadmap plans releases and the feature has none, ask which one it joins; if it plans none and this one opens the way to several others, offer to draw them. In autopilot, leave both as they are.
-   Open the page and ask for the go.
+   Split the feature if it holds several deliverable ones, mark which steps could be built in parallel. On a feature already started, what the user decided ends with `(answered by the user)`.
+   Outside autopilot, if releases are planned and the feature has none, ask which one it joins. With none planned and several features to follow, offer to draw the first releases.
+   Then `azimut.py --save "discuss <id>"`. Open the page and ask for the go.
 8. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then `/azimut start <feature>`.
