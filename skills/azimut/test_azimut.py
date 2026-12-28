@@ -1238,6 +1238,14 @@ def check_architecture_later(repo: Repo) -> None:
 
     assert asked("") == (True, True)
     assert asked("", "architecture = false\n") == (False, True)
+    # Before the project opts in, this file can be a feature's ordinary sheet.
+    sheet = root / "roadmap/architecture.md"
+    sheet.write_text("## Decisions\n- Leave this feature alone.\n")
+    (root / "roadmap.toml").write_text(ROADMAP.replace('"couleurs"', '"architecture"'))
+    data, problems = build(root)
+    assert data["architecture"] is None and data["features"][1]["sheet"] == sheet.read_text()
+    assert not [p for p in problems if p.startswith("architecture")], problems
+    sheet.unlink()
     # a new project, or one already drawn: the question would change nothing
     for state in ("draft", "observed", "approved"):
         assert asked(f'architecture = "{state}"\n') == (False, False), state
@@ -1267,6 +1275,14 @@ def check_architecture_later(repo: Repo) -> None:
     # what the project runs on stays until the answer; without the file, the sheet holds the table
     change, code = shape.split("## A big change\n")[1].split("## From the code\n")
     assert "`Chosen` stays" in change and "No `roadmap/architecture.md`" in change and "`Before`" in change
+    assert "starts in the sheet" in change and "move the table" in change
+    assert code.index("feature whose id is `architecture`") < code.index("open the page")
+    agents = (folder / "subagents.md").read_text(encoding="utf-8").split("**For an architecture**")[1]
+    assert "the feature's sheet" in agents and "`Reviews` of the file that has the table" in agents
+    critic = (folder / "../../agents/critic.md").read_text(encoding="utf-8")
+    assert "in the architecture or the feature's sheet" in critic
+    discuss = (folder / "../discuss/SKILL.md").read_text(encoding="utf-8")
+    assert "opponent of a big change in step 4 is still required" in discuss
     assert "Nothing changes in the code" in code and "Ask once" in code
     convert = (folder / "../convert/SKILL.md").read_text(encoding="utf-8")
     assert convert.index("Merge into `dev`") < convert.index("ask the choice `architecture`")

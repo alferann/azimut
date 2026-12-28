@@ -8,7 +8,7 @@ argument-hint: "[feature, or a few words about it]"
 
 In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity.md`, from the folder of this file, and wait for its text before any command: it says what is done otherwise there; without it, commits and agents are lost.
 
-One conversation that ends with a sheet ready to build from. Say so and stop if the feature is a fix or obviously small: it needs no discussion.
+One conversation that ends with a sheet ready to build from. A fix or an obviously small feature needs only the check for a big change in step 4. Settle that change or park the feature in autopilot, then stop.
 
 Find the feature and `settings.discuss` together with `python3 ${CLAUDE_SKILL_DIR}/../azimut/azimut.py <project> --json`. The user may give an id, part of a title or a
 description. Nothing given : propose, with AskUserQuestion, the next planned features without `Decisions` and the ones with open points. Nothing
@@ -19,7 +19,7 @@ When `git check-ignore roadmap.toml` prints nothing, the project still commits i
 In autopilot (*Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`), nobody answers: park the feature on a big change, otherwise take in 4 the option you would recommend, write it under `Decided alone`, with the points of the critic you keep and their origin, write a short sheet even for a small feature, skip 5, and do not ask for the go in 7.
 
 1. **Read first** : as soon as the feature is found, if `settings.discuss` names a model, launch it once as the critic (*Agents*, **Critic** in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md` and *Models* in `${CLAUDE_SKILL_DIR}/../azimut/models.md`).
-   Otherwise skip every instruction about the critic, its `Reviews` line included.
+   Otherwise skip the critic of the sheet and its `Reviews` line. The opponent of a big change in step 4 is still required.
    Read the sheet, its neighbours in the roadmap and the code concerned without waiting. Never ask what they answer. Check
    on the web only what the design depends on (a tool's real capability, how the best products solve it). Wide code or several outside
    questions : readers and researchers in parallel, while you go on.

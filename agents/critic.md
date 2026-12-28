@@ -37,9 +37,9 @@ Model : <the exact ID your environment gives you, or unknown>
 
 ## When your brief says it is an architecture
 
-There is no code yet, and the user is about to choose. What is above holds, except this.
+The user is about to choose. What is above holds, except this.
 
-**The goal** : say where this architecture would fail them, before they say yes. Read `roadmap/architecture.md`, then what it must carry: the releases and features of `roadmap.toml`, the constraints of `AGENTS.md`.
+**The goal** is to say where this architecture would fail them before they say yes. For a new project, read `roadmap/architecture.md`. For a big change, judge only the choice named in the brief, in the architecture or the feature's sheet. Check the cost of leaving what the code uses today. In both cases read the releases and features of `roadmap.toml` and the constraints of `AGENTS.md`.
 
 **The questions**, for each choice then for the whole:
 - **Breaks** : the feature or the release that the recommended option cannot carry, or only at a cost its table does not say; two choices that do not go together.

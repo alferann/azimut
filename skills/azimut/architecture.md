@@ -81,20 +81,23 @@ Stopped halfway, it goes on at the first thing missing: what is `Chosen` stays. 
 
 What counts as one is in *How much process*. Only that choice comes back: the others stay settled, `architecture` in `roadmap.toml` does not move, and only the feature that brings it waits, with the question as one point of its `To decide`. In autopilot, stop at that point, with the option you recommend: the feature is parked.
 
-1. **Write it** in `roadmap/architecture.md` : a column for each new option in the table of that choice, whose `To leave it` says, for the present one, what moves (code, data). `Recommended`, `Why here` and `Would change it` are put right. `Chosen` stays: the project runs on it until the user answers. A choice that is not there yet gets its section, whose first option is to do without.
-   No `roadmap/architecture.md` : the same table and the same lines in the `Decisions` of the sheet. The file is not created for that, and nothing else is asked.
+1. **Write it** in the existing table of that choice in `roadmap/architecture.md`. Add a column for each new option. For the present one, `To leave it` says what moves (code, data). Update `Recommended`, `Why here` and `Would change it`. `Chosen` stays until the user answers.
+   No `roadmap/architecture.md`, or no `architecture` key in `roadmap.toml` (the file can be a feature's sheet) means the table and its lines go in `Decisions` of the feature concerned. Create no architecture file for that.
+   A new choice in an approved or observed project also starts in the sheet. The first option is to do without. This keeps the project settled without inventing a past decision. Save the table and the question with `--save` before asking.
 2. **The opponent**, on this choice alone, as in 2 of *From the draft to the yes*, even if a critic has read the sheet. Its line goes in `Reviews` of the file that has the table.
 3. **Ask**, alone in its question, with the page open on the table: what each option changes and costs, the objection. Keeping what is there is always one of them.
-4. **Write the answer** : `Chosen` with its date, and `Before` for the older one (without a date, the day it came into git). Kept as it was, `Chosen` does not move, and the feature does without or goes back to `idea`. In the sheet, one line in `Decisions`, ending with `(answered by the user)`, and the point leaves `To decide`. Then `--save`, `--check`. `AGENTS.md` changes with the code.
+4. **Write the answer** in `Chosen` with its date. On a replacement, keep the old choice in `Before` (without a date, the day it came into git). Keeping the current option leaves an existing `Chosen` as it was, and the feature does without or goes back to `idea`.
+   For a new choice in an approved or observed project, now move the table, its lines and its review into the architecture. In every case, record the answer in `Decisions` of the sheet, ending with `(answered by the user)`, and remove the point from `To decide`. Then `--save`, `--check`. `AGENTS.md` changes with the code.
 
 ## From the code
 
-`/azimut architecture`. The file exists: open the page, and say in a few lines the drawing, each choice and what is still open. A draft then goes on with *From the draft to the yes*, a choice the user wants to change with *A big change*.
+`/azimut architecture`. First check `roadmap.toml`. A feature whose id is `architecture` owns that path. Leave its sheet alone until the user agrees to another id. Move the sheet with the feature and keep the old id in its `scopes`.
 
-Otherwise, draw it from what the project does today. Nothing changes in the code, and nothing waits for it.
+With an `architecture` key, open the page and say in a few lines the drawing, each choice and what is still open. A draft resumes as in `/azimut:progress`, even if interrupted before the file was written. That keeps the single discussion for an MVP. A choice the user wants to change after approval goes through *A big change*.
+
+Otherwise, draw it from what the project does today. If the file already exists without the key, check it against the code and finish it where it stopped. Nothing changes in the code, and nothing waits for it.
 
 1. **Read** the code, its configuration and how it is deployed, not only what a README says of them. Large project: one reader per part.
 2. **Write** `roadmap/architecture.md` as **Observed** says, then `architecture = "observed"` in `roadmap.toml`. `Against` holds the weak point, in plain words: what would happen to the user, and when ("two phones that write at once lose an entry"), only if the code shows it.
-   A feature whose id is `architecture` has that file as its sheet: ask for another id first, the old one going in its `scopes`.
 3. **Say it** : `azimut.py --save "architecture"`, `--check`, the page open, then the weak points that matter most, three at most, and what is `unknown`.
 4. **Ask once** which of them become a feature. Each one wanted is an `idea`, in its part. No answer, or in autopilot: none, they stay in the file.

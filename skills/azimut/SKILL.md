@@ -9,6 +9,7 @@ argument-hint: "[all | idea <text> | start <feature> | auto [feature, or the des
 In Codex, first read `codex.md`, in Antigravity `antigravity.md`, from the folder of this file, and wait for its text before any command: it says what is done otherwise there; without it, commits and agents are lost.
 
 - `roadmap.toml` : the parts of the project and the list of features. What exists, what comes next.
+- `roadmap/architecture.md` : the choices that shape the project, when it has an `architecture` in `roadmap.toml`.
 - `roadmap/<id>.md` : the sheet of a feature. The user reads it in the page, Claude builds from it, an agent gets it as its
   brief: one text, never two. `roadmap/<id>.webp|png|svg` and `roadmap/<id>__<caption>.*` are its pictures.
 - `azimut.toml` : how Azimut works on this project, one key per choice. What there is to choose is in `${CLAUDE_SKILL_DIR}/choices.toml`.
