@@ -1969,7 +1969,7 @@ def read_shaping(title: str, text: str, observed: bool, wrong: Callable[[str, st
         if key == "source" and fold(about) in by_name:
             source, date = read_dated(said)
             by_name[fold(about)]["sources"].append({"text": source, "date": date})
-        elif key == "before" and (old := re.fullmatch(rf"(.+?), ({DATE})\s*:\s*(.+)", said)):
+        elif key == "before" and (old := re.fullmatch(rf"(.+?), ({DATE})\s*:\s*(.+)", said)) and read_dated(old[2])[1]:  # fmt: skip
             before.append({"name": old[1], "date": old[2], "why": old[3]})
         elif key in ONCE and key not in once:
             once[key] = said

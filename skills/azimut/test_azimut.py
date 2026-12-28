@@ -1010,6 +1010,7 @@ def check_architecture(repo: Repo) -> None:
         (chosen, "- Chosen: SQLite\n", "Storage: chosen without its date"),
         (chosen, chosen + chosen, "Storage: not read, unknown or written twice: Chosen: SQLite"),
         (chosen, chosen + "- Before: Postgres, too slow\n", "Storage: not read, unknown or written twice: Before: Postgres"),
+        (chosen, chosen + "- Before: Postgres, 2026-13-02: too slow\n", "Storage: not read, unknown or written twice: Before: Postgres"),
         (chosen, chosen + "\nAs we said.\n", "Storage: not read, unknown or written twice: As we said."),
         ("## Drawing\n", "## Drawing\n- a server\n", "Drawing: not read, unknown or written twice: a server"),
         ("## Drawing\n", "One family.\n\n## Drawing\n", "architecture: not read, unknown or written twice: One family."),
