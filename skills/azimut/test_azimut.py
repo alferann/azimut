@@ -24,6 +24,7 @@ from azimut import (
     build,
     install_hook,
     progress,
+    read_architecture,
     read_lang,
     read_sheet,
     render,
@@ -1031,7 +1032,9 @@ def check_architecture(repo: Repo) -> None:
         ("Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Folder of photos (on the disk)\n", "", "architecture: no drawing of the whole"),
     ):  # fmt: skip
         assert old in example, old
-        problems = read(example.replace(old, new, 1))[1]
+        # without the rest of the project, which takes a second each time
+        sheet.write_text(example.replace(old, new, 1))
+        problems = [en.removeprefix("architecture, ") for en, _ in read_architecture(root, "draft")[1]]
         extra = [p for p in problems if "to fill in the table" not in p or "to fill" in expected]
         assert any(p.startswith(expected) for p in problems), (expected, problems)
         assert len(extra) == 1 or "has no name" in expected, (expected, problems)
