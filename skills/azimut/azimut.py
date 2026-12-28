@@ -4,7 +4,8 @@
 roadmap.toml says what exists, roadmap/<id>.md holds the detail of a feature
 (what Claude builds from), roadmap/<id>*.png|webp|jpg|svg its pictures, and git
 says when. A commit belongs to a feature when its conventional scope is the
-feature id: ``fix(agenda): ...``.
+feature id: ``fix(agenda): ...``. roadmap/architecture.md holds the choices that
+shape the project, once ``architecture`` in roadmap.toml says where they stand.
 
 When git ignores roadmap.toml, the roadmap stays on this machine: its history is in a
 repository of its own, .git/azimut, and all worktrees use the one of the main folder.
@@ -72,6 +73,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 import webbrowser
@@ -132,6 +134,39 @@ STATE = re.compile(
     re.IGNORECASE,
 )
 ALONE_TITLES = ("Decided alone", "Décidé seul")
+# roadmap/architecture.md: its sections, the rows of its tables and its lines, in both languages
+ARCHITECTURES = ("draft", "approved", "observed")
+PARTS = {
+    "drawing": ("Drawing", "Schéma"),
+    "small": ("Small choices", "Petits choix"),
+    "reviews": ("Reviews", "Relectures"),
+}
+ROWS = {
+    "for": ("For", "Pour"),
+    "against": ("Against", "Contre"),
+    "cost": ("Cost a month", "Coût par mois"),
+    "depends": ("Depends on", "Dépend de"),
+    "leave": ("To leave it", "Pour en sortir"),
+}
+ONCE = {
+    "recommended": ("Recommended", "Recommandé"),
+    "why": ("Why here", "Pourquoi ici"),
+    "change": ("Would change it", "Changerait la réponse"),
+    "chosen": ("Chosen", "Choisi"),
+    "only": ("Only one", "Une seule option"),
+}
+LINES = ONCE | {
+    "source": ("Source", "Source"),
+    "objection": ("Objection", "Objection"),
+    "answer": ("Answer", "Réponse"),
+    "before": ("Before", "Avant"),
+    "settled": ("Settled", "Réglés"),
+}
+# "Label: text", or "Label (the model, or the option): text"
+LINE = re.compile(r"\**([^:(*]+)\**\s*(?:\((.*?)\))?\**\s*:\**\s*(.*)")
+DATE = r"\d{4}-\d{2}-\d{2}"
+# between two boxes of the drawing, not inside the parentheses of one
+LINK = re.compile(r"\s+(-+>|→|\+)\s+(?![^()]*\))")
 # git's well-known empty tree: what the first release is compared with
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # the folders where Antigravity finds hooks, which it runs without a question
@@ -1792,6 +1827,270 @@ def read_sheet(root: Path, name: str, whole: bool = True) -> dict[str, Any]:
     }
 
 
+def fold(text: str) -> str:
+    """Return a name as it is compared: without bold, code nor capitals."""
+    return re.sub(r"\*\*|`", "", text).strip().casefold()
+
+
+def find_key(names: dict[str, tuple[str, str]], text: str) -> str | None:
+    """Return what a label of architecture.md stands for, in either language."""
+    wanted = fold(text)
+    return next((key for key in names if wanted in map(fold, names[key])), None)
+
+
+def read_line(point: str) -> tuple[str | None, str, str]:
+    """Return what a line is, who or what it is about, and what it says."""
+    if not (found := LINE.fullmatch(point)):
+        return None, "", ""
+    return find_key(LINES, found[1]), (found[2] or "").strip(), found[3].strip()
+
+
+def read_dated(text: str) -> tuple[str, str | None]:
+    """Cut "SQLite, 2026-12-28" in two; no date when it is missing or cannot exist."""
+    if not (found := re.search(rf"({DATE})\)?\.?$", text)):
+        return text, None
+    try:
+        dt.date.fromisoformat(found[1])
+    except ValueError:
+        return text, None
+    return text[: found.start()].rstrip(" ,("), found[1]
+
+
+def cut_section(text: str) -> tuple[list[list[str]], list[str], list[str]]:
+    """Return the rows of the table of a section, its points and its other lines."""
+    rows, points, rest = [], [], []
+    inside = False  # a point goes on until an empty line
+    for line in map(str.strip, text.split("\n")):
+        if line.startswith("|"):
+            if not re.fullmatch(r"[|\s:-]+", line):
+                cells = re.split(r"(?<!\\)\|", line)[1:]
+                if not cells[-1].strip():  # after the last bar
+                    cells.pop()
+                rows.append([cell.replace("\\|", "|").strip() for cell in cells])
+            inside = False
+        elif found := re.match(r"[-*+] +(.+)", line):
+            points.append(found[1])
+            inside = True
+        elif line and inside:
+            points[-1] += f" {line}"
+        else:
+            inside = False
+            if line and not line.startswith("```"):
+                rest.append(line)
+    return rows, points, rest
+
+
+def read_objections(points: list[str], wrong: Callable[[str, str], None]) -> tuple[list[dict[str, Any]], list[str]]:  # fmt: skip
+    """Take the objections of another model out of the points, each with its answer."""
+    objections: list[dict[str, Any]] = []
+    others = []
+    for point in points:
+        key, model, text = read_line(point)
+        if key == "objection":
+            objections.append({"model": model, "text": text, "answer": ""})
+        elif key == "answer" and objections and not objections[-1]["answer"]:
+            objections[-1]["answer"] = text
+        else:
+            others.append(point)
+    for objection in objections:
+        told = textwrap.shorten(objection["text"], 60, placeholder="...")
+        if not objection["model"]:
+            wrong(f"which model objects? Objection (<model>): {told}", f"quel modèle objecte ? Objection (<modèle>) : {told}")  # fmt: skip
+        if not objection["answer"]:
+            wrong(f"objection without an answer: {told}", f"objection sans réponse : {told}")
+    return objections, others
+
+
+def tell_unread(lines: list[str], wrong: Callable[[str, str], None]) -> None:
+    """Say what the page will not show, rather than lose it in silence."""
+    for line in lines:
+        told = textwrap.shorten(line, 60, placeholder="...")
+        wrong(f"not read, unknown or written twice: {told}", f"pas lu, inconnu ou écrit deux fois : {told}")  # fmt: skip
+
+
+def read_options(rows: list[list[str]], rest: list[str], wrong: Callable[[str, str], None]) -> list[dict[str, Any]]:  # fmt: skip
+    """Read the table of a choice, one option in each column."""
+    names = [re.sub(r"\*\*|`", "", name).strip() for name in rows[0][1:]] if rows else []
+    cells: dict[str, list[str]] = {}
+    for label, *values in rows[1:]:
+        key = find_key(ROWS, label)
+        if not key or key in cells or len(values) > len(names):
+            rest.append(f"| {label} |")
+        else:
+            cells[key] = values + [""] * (len(names) - len(values))
+    for key in ROWS:
+        cells.setdefault(key, [""] * len(names))
+    empty = {
+        key: [name for name, cell in zip(names, cells[key], strict=True) if not cell.strip(" -–—?.…*")]
+        for key in ROWS
+    }  # fmt: skip
+    if "" in names:
+        wrong("an option of the table has no name", "une option du tableau n'a pas de nom")
+    if any(empty.values()):
+        en, fr = (
+            ", ".join(f"{ROWS[key][lang]} ({', '.join(left)})" for key, left in empty.items() if left)
+            for lang in (0, 1)
+        )  # fmt: skip
+        wrong(f"to fill in the table: {en}", f"à remplir dans le tableau : {fr}")
+    return [
+        {"name": name, **{key: cells[key][i] for key in ROWS}, "sources": []}
+        for i, name in enumerate(names)
+    ]
+
+
+def check_cost(option: dict[str, Any], wrong: Callable[[str, str], None]) -> None:
+    """A price has its source and the date it was read, or it is said to be unknown."""
+    name, cost = option["name"], option["cost"].strip("* ")
+    if not cost or re.match(r"unknown|inconnu", cost, re.IGNORECASE):
+        return
+    if not re.search(r"\d", cost):
+        wrong(f"cost of {name}: write a number, or unknown", f"coût de {name} : écrire un nombre, ou inconnu")  # fmt: skip
+    # nothing to pay for what runs at home; a free plan is written with its limit
+    elif re.search(r"[1-9]", cost) and not any(s["text"] and s["date"] for s in option["sources"]):
+        wrong(
+            f"cost of {name}: give its source and the date it was read, - Source ({name}): <address>, <yyyy-mm-dd>",
+            f"coût de {name} : donner sa source et la date de lecture, - Source ({name}) : <adresse>, <aaaa-mm-jj>",
+        )
+
+
+def read_shaping(title: str, text: str, observed: bool, wrong: Callable[[str, str], None]) -> dict[str, Any]:  # fmt: skip
+    """Read a choice that shapes the project: its options, the one taken, and why.
+
+    One observed in the code was not weighed: only what is there has to be described.
+    """
+    rows, points, rest = cut_section(text)
+    options = read_options(rows, rest, wrong)
+    by_name = {fold(option["name"]): option for option in options}
+    objections, points = read_objections(points, wrong)
+    once: dict[str, str] = {}
+    before = []
+    for point in points:
+        key, about, said = read_line(point)
+        if key == "source" and fold(about) in by_name:
+            source, date = read_dated(said)
+            by_name[fold(about)]["sources"].append({"text": source, "date": date})
+        elif key == "before" and (old := re.fullmatch(rf"(.+?), ({DATE})\s*:\s*(.+)", said)):
+            before.append({"name": old[1], "date": old[2], "why": old[3]})
+        elif key in ONCE and key not in once:
+            once[key] = said
+        else:
+            rest.append(point)
+    tell_unread(rest, wrong)
+
+    for option in options:
+        check_cost(option, wrong)
+    if not options:
+        wrong("no table of its options", "pas de tableau de ses options")
+    elif len(by_name) < 2 and not once.get("only") and not observed:
+        wrong("only one option: add another, or say why, - Only one: <reason>", "une seule option : en ajouter une autre, ou dire pourquoi, - Une seule option : <raison>")  # fmt: skip
+    needed = ("why", "change") if len(by_name) < 2 else ("recommended", "why", "change")
+    if left := [ONCE[key] for key in needed if not once.get(key) and not observed]:
+        en, fr = (", ".join(names) for names in zip(*left, strict=True))
+        wrong(f"missing: {en}", f"il manque : {fr}")
+    picked = {"recommended": once.get("recommended", "")}
+    picked["chosen"], date = read_dated(once.get("chosen", ""))
+    for key, name in picked.items():
+        if name and fold(name) not in by_name:
+            wrong(f"{ONCE[key][0]}: {name} is not in the table", f"{ONCE[key][1]} : {name} n'est pas dans le tableau")  # fmt: skip
+        picked[key] = by_name.get(fold(name), {}).get("name")
+    if picked["chosen"] and not date and not observed:
+        wrong("chosen without its date", "choisi sans sa date")
+    return {
+        "title": title,
+        "options": options,
+        **picked,
+        "date": date,
+        **{key: once.get(key, "") for key in ("why", "change", "only")},
+        "objections": objections,
+        "before": before,
+    }
+
+
+def read_drawing(lines: list[str]) -> list[list[dict[str, str]]]:
+    """Read "Browser (phone) -> Server + Files": on each line, boxes and what links them."""
+    drawing = []
+    for line in lines:
+        first, *others = LINK.split(line)
+        pairs = [("", first), *zip(others[::2], others[1::2], strict=True)]
+        drawing.append([])
+        for link, box in pairs:
+            found = re.fullmatch(r"(.+?)\s*\((.*)\)", box)
+            name, detail = found.groups() if found else (box, "")
+            drawing[-1].append({"name": name, "detail": detail, "link": "+" if link == "+" else link and "->"})  # fmt: skip
+    return drawing
+
+
+def read_architecture(home: Path, state: Any) -> tuple[dict[str, Any], list[tuple[str, str]]]:
+    """Read roadmap/architecture.md, what is still to settle in it and what is wrong."""
+    problems: list[tuple[str, str]] = []
+
+    def report(title: str = "") -> Callable[[str, str], None]:
+        place = f"architecture, {title}" if title else "architecture"
+        return lambda en, fr: problems.append(both(f"{place}: {en}", f"{place} : {fr}"))
+
+    if state not in ARCHITECTURES:
+        names = ", ".join(ARCHITECTURES)
+        report()(f"in roadmap.toml, it must be one of {names}", f"dans roadmap.toml, elle doit valoir {names}")  # fmt: skip
+        state = "draft"  # as the hook does: no code on a doubt
+    path = home / "roadmap" / "architecture.md"
+    text = read_text(path) if path.exists() else ""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    before, *sections = re.split(r"^## +(.+)\n?", text, flags=re.MULTILINE)
+    found: dict[str, Any] = {
+        "state": state,
+        "drawing": [],
+        "objections": [],  # on the whole
+        "choices": [],
+        "small": {"points": [], "settled": None},
+        "open": [],
+        "passes": read_passes(text),
+    }
+    if not text.strip():
+        report()("no roadmap/architecture.md", "pas de roadmap/architecture.md")
+        return found, problems
+
+    tell_unread([line for line in before.split("\n") if line.strip() and not line.startswith("# ")], report())  # fmt: skip
+    for title, body in zip(sections[::2], sections[1::2], strict=True):
+        part, title, wrong = find_key(PARTS, title), title.strip(), report(title.strip())
+        if part == "reviews":
+            continue
+        if not part:
+            choice = read_shaping(title, body, state == "observed", wrong)
+            found["choices"].append(choice)
+            if not choice["chosen"]:
+                found["open"].append(title)
+            continue
+        rows, points, rest = cut_section(body)
+        objections, points = read_objections(points, wrong)
+        found["objections"] += objections
+        rest_of_table = [f"| {' | '.join(row)} |" for row in rows]
+        if part == "drawing":
+            found["drawing"] += read_drawing(rest)
+            tell_unread(rest_of_table + points, wrong)
+            continue
+        small = found["small"]
+        for point in points:
+            key, _, said = read_line(point)
+            if key != "settled":
+                small["points"].append(point)
+            elif not (date := read_dated(said)[1]):
+                wrong("settled without its date", "réglés sans leur date")
+            else:
+                small["settled"] = date
+        tell_unread(rest_of_table + rest, wrong)
+        if small["points"] and not small["settled"]:
+            found["open"].append(title)
+
+    if not found["drawing"]:
+        report()("no drawing of the whole", "pas de schéma de l'ensemble")
+    if not found["choices"]:
+        report()("no choice that shapes the project", "aucun choix qui structure le projet")
+    if found["open"] and state != "draft":
+        names = ", ".join(found["open"])
+        report()(f"{state}, but still to settle: {names}", f"{state}, mais encore à régler : {names}")  # fmt: skip
+    return found, problems
+
+
 def build(
     root: Path, whole: bool = True, harness: str = "claude"
 ) -> tuple[dict[str, Any], list[str]]:
@@ -1818,6 +2117,10 @@ def build(
     history = read_history(root, set(declared), whole)
     settings, pending, mistakes = read_settings(home)
     problems = [*mistakes, *check_git(root, home, history["branches"], harness)]
+    architecture = None
+    if "architecture" in roadmap:
+        architecture, mistakes = read_architecture(home, roadmap["architecture"])
+        problems += mistakes
     by_id: dict[str, dict[str, Any]] = {}
     unfinished = set()
     for feature in features:
@@ -1845,6 +2148,13 @@ def build(
                     f"{name} : id et title sont obligatoires",
                 )
             )
+        if architecture and name == "architecture":
+            problems.append(
+                both(
+                    f"{name}: this id is the one of roadmap/architecture.md, give the feature another",
+                    f"{name} : cet id est celui de roadmap/architecture.md, en donner un autre à la feature",
+                )
+            )
         if feature.get("status") not in STATUSES:
             problems.append(
                 both(
@@ -1864,6 +2174,8 @@ def build(
         feature.update(read_sheet(home, name, whole))
     if (home / "roadmap").is_dir():
         for sheet in sorted((home / "roadmap").glob("*.md")):
+            if architecture and sheet.stem == "architecture":
+                continue
             if sheet.stem not in by_id:
                 problems.append(
                     both(
@@ -2019,6 +2331,7 @@ def build(
         "areas": areas or [{"id": None, "title": roadmap.get("project", home.name)}],
         "features": features,
         "releases": history["releases"],
+        "architecture": architecture,
         "plan": plan,
         "to_release": history["to_release"],
         "unpushed": history["unpushed"],
@@ -2075,8 +2388,8 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
     """Keep what the Paseo plugin and the page of all projects show."""
     kept = ("id", "title", "area", "status", "goal", "review", "steps", "next", "open",
             "alone", "ready", "here", "unmerged", "command", "place")  # fmt: skip
-    copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "plan",
-              "to_release", "unpushed", "uncommitted", "branch", "last", "next", "command")  # fmt: skip
+    copied = ("lang", "project", "summary", "autopilot", "settings", "areas", "architecture",
+              "plan", "to_release", "unpushed", "uncommitted", "branch", "last", "next", "command")  # fmt: skip
     say = speak(data["lang"])
     return {
         **{key: data[key] for key in copied},
@@ -2137,8 +2450,24 @@ def missing(summary: dict[str, Any], release: dict[str, Any]) -> list[str]:
     return [name for name in release["features"] if name not in done]
 
 
+def is_draft(summary: dict[str, Any]) -> bool:
+    """Tell whether the architecture waits for the user: until then, nothing is built."""
+    return bool(summary["architecture"]) and summary["architecture"]["state"] == "draft"
+
+
+def tell_draft(architecture: dict[str, Any], say: Say) -> str:
+    """Say what a draft of the architecture waits for."""
+    if not architecture["choices"]:
+        return say("its choices are still to write", "ses choix restent à écrire")
+    if left := ", ".join(architecture["open"]):
+        return say(f"to settle: {left}", f"à régler : {left}")
+    return say("every choice is settled, your yes to the whole is missing", "tous les choix sont réglés, il manque ton oui à l'ensemble")  # fmt: skip
+
+
 def suggest(summary: dict[str, Any]) -> str:
     """Return the command that moves the project forward."""
+    if is_draft(summary):
+        return "/azimut:progress"  # goes on at the next choice
     if active := in_progress(summary):
         return active[0]["command"]
     plan = summary["plan"]
@@ -2162,6 +2491,8 @@ def waits(feature: dict[str, Any]) -> bool:
 
 def upcoming(summary: dict[str, Any]) -> str | None:
     """Return the next command in autopilot, if something can move without the user."""
+    if is_draft(summary):
+        return None
     # a branch left on a delivered feature is a fix the user began: theirs to finish
     active = [f for f in in_progress(summary) if f["status"] == "active"]
     for feature in (*active, *line_up(summary)):
@@ -2230,6 +2561,9 @@ def progress(summary: dict[str, Any], say: Say, harness: str = "claude") -> str:
             if feature["open"]:
                 lines.append(f"    {feature['open']} {say('to decide', 'à décider')}")
 
+    if is_draft(summary):
+        lines.append(f"\n{say('Architecture: draft, no code before your yes', 'Architecture : brouillon, pas de code avant ton oui')}")  # fmt: skip
+        lines.append(f"  {tell_draft(summary['architecture'], say)}")
     if summary["plan"]:
         release = summary["plan"][0]
         size, waited = len(release["features"]), missing(summary, release)
@@ -2994,7 +3328,10 @@ def main() -> int:
     if args.next:
         say = speak(data["lang"])
         nothing = say("Nothing left that can move without you", "Plus rien ne peut avancer sans toi")  # fmt: skip
-        following = upcoming(summarize(data))
+        summary = summarize(data)
+        following = upcoming(summary)
+        if is_draft(summary):
+            nothing += f". Architecture, {tell_draft(summary['architecture'], say)}"
         print(typed(following, args.harness) if following else nothing)
         return 0
     if args.json:

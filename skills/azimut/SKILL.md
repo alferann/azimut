@@ -20,7 +20,7 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Where the roadmap is
 
-`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores all three. Never force them into a commit with `git add -f`. Even if you delete them later, the earlier commit still holds them.
+`roadmap.toml`, `roadmap/` and `azimut.toml` stay on this disk. Git ignores all three. Never force them into a commit with `git add -f`: deleted later, they stay in its history.
 
 - **One for all branches and worktrees** : in the main folder, the one where `.git` is a folder (`git rev-parse --path-format=absolute --git-common-dir` gives its path). Read and write it there, whatever is checked out; a brief gives its whole path. `azimut.py` finds it from anywhere.
 - **Its history** lives in `.git/azimut`. After a change, run `azimut.py --save "<what changed>"`, then `--check`. The views `--json`, `--stdout` and `--all` never save or restore files.
@@ -30,13 +30,14 @@ Nothing else is written: no phase folder, no state file, no report.
 
 ## Files to read
 
-Five sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
+Six sections have a file of their own, beside this one in `${CLAUDE_SKILL_DIR}`, and keep their name everywhere. Before what its line says, read the whole file with a tool, never from memory, and again after a compaction: its rules hold as much as those written here.
 
 | Section | File | Read it before |
 | --- | --- | --- |
 | *Agents* | `subagents.md` | building, delivering or improving anything, a small feature too; launching any agent |
 | *Models* | `models.md` | building, delivering or improving anything, a small feature too; launching an agent of Azimut or calling another model |
 | *Choices* | `choices.md` | `/azimut choices`; asking, settling or changing anything of `azimut.toml`, in autopilot too |
+| *Architecture* | `architecture.md` | reading or writing `roadmap/architecture.md` |
 | *Release* | `release.md` | `/azimut release` |
 | *Autopilot* | `autopilot.md` | anything done in autopilot; going through a `Decided alone` with the user. In Codex `codex_autopilot.md` with it, in Antigravity `antigravity_autopilot.md`, before any command |
 
@@ -44,12 +45,11 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut delive
 
 ## Commands
 
-`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are always written in English, whatever language you speak with the user.
+`azimut.py` below is `python3 ${CLAUDE_SKILL_DIR}/azimut.py`. Commands are written in English, whatever the user's language.
 
 - `/azimut` : run `azimut.py <project>`, which opens the page, then say in a few lines what is active, what comes next, what is marked for review.
 - `/azimut:progress` : the same in a few lines of chat, without the page, with the next command. The way back in after `/clear`.
-- `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder is where the user keeps their repositories; from inside one, its
-  parent is the default. Then one line per project that needs something.
+- `/azimut all` : run `azimut.py --all <folder>`, the page of all projects. The folder holds the user's repositories; from inside one, its parent is the default. Then one line per project that needs something.
 - `/azimut idea <text>` : add a feature with `status = "idea"`, in its part, with a one-sentence `goal`.
 - `/azimut start <feature>`, `/azimut deliver <feature>`, `/azimut release <x.y>` : the steps below, *Release* for the last.
 - `/azimut improve <feature>` : a critic who did not build it tries a delivered feature. The user picks what to build. Autopilot takes the recommendations. See **Improve** under *Git*.
@@ -68,7 +68,7 @@ On with `/azimut auto`, for that run. Otherwise `/azimut start`, `/azimut delive
 
 ## roadmap.toml
 
-At the top: `project`, `summary`.
+At the top: `project`, `summary`, and `architecture` if it has one: `"draft"` means no code before the user's yes (*Architecture*).
 
 `[[area]]` : `id`, `title`, `summary`. The parts the user thinks in (for a trading app: journal, investment, backtest), not the technical layers.
 

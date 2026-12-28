@@ -898,6 +898,217 @@ def check_plan_life(repo: Repo) -> None:
     assert read(("album", "done", "0.7"))[1] == ["album: release 0.7 does not exist"]
 
 
+def read_example() -> str:
+    """Return the file that the method gives as a model."""
+    text = Path(__file__).with_name("architecture.md").read_text(encoding="utf-8")
+    return re.search(r"```markdown\n(.*?)```", text, re.S)[1]
+
+
+FRENCH = """# Architecture
+## Schéma
+Navigateur (téléphone) → Serveur (C++ + Python) --> SQLite
+```
+Serveur + Photos
+```
+## Stockage
+| | **SQLite** | Postgres |
+|---|---|---|
+| Pour | un fichier | plusieurs \\| à la fois |
+| **Contre** | une machine | un serveur |
+| Coût par mois | 0 € | 0 € jusqu'à 500 Mo |
+| Dépend de | rien | un serveur |
+| Pour en sortir | facile | facile |
+
+- Source (Postgres) : https://example.com/prix (2026-12-28)
+- **Recommandé** : SQLite
+- **Pourquoi ici** : une famille,
+  une machine.
+- Changerait la réponse : une seconde machine.
+- Objection (fable high) : trop lent.
+  - Réponse : non, essayé.
+- Avant : Postgres, 2026-11-02 : la seconde machine n'est pas venue.
+- Choisi : `sqlite`, 2026-12-28
+## Petits choix
+- Tests : pytest
+- Réglés : 2026-12-28
+"""
+
+
+def check_architecture(repo: Repo) -> None:
+    """The choices that shape a project: read as they are written, and what is missing said."""
+    root, example = repo.root, read_example()
+    (root / "roadmap").mkdir()
+    sheet = root / "roadmap/architecture.md"
+
+    def read(text: str, state: str = '"draft"', more: str = "") -> tuple[dict, list[str]]:
+        (root / "roadmap.toml").write_text(f"architecture = {state}\n{ROADMAP}{more}")
+        sheet.write_text(text)
+        data, problems = build(root)
+        assert render(data) and run_progress(repo)
+        return data["architecture"], [p.removeprefix("architecture, ") for p in problems if p.startswith("architecture") or "architecture.md" in p]  # fmt: skip
+
+    # the model of the method is itself without a mistake
+    found, problems = read(example, '"approved"')
+    assert not problems, problems
+    assert found["state"] == "approved" and found["open"] == [], found
+    assert [(b["link"], b["name"], b["detail"]) for b in found["drawing"][0]] == [
+        ("", "Browser", "phone, computer"), ("->", "Server", "Python, FastAPI"),
+        ("->", "SQLite", "one file"), ("+", "Folder of photos", "on the disk"),
+    ]  # fmt: skip
+    (choice,) = found["choices"]
+    assert [option["name"] for option in choice["options"]] == ["SQLite", "Postgres", "Hosted service"]  # fmt: skip
+    assert choice["options"][1] == {
+        "name": "Postgres", "for": "many users at once", "against": "a server to keep up", "cost": "5 €",
+        "depends": "a server", "leave": "easy",
+        "sources": [{"text": "https://example.com/pricing", "date": "2026-12-28"}],
+    }  # fmt: skip
+    assert (choice["title"], choice["recommended"], choice["chosen"], choice["date"]) == ("Storage", "SQLite", "SQLite", "2026-12-28")  # fmt: skip
+    assert choice["why"] == "one family, one machine." and choice["change"] and not choice["only"]
+    assert [(o["model"], bool(o["text"]), bool(o["answer"])) for o in choice["objections"]] == [("codex/gpt-6.3-astra", True, True)]  # fmt: skip
+    assert found["small"] == {"points": ["Tests with pytest", "Dates in UTC"], "settled": "2026-12-28"}
+    assert [p["model"] for p in found["passes"]] == ["gpt-6.3-astra"]
+    shown = ask(Path(__file__).parent, root, "--json")
+    assert json.loads(shown.stdout)["architecture"] == found, shown.stderr
+
+    # in French, wrapped, in bold, with an arrow of another shape
+    found, problems = read(FRENCH, '"approved"')
+    assert not problems, problems
+    assert [[(b["link"], b["name"], b["detail"]) for b in line] for line in found["drawing"]] == [
+        [("", "Navigateur", "téléphone"), ("->", "Serveur", "C++ + Python"), ("->", "SQLite", "")],
+        [("", "Serveur", ""), ("+", "Photos", "")],
+    ], found["drawing"]  # fmt: skip
+    (choice,) = found["choices"]
+    assert choice["options"][1]["for"] == "plusieurs | à la fois"
+    assert choice["why"] == "une famille, une machine." and choice["chosen"] == "SQLite"
+    assert choice["objections"] == [{"model": "fable high", "text": "trop lent.", "answer": "non, essayé."}]  # fmt: skip
+    assert choice["before"] == [{"name": "Postgres", "date": "2026-11-02", "why": "la seconde machine n'est pas venue."}]  # fmt: skip
+    assert found["small"]["points"] == ["Tests : pytest"]
+
+    # each mistake is said once, in words, and nothing is lost in silence
+    source = "- Source (Postgres): https://example.com/pricing, 2026-12-28\n"
+    chosen = "- Chosen: SQLite, 2026-12-28\n"
+    for old, new, expected in (
+        ("| For | one file, nothing to run |", "| For | |", "Storage: to fill in the table: For (SQLite)"),
+        ("| easy | easy | hard |", "| easy | - | ? |", "Storage: to fill in the table: To leave it (Postgres, Hosted service)"),
+        ("| Depends on | nothing | a server | one company |\n", "", "Storage: to fill in the table: Depends on (SQLite, Postgres, Hosted service)"),
+        ("| Against | one machine |", "| Against | one | machine |", "Storage: not read, unknown or written twice: | Against |"),
+        ("| For |", "| Speed | a | b | c |\n| For |", "Storage: not read, unknown or written twice: | Speed |"),
+        ("| | SQLite | Postgres |", "| | SQLite | |", "Storage: an option of the table has no name"),
+        (source, "", "Storage: cost of Postgres: give its source and the date"),
+        (source, "- Source (Postgres): https://example.com/pricing\n", "Storage: cost of Postgres: give its source and the date"),
+        (source, source.replace("2026-12-28", "2026-13-28"), "Storage: cost of Postgres: give its source and the date"),
+        (source, source.replace("https://example.com/pricing, ", ""), "Storage: cost of Postgres: give its source and the date"),
+        (source, source + "- Source (Oracle): https://example.com, 2026-12-28\n", "Storage: not read, unknown or written twice: Source (Oracle)"),
+        ("| 0 € |", "| 0 € up to 500 MB |", "Storage: cost of SQLite: give its source and the date"),
+        ("| 0 € |", "| cheap |", "Storage: cost of SQLite: write a number, or unknown"),
+        ("- Recommended: SQLite\n", "", "Storage: missing: Recommended"),
+        ("- Recommended: SQLite\n", "- Recommended: MySQL\n", "Storage: Recommended: MySQL is not in the table"),
+        ("- Why here: one family, one machine.\n", "- Why here:\n", "Storage: missing: Why here"),
+        ("- Would change it: a second machine that writes.\n", "", "Storage: missing: Would change it"),
+        ("- Answer: a few writes a day, each takes a millisecond.\n", "", "Storage: objection without an answer: two phones"),
+        ("- Objection (codex/gpt-6.3-astra):", "- Objection:", "Storage: which model objects?"),
+        (chosen, "- Chosen: SQLite\n", "Storage: chosen without its date"),
+        (chosen, chosen + chosen, "Storage: not read, unknown or written twice: Chosen: SQLite"),
+        (chosen, chosen + "- Before: Postgres, too slow\n", "Storage: not read, unknown or written twice: Before: Postgres"),
+        (chosen, chosen + "\nAs we said.\n", "Storage: not read, unknown or written twice: As we said."),
+        ("## Drawing\n", "## Drawing\n- a server\n", "Drawing: not read, unknown or written twice: a server"),
+        ("## Drawing\n", "One family.\n\n## Drawing\n", "architecture: not read, unknown or written twice: One family."),
+        ("Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Folder of photos (on the disk)\n", "", "architecture: no drawing of the whole"),
+    ):  # fmt: skip
+        assert old in example, old
+        problems = read(example.replace(old, new, 1))[1]
+        extra = [p for p in problems if "to fill in the table" not in p or "to fill" in expected]
+        assert any(p.startswith(expected) for p in problems), (expected, problems)
+        assert len(extra) == 1 or "has no name" in expected, (expected, problems)
+
+    # one option alone says why; what the code already uses was not weighed
+    alone = """## Drawing\nScript\n## Language\n| | Python |\n|---|---|\n| For | known |\n| Against | slow |
+| Cost a month | 0 |\n| Depends on | nothing |\n| To leave it | easy |\n"""
+    reasons = "- Why here: x\n- Would change it: y\n"
+    assert read(alone + reasons)[1] == ["Language: only one option: add another, or say why, - Only one: <reason>"]  # fmt: skip
+    assert read(alone + reasons + "- Only one: the library exists there alone\n")[1] == []
+    assert read(alone + "- Chosen: Python\n", '"observed"')[1] == []
+    assert read(alone, '"observed"')[1] == ["architecture: observed, but still to settle: Language"]
+
+    # nothing approved with a choice still open, the list of small ones included
+    left = example.replace(chosen, "").replace("- Settled: 2026-12-28\n", "")
+    assert read(left)[1] == [] and read(left)[0]["open"] == ["Storage", "Small choices"]
+    assert read(left, '"approved"')[1] == ["architecture: approved, but still to settle: Storage, Small choices"]  # fmt: skip
+    problems = read(example.replace("- Settled: 2026-12-28", "- Settled: yes"))[1]
+    assert problems == ["Small choices: settled without its date"], problems
+
+    # the word at the top of roadmap.toml, and the name it takes
+    for state in ('"done"', "3", "true", '["approved"]'):
+        found, problems = read(example, state)
+        assert found["state"] == "draft" and len(problems) == 1, (state, problems)
+        assert "must be one of draft, approved, observed" in problems[0], problems
+    problems = read(example, more='[[feature]]\nid = "architecture"\ntitle = "A"\narea = "journal"\nstatus = "idea"\n')[1]  # fmt: skip
+    assert len(problems) == 1 and "this id is the one of roadmap/architecture.md" in problems[0]
+    assert read("")[1] == ["architecture: no roadmap/architecture.md"]
+    sheet.unlink()
+    assert "architecture: no roadmap/architecture.md" in build(root)[1]
+    assert "its choices are still to write" in run_progress(repo)
+
+
+def check_architecture_draft(repo: Repo) -> None:
+    """No code before the yes; a project that never asked for an architecture is as before."""
+    root, example = repo.root, read_example()
+    ignore_roadmap(repo)
+    repo.git("checkout", "-b", "dev")
+    install_hook(root, speak("en"))
+    (root / "roadmap").mkdir()
+    (root / "roadmap/couleurs.md").write_text("## Decisions\n- one\n")
+    repo.git("checkout", "-b", "feature/couleurs")
+
+    def write(line: str) -> None:
+        (root / "roadmap.toml").write_text(line + ROADMAP)
+
+    def commit(subject: str) -> subprocess.CompletedProcess[str]:
+        call = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-m", subject]  # fmt: skip
+        return subprocess.run(call, check=False, cwd=root, capture_output=True, text=True)
+
+    def following() -> str:
+        return ask(Path(__file__).parent, root, "--next").stdout.strip()
+
+    # without the key
+    write("")
+    assert build(root)[0]["architecture"] is None
+    before = run_progress(repo), following(), build(root)[1]
+    assert before[1] == "/azimut start couleurs" and "rchitecture" not in before[0]
+    assert not commit("feat(couleurs): a").returncode
+
+    (root / "roadmap/architecture.md").write_text(example.replace("- Chosen: SQLite, 2026-12-28\n", ""))  # fmt: skip
+    assert "sheet roadmap/architecture.md without a feature" in build(root)[1]
+    # a word that is not one of the three is a draft for the hook too
+    for line in ('architecture = "draft"', "  architecture='draft' # not yet", 'architecture = "approve"',
+                 "architecture = 3", 'architecture = "not approved"', 'architecture = ""'):  # fmt: skip
+        write(line)
+        for subject in ("feat(couleurs): a", "fix(couleurs): a"):
+            done = commit(subject)
+            assert done.returncode and "no code before the user's yes" in done.stderr, (line, done)
+        assert not commit("chore: ignore the secrets").returncode, line
+    setting("lang").parent.mkdir(parents=True, exist_ok=True)
+    setting("lang").write_text("fr\n")
+    assert "pas de code avant le oui" in commit("feat(couleurs): a").stderr
+    write('architecture = "draft"')
+    assert following() == "Plus rien ne peut avancer sans toi. Architecture, à régler : Storage"
+    assert "Architecture : brouillon, pas de code avant ton oui\n  à régler : Storage" in run_progress(repo)  # fmt: skip
+    setting("lang").unlink()
+
+    text = run_progress(repo)
+    assert "\nArchitecture: draft, no code before your yes\n  to settle: Storage\n" in text, text
+    assert text.endswith("Next command: /azimut:progress"), text
+    assert following() == "Nothing left that can move without you. Architecture, to settle: Storage"
+    (root / "roadmap/architecture.md").write_text(example)
+    assert following().endswith("every choice is settled, your yes to the whole is missing")
+
+    for state in ("approved", "observed"):
+        write(f'architecture = "{state}"')
+        assert not commit("feat(couleurs): a").returncode, state
+        assert following() == "/azimut start couleurs", state
+        assert "rchitecture" not in run_progress(repo)
+
+
 NEWS = """
 [[choice]]
 id = "team"
@@ -4897,6 +5108,8 @@ if __name__ == "__main__":
         check_autopilot,
         check_plan,
         check_plan_life,
+        check_architecture,
+        check_architecture_draft,
         check_choices,
         check_older_projects,
         check_command_list,
