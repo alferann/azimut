@@ -12,6 +12,47 @@ nav button:hover { color: var(--ink); }
 nav button[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
 #overview, #timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
+/* Overview: the architecture, a drawing then one table per choice */
+#architecture > summary { display: grid; border: 0; grid-template-columns: minmax(0, 1fr) auto 14px; }
+#architecture > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); }
+#architecture .path, #architecture .top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+#architecture .top { gap: 2px 16px; align-items: baseline; justify-content: space-between; }
+#architecture .path span { display: flex; gap: 12px; align-items: center; max-width: 100%; color: var(--accent); }
+#architecture .path span > div { min-width: 0; padding: 8px 14px; border: 1px solid var(--line-2); background: var(--raise); color: var(--ink); }
+#architecture .path p { color: var(--ink-2); font-size: 12px; }
+#architecture .arrow { flex: none; width: 26px; height: 8px; background: var(--accent); clip-path: polygon(0 42%, 68% 42%, 68% 0, 100% 50%, 68% 100%, 68% 58%, 0 58%); }
+#architecture h3 { min-width: 0; font-size: 15px; }
+#architecture .settled { color: var(--done); }
+#architecture strong { color: var(--ink); }
+#architecture > div > p { max-width: 110ch; }
+#architecture table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+#architecture :is(th, td) { padding: 5px 14px 5px 0; text-align: left; vertical-align: top; }
+#architecture tbody tr { border-top: 1px solid var(--line); }
+#architecture tr > :first-child { width: 120px; color: var(--ink-2); font-weight: 400; }
+#architecture thead .best, #architecture .best::before { color: var(--accent); }
+#architecture .source { color: var(--ink-2); font-size: 12px; }
+#architecture time { white-space: nowrap; }
+#architecture a { color: inherit; }
+#architecture a:hover { color: var(--ink); }
+#architecture :is(a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { #architecture a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media (max-width: 640px) {
+  #architecture > summary { grid-template-columns: minmax(0, 1fr) 14px; }
+  #architecture > summary > .mono { grid-row: 2; grid-column: 1 / -1; }
+  /* one block per row of the table, so that the options are still compared: the name of each before what it says */
+  #architecture :is(table, thead, tbody, tr, th) { display: block; }
+  #architecture thead tr { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  #architecture thead td { display: none; }
+  #architecture th { min-width: 0; padding-right: 0; }
+  #architecture tbody tr { padding-block: 4px; }
+  #architecture tbody th { width: auto; padding-block: 2px; font-size: 13px; }
+  #architecture tbody td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; padding: 2px 0; }
+  #architecture tbody td::before { content: attr(data-option); font-weight: 600; }
+  /* one option alone, as in a project drawn from its code: its name once, at the top */
+  #architecture tbody td:nth-child(2):last-child { display: block; }
+  #architecture tbody td:nth-child(2):last-child::before { content: none; }
+}
+
 /* Overview: the releases to come */
 #plan > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 12px 18px; }
 #plan > div + div { border-top: 1px solid var(--line); }
@@ -115,10 +156,10 @@ svg .hit { fill: transparent; cursor: pointer; }
 .version { border-top: 1px solid var(--line); }
 .panel > header + .version { border-top: 0; }
 .version > summary { display: grid; grid-template-columns: 130px minmax(0, 1fr) 210px 130px 14px; gap: 18px; align-items: center; padding: 11px 18px; }
-:is(.version, .model) > summary { cursor: pointer; list-style: none; }
-:is(.version, .model) > summary:hover, :is(.version, .model)[open] > summary { background: var(--raise); }
-:is(.version, .model) > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
-:is(.version, .model)[open] > summary::after { content: "−"; }
+:is(.version, .model, .fold) > summary { cursor: pointer; list-style: none; }
+:is(.version, .model, .fold) > summary:hover, :is(.version, .model)[open] > summary { background: var(--raise); }
+:is(.version, .model, .fold) > summary::after { content: "+"; font-family: var(--code); color: var(--ink-2); }
+:is(.version, .model, .fold)[open] > summary::after { content: "−"; }
 .version .what { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .version .what span { display: inline-flex; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
 .version .size { text-align: right; }
@@ -186,7 +227,7 @@ svg .hit { fill: transparent; cursor: pointer; }
   nav { gap: 12px; justify-content: space-between; }
   nav button { font-size: 13px; }
   #now > div { padding-left: 14px; }
-  #plan > div { padding-inline: 14px; }
+  :is(#plan, #architecture) > div { padding-inline: 14px; }
   :is(#news > div, #settings dl, #settings > p) { padding-inline: 14px; }
   #parts > section > :is(:first-child, .list) { padding-inline: 14px; }
   #models :is(.line, .unread) { padding-inline: 14px; }
@@ -230,6 +271,7 @@ __GRAPHITE__
     <button type="button" data-view="versions">Versions</button>
   </nav>
   <div id="overview">
+    <details class="panel fold" id="architecture" hidden><summary><h2>Architecture</h2></summary></details>
     <section class="panel" id="plan" hidden><header><h2 data-fr="Où va le projet">Where the project is going</h2></header></section>
     <section class="panel"><header><h2 data-fr="Où on en est">Where things stand</h2></header><div id="now"></div></section>
     <section class="panel"><header><h2 data-fr="Les parties du projet">The parts of the project</h2></header><div id="parts"></div></section>
@@ -419,6 +461,61 @@ if (passes.length) {
   passes.filter((p) => !p.model).forEach((p) => $("models").append(el("div", "", { className: "unread" },
     el("div", say("Cannot be counted", "Ne peut pas être compté"), { className: "flag" }),
     el("button", p.f.title, { type: "button", onclick: () => openFeature(p.f) }), el("div", p.line, { className: "muted" }))));
+}
+
+// Overview: the architecture. A draft is there to be read; once approved it is folded, and leaves its place to the work.
+if (data.architecture) {
+  const { state, drawing, objections, choices: shaping, small, open, passes: readings } = data.architecture;
+  const ROWS = [["for", say("For", "Pour")], ["against", say("Against", "Contre")], ["cost", say("Cost a month", "Coût par mois")], ["depends", say("Depends on", "Dépend de")], ["leave", say("To leave it", "Pour en sortir")]];
+  // one paragraph of "Label: text", without what is not written
+  const told = (...pairs) => {
+    const line = el("p", "", { className: "muted" });
+    pairs.filter(([, text]) => text).forEach(([label, text]) => { line.append(el("strong", `${label}${say(":", " :")}`), " "); inline(line, `${text} `); });
+    return line.childNodes.length ? [line] : [];
+  };
+  const against = (list) => list.flatMap(({ model, text, answer }) => told([say(`Objection of ${model || "another model"}`, `Objection de ${model || "un autre modèle"}`), text],
+    [say("Answer", "Réponse"), answer || say("none yet", "pas encore")]));
+  // what the code already used was not chosen here: it has no date
+  const badge = (settled, date) => settled
+    ? el("span", `✓ ${state === "observed" && !date ? say("in the code today", "dans le code aujourd'hui") : say("chosen by you", "choisi par toi")}${date ? `, ${show(date)}` : ""}`, { className: "mono settled" })
+    : el("span", `● ${say("to settle", "à régler")}`, { className: "mono flag" });
+  const part = (title, tag, ...content) => el("div", "", {}, el("div", "", { className: "top" }, el("h3", title), tag), ...content);
+  // Only http and https become a link, named by the site it really opens. The frame of Paseo opens none: the address is there to be copied.
+  const link = (address) => !inPaseo && URL.canParse(address) ? el("a", new URL(address).host, { href: address, title: address, target: "_blank", rel: "noopener noreferrer" }) : address;
+  const source = ({ text, date }) => el("div", "", { className: "source" }, ...text.split(/(https?:\/\/[^\s<>`]*[^\s<>`.,;:)])/i).map((piece, i) => i % 2 ? link(piece) : piece),
+    ...(date ? [text && ", ", el("time", `${say("read", "lu le")} ${show(date)}`)] : []));
+  const table = ({ options, recommended, chosen }) => {
+    const looks = options.map(({ name }) => ({ name: `${name === chosen ? "✓ " : ""}${name}`, className: name === recommended ? "best" : "" }));
+    const rows = ROWS.map(([key, label]) => el("tr", "", {}, el("th", label, { scope: "row" }), ...options.map((option, i) => {
+      const box = inline(el("div"), option[key] || "–");
+      if (key === "cost") box.append(...option.sources.map(source));
+      const cell = el("td", "", { className: looks[i].className }, box);
+      cell.dataset.option = looks[i].name;
+      return cell;
+    })));
+    return el("table", "", {}, el("thead", "", {}, el("tr", "", {}, el("td"), ...looks.map(({ name, className }) => el("th", `${name}${className && say(" (recommended)", " (recommandé)")}`, { scope: "col", className })))), el("tbody", "", {}, ...rows));
+  };
+  const path = (boxes) => el("div", "", { className: "path" }, ...boxes.map(({ name, detail, link: tie }) => el("span", "", {},
+    ...(tie === "+" ? ["+"] : tie ? [el("i", "", { className: "arrow", role: "img", ariaLabel: say("to", "vers") })] : []),
+    el("div", "", {}, inline(el("div"), name), ...(detail ? [inline(el("p"), detail)] : [])))));
+
+  const count = shaping.length + (small.points.length ? 1 : 0), settled = count - open.length;
+  const stands = {
+    draft: `${shaping.length ? say(`${settled} of ${count} choices settled`, `${settled} choix ${settled > 1 ? "réglés" : "réglé"} sur ${count}`) : say("still to write", "encore à écrire")} · ${say("no code before your yes", "pas de code avant ton oui")}`,
+    approved: say("approved by you", "approuvée par toi"),
+    observed: say("read from the code already there", "lue dans le code déjà là"),
+  }[state];
+  const panel = $("architecture");
+  panel.hidden = false;
+  panel.open = state === "draft";
+  q("#architecture > summary").append(el("span", stands, { className: "mono muted" }, ...(state !== "draft" && open.length ? [el("span", ` · ${open.length} ${say("to settle", "à régler")}`, { className: "flag" })] : [])));
+  if (drawing.length || objections.length) panel.append(el("div", "", {}, ...drawing.map(path), ...against(objections)));
+  panel.append(...shaping.map((choice) => part(choice.title, badge(choice.chosen, choice.date), ...(choice.options.length ? [table(choice)] : []),
+    ...told([say("Only one option", "Une seule option"), choice.only]), ...told([say("Why here", "Pourquoi ici"), choice.why], [say("Would change it", "Changerait la réponse"), choice.change]),
+    ...against(choice.objections), ...choice.before.flatMap(({ name, date, why }) => told([say("Before", "Avant"), `${name}, ${show(date)}${say(":", " :")} ${why}`])))));
+  if (small.points.length) panel.append(part(say("Small choices", "Petits choix"), badge(small.settled || state === "observed", small.settled), inline(el("p", "", { className: "muted" }), small.points.join(" · "))));
+  const read = told([say("Read by", "Relue par"), readings.map((p) => p.model ? `${p.model}, ${broughtBy([p])[0]}` : p.line).join(say("; ", " ; "))]);
+  if (read.length) panel.append(el("div", "", {}, ...read));
 }
 
 const tip = (node, lines) => {

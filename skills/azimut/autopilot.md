@@ -4,21 +4,23 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
 
 Its purpose: a first version that works, so that the user has something real to discuss and change. Between two good answers, take the simplest and the easiest to undo.
 
-Nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
+One exception, before anything is built: a new project whose architecture is a draft, or whose skeleton is not committed, goes on as *In autopilot* of `azimut:new` says, with its single discussion.
+
+After that, nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
 
 1. `git fetch`, then `dev` brought up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests; a conflict there: `git merge --abort`, stop and say so. Before that, files not committed on the
    branch of an active feature are an interrupted step, or pass of the relay: finish or undo it first, see *Start*. Anywhere else they belong to the user: stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, until it says nothing is left. Start, deliver, discuss: follow each as written, without its questions.
    It finishes a planned release before the next. When the last feature of one is delivered, say so in one line, with the commit of `dev`, and go on: the tag is the user's.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.
-   Before the first one, the pending choices of the project (*Choices* in `choices.md`): take the recommended option of each, and write it in `Decided alone` of the sheet of that feature, created if need be: `- **Azimut, <title>: <option>** (<id> in azimut.toml) : the reason. Set aside: the other options.` The ones of `models`, `relay` and `discuss` go above all others, security included, and say which company receives the code (OpenAI for Codex, Anthropic for Claude called from Codex). That line does not discuss the feature: `--next` still says to. A change without options stays pending: only the user can have seen it.
+   Before the first one, the pending choices of the project (*Choices* in `choices.md`): take the recommended option of each, `architecture` aside, which stays pending since it is drawn for the user to read, and write it in `Decided alone` of the sheet of that feature, created if need be: `- **Azimut, <title>: <option>** (<id> in azimut.toml) : the reason. Set aside: the other options.` The ones of `models`, `relay` and `discuss` go above all others, security included, and say which company receives the code (OpenAI for Codex, Anthropic for Claude called from Codex). That line does not discuss the feature: `--next` still says to. A change without options stays pending: only the user can have seen it.
 3. **Delivered** : merge into `dev`, then `git push origin dev` (no remote: nothing is pushed, say so, do not create one). Never `main`, a tag, a deployment, another branch, or a forced push. A refused push: fetch, merge `origin/dev`, run the tests, push again, once; then leave it and say so. Refused because of the roadmap: leave it at once, and give the message at the end.
-4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend. A small feature gets a sheet too, of a few lines: without one, it would be discussed for ever.
+4. **Discuss alone** : settle the points of `To decide` yourself, with the choice you would recommend, but never a big change (6). A small feature gets a sheet too, of a few lines: without one, it would be discussed for ever.
    Ideas of your own are not added to the roadmap. Going from `idea`, set `status = "planned"`.
 5. **Decided alone** : every choice the user would have been asked about goes in this section of the sheet, not in `Decisions`: `- **The choice** : the reason. Set aside: the other options.`
    A feature that you invented has a line that says why it exists. Security choices come first, marked `**Security, ...**`. Details nobody would ask about stay in `Decisions`.
    A point of the critic that you keep goes there too, tagged with its origin, `(Codex)`.
-6. **Park** what needs the user (a choice missing while building, a real device, an account, a real secret or key, real money or personal data, something that cannot be undone, a check failing a third time): write the question in `To decide`, as a `- ` point with the
+6. **Park** what needs the user (a big change, as *How much process* says, a choice missing while building, a real device, an account, a real secret or key, real money or personal data, something that cannot be undone, a check failing a third time): write the question in `To decide`, as a `- ` point with the
    option you recommend, commit on the branch what works, `azimut.py --save "park <id>"`, then the next feature. During a discussion, the sheet also gets a `Decisions` section, even if all it says is why it waits, and `status = "idea"`, so that the discussion is finished before anything is built.
    `--next` skips the feature until the point is gone; `To decide` goes when it is empty.
    A conflict between `dev` and the branch is settled like any other work, tests included. Not sure of the result: `git merge --abort`, and park.

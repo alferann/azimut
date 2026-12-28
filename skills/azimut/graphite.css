@@ -27,8 +27,8 @@
   #now > :nth-child(3) { --tint: var(--review); }
 
   /* small capitals above the values */
-  :is(h4.cap, #now h3, :is(#key, #side) h3, #commands h3, .panel > header .mono) { display: block; margin: 0 0 8px; font: 600 11px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
-  .panel > header .mono { margin: 0; }
+  :is(h4.cap, #now h3, :is(#key, #side) h3, #commands h3, .panel > :is(header, summary) .mono) { display: block; margin: 0 0 8px; font: 600 11px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+  .panel > :is(header, summary) .mono { margin: 0; }
   .score { font: 13px var(--label); color: var(--ink-2); }
   .score b { font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
   #progress { margin-top: 32px; }
@@ -87,7 +87,7 @@
   dialog { border-radius: 14px; background: var(--panel); scrollbar-width: thin; }
   dialog::backdrop { background: #06070aa6; backdrop-filter: blur(8px); }
   #body h3 { color: var(--ink); }
-  :is(.warn, #tip, #body pre, #body img) { border-radius: 8px; }
+  :is(.warn, #tip, #body pre, #body img, #architecture .path span > div) { border-radius: 8px; }
   #tip { background: #23272f; }
 
   @media (max-width: 900px) {

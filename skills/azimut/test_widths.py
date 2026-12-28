@@ -110,9 +110,69 @@ PLAN = [
     "Without a release: 1 feature to build, 8 ideas",
 ]
 
+# The architecture: what comes from the file is text, and only an address in http or https is a link
+ARCHITECTURE = f"""# Architecture
+## Drawing
+Browser (phone) -> {WORD} ({LONG}) + {TRAP}
+- Objection (fable high): {TRAP}
+## Storage
+| | SQLite | {WORD} | {LONG} | Hosted |
+|---|---|---|---|---|
+| For | **one** file | {TRAP} | {LONG} | {WORD} |
+| Against | one machine | {LONG} | {WORD} | theirs |
+| Cost a month | 0 € | 5 € | unknown | 0 € up to 1 GB |
+| Depends on | nothing | a server | a server | one company |
+| To leave it | easy | easy | easy | |
+- Source ({WORD}): https://example.com/{WORD}?a=1, 2026-12-28
+- Source ({WORD}): see <https://me@example.org/b>. Or (HTTP://example.net), 2026-12-27
+- Source (Hosted): javascript:parent.trapped=1, 2026-12-28
+- Source (Hosted): data:text/html,{TRAP}, 2026-12-28
+- Source (Hosted): https://[, 2026-12-28
+- Recommended: SQLite
+- Why here: one family.
+- Would change it: a second machine.
+- Objection (codex/{WORD}): too slow.
+- Answer: tried, no.
+- Before: Hosted, 2026-11-02: it closed.
+- Chosen: {WORD}, 2026-12-28
+## {TRAP}
+| | Python |
+|---|---|
+| For | known |
+| Against | slow |
+| Cost a month | 0 |
+| Depends on | nothing |
+| To leave it | easy |
+- Only one: the library.
+- Why here: known.
+- Would change it: nothing.
+## Small choices
+- Tests with `pytest`
+- {LONG}
+## Reviews
+- discussion, codex/{WORD} medium: 5 points, 1 kept
+- discussion, fable high left out (quota)
+"""
+# in English: where it stands, then all that is not a cell; the cells of the cost; the links
+SEEN = [
+    f"1 of 3 choices settled · no code before your yes|Browser|phone|{WORD}|{LONG}|{TRAP}|Objection of fable high: {TRAP} Answer: none yet"
+    f"|Storage|✓ chosen by you, 28 Dec 2026|SQLite (recommended)|✓ {WORD}|{LONG}|Hosted|Why here: one family. Would change it: a second machine."
+    f"|Objection of codex/{WORD}: too slow. Answer: tried, no.|Before: Hosted, 2 Nov 2026: it closed."
+    f"|{TRAP}|● to settle|Python|Only one option: the library.|Why here: known. Would change it: nothing."
+    f"|Small choices|● to settle|Tests with pytest · {LONG}|Read by: {WORD}, 1 kept of 5; fable, left out",
+    "0 €|5 €example.com, read 28 Dec 2026see <example.org>. Or (example.net), read 27 Dec 2026|unknown"
+    f"|0 € up to 1 GBjavascript:parent.trapped=1, read 28 Dec 2026data:text/html,{TRAP}, read 28 Dec 2026https://[, read 28 Dec 2026|0",
+    f"https://example.com/{WORD}?a=1|https://me@example.org/b|http://example.net/",
+]
+STANDS = {
+    "draft": "1 of 3 choices settled · no code before your yes",
+    "approved": "approved by you · 2 to settle",
+    "observed": "read from the code already there · 2 to settle",
+}
+
 # The frames have the width under test, as a side panel would: the window does not change
 PROBE = """<!doctype html><meta charset="utf-8"><body><script>
-const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, plan = __PLAN__, brought = __BROUGHT__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
+const pages = __PAGES__, gathered = __GATHERED__, odd = __ODD__, answers = __ANSWERS__, plan = __PLAN__, architecture = __ARCHITECTURE__, seen = __SEEN__, stands = __STANDS__, brought = __BROUGHT__, widths = __WIDTHS__, touch = __TOUCH__, bad = new Set();
 const shown = (node) => node.checkVisibility() && node.getBoundingClientRect().width > 0;
 const name = (node) => `${node.localName}#${node.id}.${node.getAttribute("class") ?? ""} "${node.textContent.trim().slice(0, 30)}"`;
 function measure(doc, where) {
@@ -218,6 +278,36 @@ async function probe() {
     await frames(none.contentDocument);
     none.remove();
   }
+  // The architecture: a draft is open, the others are one line; nothing of it runs, and without the key there is no panel
+  for (const [state, html] of Object.entries(architecture)) for (const width of [390, 1120]) {
+    window.trapped = 0;
+    const node = await frame(html, width), doc = node.contentDocument, panel = doc.getElementById("architecture"), at = `architecture, ${state} ${width}`;
+    const read = (selector) => [...panel.querySelectorAll(selector)].map((found) => found.textContent.trim()).join("|");
+    if (panel.checkVisibility() !== (state !== "none")) bad.add(`${at}: the panel ${panel.checkVisibility() ? "shows" : "is hidden"}`);
+    if (state !== "none") {
+      if (read("summary > .mono") !== stands[state]) bad.add(`${at}: it stands at ${read("summary > .mono")}`);
+      if (panel.open !== (state === "draft") || (!panel.open && panel.getBoundingClientRect().height > 100)) bad.add(`${at}: ${panel.open ? "open" : `${panel.getBoundingClientRect().height} px high`}`);
+      panel.querySelector("summary").focus();
+      if (doc.activeElement !== panel.querySelector("summary")) bad.add(`${at}: the keyboard cannot reach it`);
+    }
+    if (state === "draft") {
+      const told = [read("summary > .mono, .path span > div > *, h3, .top > .mono, thead th, :scope > div > p"), read("tr:nth-child(3) td"), [...panel.querySelectorAll("a")].map((link) => link.href).join("|")];
+      told.forEach((text, i) => { if (text !== seen[i]) bad.add(`${at}: ${text}`); });
+      if ([...panel.querySelectorAll("a")].some((link) => link.target !== "_blank" || !link.relList.contains("noopener"))) bad.add(`${at}: a link takes the place of the page`);
+      const cell = panel.querySelector("tbody td"), name = doc.defaultView.getComputedStyle(cell, "::before").content;
+      if ((name === '"SQLite"') !== (width === 390)) bad.add(`${at}: before a cell, ${name}`);
+    }
+    await frames(doc);
+    if (window.trapped || doc.querySelector("main img")) bad.add(`${at}: what it says was run`);
+    node.remove();
+  }
+  {
+    // the frame of Paseo opens no link: the whole address is written
+    const node = await frame(architecture.draft.replace("<html ", '<html data-paseo-platform="web" '), 390), panel = node.contentDocument.getElementById("architecture");
+    if (panel.querySelector("a") || !panel.textContent.includes(seen[2].split("|")[0])) bad.add("architecture, in Paseo: an address cannot be read");
+    await frames(node.contentDocument);
+    node.remove();
+  }
   // What each model brought: the panel, the sheet behind a pass, and no panel without a line
   {
     const node = await frame(answers[0][1], 1120), doc = node.contentDocument, panel = doc.getElementById("models");
@@ -275,7 +365,7 @@ async function probe() {
   page.getElementById("detail").scrollTop = 60;
   await wait(400);
   const command = said.find((message) => message.command)?.command, place = said.findLast((message) => message.place)?.place, left = where(page);
-  if (!command?.startsWith("/azimut ")) bad.add(`in Paseo: the command is not handed over, ${JSON.stringify(said)}`);
+  if (command !== "/azimut:progress") bad.add(`in Paseo: the command is not handed over, ${JSON.stringify(said)}`);
   if (!(left.timeline && left.sheet && left.y === 40 && left.sheetY === 60)) bad.add(`in Paseo: the probe could not move, ${JSON.stringify(left)}`);
   first.remove();
   const again = await frame(paseo(place), 390);
@@ -354,7 +444,7 @@ def example(repo: Repo) -> dict[str, object]:
         *((f"idee_{n}", f"Idée {n}", "idea", "") for n in range(8)),
     ]  # fmt: skip
     areas = {"journal": "Journal", "reglages": "Réglages et préférences"}
-    text = f'project = "Un projet au nom assez long"\nsummary = "{LONG}."\n'
+    text = f'project = "Un projet au nom assez long"\nsummary = "{LONG}."\narchitecture = "draft"\n'
     for area, title in areas.items():
         text += f'[[area]]\nid = "{area}"\ntitle = "{title}"\nsummary = "{LONG}."\n'
     for i, (name, title, status, more) in enumerate(features):
@@ -372,6 +462,7 @@ def example(repo: Repo) -> dict[str, object]:
         f"```\n{WORD} {WORD} {WORD}\n```\n\n## À décider\n- {LONG} ?\n\n## Étapes\n- [x] une\n- [ ] {LONG}\n\n## Relectures{REVIEWS}"
     )  # fmt: skip
     (sheets / "vieille.md").write_text(RETIRED)
+    (sheets / "architecture.md").write_text(ARCHITECTURE)
 
     def commit(day: str, subject: str) -> None:
         os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = (
@@ -403,6 +494,13 @@ def answered(root: Path, data: dict[str, object]) -> list[list[str | None]]:
         told = build(root)[0] if file else data
         cases.append([file, render(told | {"lang": "en"}), box, settings])
     return cases
+
+
+def architectures(data: dict[str, object]) -> dict[str, str]:
+    """Return the page for each state of the architecture, and without one."""
+    found = data["architecture"]
+    pages = {state: found | {"state": state} for state in STANDS} | {"none": None}
+    return {state: render(data | {"lang": "en", "architecture": told}) for state, told in pages.items()}  # fmt: skip
 
 
 def odd_projects(folder: Path) -> str:
@@ -464,12 +562,13 @@ def run(
     pages: tuple[dict[str, str], dict[str, str]],
     answers: list[list[str | None]],
     odd: str,
+    architecture: dict[str, str],
     touch: bool,
 ) -> list[str]:
     """Open the pages at every width and return what is wrong."""
     html = PROBE.replace("__WIDTHS__", json.dumps(WIDTHS))
     html = html.replace("__TOUCH__", json.dumps(touch))
-    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd), ("__BROUGHT__", BROUGHT), ("__PLAN__", PLAN)):  # fmt: skip
+    for mark, value in (("__PAGES__", pages[0]), ("__GATHERED__", pages[1]), ("__ANSWERS__", answers), ("__ODD__", odd), ("__BROUGHT__", BROUGHT), ("__PLAN__", PLAN), ("__ARCHITECTURE__", architecture), ("__SEEN__", SEEN), ("__STANDS__", STANDS)):  # fmt: skip
         html = html.replace(mark, json.dumps(value).replace("<", "\\u003c"))
     found: list[list[str]] = []
 
@@ -527,7 +626,8 @@ def main() -> int:
         pages = looks(data)
         answers = answered(folder / "repo", data)
         odd = odd_projects(folder / "odd")
-        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, answers, odd, touch)]  # fmt: skip
+        architecture = architectures(data)
+        bad = [line for touch in (False, True) for line in run(chrome, folder, pages, answers, odd, architecture, touch)]  # fmt: skip
     print("\n".join(bad) or "ok")
     return 1 if bad else 0
 

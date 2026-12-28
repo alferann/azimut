@@ -60,4 +60,9 @@ if [[ "$type" == feat || "$type" == fix ]] && [[ -f "$roadmap" ]]; then
   grep -q "^id = \"$scope\"" "$roadmap" || refuse \
     "\"$scope\" is not a feature of roadmap.toml." \
     "« $scope » n'est pas une feature de roadmap.toml."
+  # no such line: a project that never asked for it. One lower in the file is misplaced, as --check says, and still counts
+  state="$(sed -n "s/^[[:space:]]*[\"']\{0,1\}architecture[\"']\{0,1\}[[:space:]]*=[[:space:]]*//p" "$roadmap")"
+  [[ -z "$state" || "$state" =~ ^[\"\'](approved|observed)[\"\'] ]] || refuse \
+    "no code before the user's yes to roadmap/architecture.md. Their yes, and nothing else, makes it architecture = \"approved\" in roadmap.toml." \
+    "pas de code avant le oui de l'utilisateur à roadmap/architecture.md. Son oui, et rien d'autre, donne architecture = \"approved\" dans roadmap.toml."
 fi

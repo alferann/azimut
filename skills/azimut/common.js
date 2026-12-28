@@ -66,6 +66,7 @@ const COMMANDS = [
   [say("Know where things stand", "Savoir où on en est"), [
     ["/azimut:progress", say("Where you are, in the chat, and the next command. The way back in after /clear.", "Où tu en es, dans le chat, et la commande suivante. Pour reprendre après un /clear.")],
     ["/azimut", say("Opens the page of the project.", "Ouvre la page du projet.")],
+    ["/azimut architecture", say("Shows the choices that shape the project, or draws them from its code.", "Montre les choix qui structurent le projet, ou les dessine à partir de son code.")],
     ["/azimut all", say("Opens the page of all your projects.", "Ouvre la page de tous tes projets.")]]],
   [say("Move a feature forward", "Faire avancer une feature"), [
     ["/azimut idea <text>", say("Notes an idea.", "Note une idée.")],
@@ -77,7 +78,7 @@ const COMMANDS = [
     ["/azimut improve <feature>", say("A critic suggests changes to a delivered feature. You pick what to build. Autopilot builds the recommendations.", "Un critique propose des améliorations à une feature livrée. Tu choisis quoi construire. L'autopilote applique les recommandations.")]]],
   [say("Start with a project", "Démarrer un projet"), [
     ["/azimut:new", say("Creates a project from nothing.", "Crée un projet à partir de zéro.")],
-    ["/azimut auto <description>", say("Creates a project and builds its first version alone.", "Crée un projet et construit seul sa première version.")],
+    ["/azimut auto <description>", say("Creates a project, settles its architecture with you in one discussion, then builds its first version alone.", "Crée un projet, règle son architecture avec toi en une discussion, puis construit seul sa première version.")],
     ["/azimut:convert", say("Moves an existing project onto the method.", "Passe un projet existant à la méthode.")]]],
   [say("Settings of one project", "Réglages d'un projet"), [
     ["/azimut choices", say("What is new in Azimut to settle, and what was chosen.", "Ce qui est nouveau dans Azimut et reste à régler, et ce qui a été choisi.")]]],
