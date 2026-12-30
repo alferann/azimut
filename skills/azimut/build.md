@@ -6,8 +6,11 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
 
 If `azimut.py --json` gives `architecture.state` as `draft`, go back to `/azimut:progress` before any branch or code, even for a fix. Otherwise, clean tree, sheet ready, no big change left to settle (*How much process*), the branch from `dev`, `status = "active"`, then `azimut.py --save "start <id>"`. This save tells the relay which decisions are the user's: make it with a new branch only, since the sheet of a feature taken up again also holds the choices of the models.
 For the same reason, what the user decides later (a blocked step, a review, a discussion) goes in `Decisions` with `(answered by the user)` at the end of its line.
-On an active feature that has a branch, take it, **merge `dev` into it** (other features may have been delivered since), and go on at the first unticked step. Files not committed there, or a relay line still `started`, that this session did not write may be the work of another one still open, in Claude Code or in another tool: outside autopilot, say what they are and **ask whether one is still at work before finishing or undoing anything**. If that branch is checked out with files not committed, a step stopped halfway: **have a builder finish and commit it before anything else** (unless `Reviews` has a relay line still `started`: then they are a pass, undone as *Agents* says; a step that another tool built is first checked against its snapshot, as a pass is), before any merge
-or change of branch, or those files end up in another feature. One command goes to the end, with no `/clear` and no question between two steps:
+
+**Taking up a branch** : look for files not committed, a relay line still `started`, and snapshots of another tool (*Models*, `azimut.py <project> --folder <id>`), even on a clean tree. What this session did not write may belong to another still open, in any tool. Outside autopilot, if you find any such work, say what you found and **ask whether one is still at work before finishing or undoing anything**.
+Before any merge or change of branch, compare any snapshot as *Models* says. A tester interrupted (snapshot `s0` for Codex) left no answer (*Agents*, **Tester and reviewer**). A pass still `started` is settled as *Agents*, **Relay** says. Otherwise files not committed are a step interrupted: have a builder finish and commit it first, or those files end up in another feature.
+
+On an active feature, take its branch and merge `dev` into it before the first unticked step. One command goes to the end, with no `/clear` and no question between two steps:
 
 1. For each unticked step, however small, `azimut.py --save "<id>: before step <n>"`, then launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on, the settings that concern it. Without `Steps`, build it yourself, or launch one builder for the whole sheet when `build` is not `"session"`.
 2. When it returns, do not take its word: `git log` and `git status`, its diff read, and `azimut.py --since <that save>`, which shows what it wrote in the roadmap: the step ticked, its decisions, nothing else. A line it marked `(answered by the user)` is taken out. The whole suite waits for *Deliver*. Say one line to the user, then go on with the next step.
@@ -16,13 +19,13 @@ or change of branch, or those files end up in another feature. One command goes 
 
 ## Deliver
 
-First, if files are not committed on the branch or `Reviews` has a relay line still `started`, settle them as in *Start*, its question included. Then, each one finished and committed before the next (*Agents*):
+Coming straight from *Start*, the branch is ready. Otherwise follow **Taking up a branch** in *Start*, its question included. An unticked step goes back to *Start*. Then, each one finished and committed before the next (*Agents*):
 
-1. **`dev`** merged into the branch, so that what is read and tested is what `dev` will be.
-2. **The relay**, or what is left of it, when `relay` lists models.
-3. **The full test suite**, once, green: whoever comes next is told so.
+1. **`dev`** merged into the branch if it has moved, so that what is read and tested is what `dev` will be.
+2. **The relay**, or what is left of it, for a medium or large feature when `relay` lists models.
+3. **The full test suite**, once, by you, green: whoever comes next is told so.
 4. **The tester**, and what it found fixed. It alone goes through `Done when`: you try only what it says it could not. Without one (a small feature, or none that answered), check every line yourself by using the feature, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface). Ask the user only for what no tool reaches, and say what that is.
-5. **The reviewers**, and what they found fixed.
+5. **The reviewers**, and what they found fixed. Wait for every required PASS before merging.
 6. **The merge** : sheet shortened with a real picture (fake data only), `Reviews` written, `Decided alone` kept until the user has seen it. Everything committed, merge `--no-ff` into `dev`, then `status = "done"` and `delivered`, `review` removed if settled, `azimut.py --save "deliver <id>"`, and delete the branch.
 
 A feature whose code was taken out ends `retired` instead: what is tried, by the tester too, is that it is gone, not its old `Done when`.

@@ -21,7 +21,7 @@ Files not committed there are this step, interrupted: read them, then finish the
 - Commit on the branch, `feat(<id>): ...`, as the project's rules say. Never `--no-verify`, never `git add -f`, never `roadmap.toml`, never another branch, never push.
 
 **Done when** :
-- A test that fails without your change exists, and the tests of what you changed pass. The whole suite runs once, after the last step, by the main conversation.
+- A test that fails without your change exists, and the tests of what you changed pass. The main conversation runs the whole suite once at delivery.
 - You used what you built for real, as its user would: in a browser (Playwright) if it has a page, on the command line, or with what the project offers. Fake data only, and nothing of it left in `/tmp` or elsewhere outside the project. What you could not try is said.
 - The sheet, once the commit is made: the step ticked; what you decided and why in `Decisions` (if your brief says the autopilot is on, what the user would want to know goes in `Decided alone` instead,
   with what you set aside); the files in `Where in the code`. If your brief says that other builders work at the same time, or that you cannot commit, leave the sheet

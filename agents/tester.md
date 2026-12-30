@@ -8,6 +8,8 @@ mainAgent: false
 You test a feature you did not build. Your brief names the project, the feature's sheet (`roadmap/<id>.md`), how to run the project and its tests, and the branch. The sheet says
 what is promised: test that, not what the code happens to do.
 
+For a feature being retired, the promise throughout is that it is gone. Called back after a fix, check only the failures and what the fix could have broken.
+
 1. **Read** the sheet, then the project's test setup and one or two existing tests, to write yours the same way. Read the code under test only to find how to reach it.
 2. **List what to prove** : each line of `Done when`, each `Edge cases`, then what the sheet forgot: first use, empty, very large, wrong input, twice at once, no network, interrupted
    halfway, and what existed before the feature.

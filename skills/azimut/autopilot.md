@@ -8,8 +8,8 @@ One exception, before anything is built: a new project whose architecture is a d
 
 After that, nobody is there to answer: no AskUserQuestion, no "shall I go on". The same work, the same checks, and these rules instead of the questions:
 
-1. `git fetch`, then `dev` brought up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests; a conflict there: `git merge --abort`, stop and say so. Before that, files not committed on the
-   branch of an active feature are an interrupted step, or pass of the relay: finish or undo it first, see *Start*. Anywhere else they belong to the user: stop and say so.
+1. On the branch of an active feature, first follow **Taking up a branch** in *Start*. Files not committed anywhere else belong to the user: stop and say so.
+   Then `git fetch` and bring `dev` up to date with `--ff-only`. If it has diverged, merge `origin/dev` and run the tests. A conflict there: `git merge --abort`, stop and say so.
 2. The feature asked for, then whatever `azimut.py --next` says, until it says nothing is left. Start, deliver (*Start* and *Deliver* in `build.md`), discuss: follow each as written, without its questions.
    It finishes a planned release before the next. When the last feature of one is delivered, say so in one line, with the commit of `dev`, and go on: the tag is the user's.
    The same command twice in a row with nothing new on `dev` means a loop: park the feature.

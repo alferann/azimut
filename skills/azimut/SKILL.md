@@ -150,7 +150,7 @@ It holds in every mode. A first version is small in features, never in protectio
   where they come in, few dependencies, at a version with no known hole.
 - **Web** : rights checked by the server at every request, for this very object; session cookies `HttpOnly`, `Secure`, `SameSite`; protection against CSRF; text of users escaped where it is shown; login attempts limited.
 - **Proof** : a test for each protection (wrong password, altered data, someone else's data), and a review for security at each delivery (the next line says by whom).
-- **By whom** : always read by an `azimut:reviewer` of Claude, on the model of `review`, or of the session when `review` is another tool. That tool is only ever asked for correctness, its brief names no other angle: Codex refuses to look for holes.
+- **By whom** : always read by an `azimut:reviewer` of Claude. In Claude Code, on the model of `review`, or of the session when `review` is another tool. In Codex and Antigravity follow *Claude from another tool* in *Models*. Any other tool is only ever asked for correctness, its brief names no other angle: Codex refuses to look for holes.
 
 ## End of a cycle
 

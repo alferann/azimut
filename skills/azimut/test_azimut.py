@@ -1894,6 +1894,8 @@ def check_delivery(_: Repo) -> None:
     # step 3 answers a question of the relay, no step launches it
     assert [n for n, step in steps.items() if "relay" in step] == ["3"], steps
     assert "*Deliver*" in steps["4"]
+    assert "azimut:improver" not in start
+    assert not re.search(r"\b(?:launch|run|start) (?:the )?relay\b", start, re.I)
     order = re.findall(r"^\d\. \*\*(.+?)\*\*", deliver, re.M)
     assert order == ["`dev`", "The relay", "The full test suite", "The tester", "The reviewers", "The merge"], order
     (told,) = re.findall(r"^\| Deliver : .*", texts["SKILL.md"], re.M)  # the map gives the same order
@@ -1901,6 +1903,8 @@ def check_delivery(_: Repo) -> None:
     assert places == sorted(places), told
     agents = texts["subagents.md"]
     assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
+    resumed = agents.split("Taken up again")[1].split("the relay is done")[0]
+    assert resumed.index("Only at step 2 of *Deliver*") < resumed.index("merge of `dev`") < resumed.index("run that pass again")
     who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
     assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
                    ("Deliver, last", "reviewer"), ("Deliver, last", "reviewer")], who  # fmt: skip
@@ -1910,8 +1914,11 @@ def check_delivery(_: Repo) -> None:
     assert pair.index("The tester goes first, alone") < pair.index("Once it has passed") < pair.index("the reviewers")
     assert [("reviewers" in part) for part in re.split(r"\.\s", pair) if "together" in part] == [True], pair
     assert "always goes back to the reviewer for security, even after its PASS" in pair
+    assert "change nothing until both have answered" in pair and "every required PASS" in deliver
+    assert "except for security" in texts["models.md"].split("- **Not answering**")[1]
     for name, text in texts.items():  # nor does the file of another tool say otherwise
         assert not re.search(r"tester[^.\n]*together|together[^.\n]*tester", text), name
+        assert not re.search(r"tester[^.\n]*in parallel|in parallel[^.\n]*tester", text, re.I), name
 
     # what it could not try is said, and only that is left to the session
     tester = deliver.split("4. **The tester**")[1].split("\n")[0]
@@ -1919,6 +1926,10 @@ def check_delivery(_: Repo) -> None:
     assert "Without one" in tester and deliver.split("6. **The merge**")[0].count("Done when") == 1
     says, improver = ((folder / f"../../agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "improver"))
     assert "| not tested, why>" in says and "tries only the lines marked `not tested`" in says
+    assert "being retired" in says and "being retired" in pair
+    assert "Called back after a fix" in says and "all it left on no answer" in pair
+    reviewer = (folder / "../../agents/reviewer.md").read_text(encoding="utf-8")
+    assert "suite is green, leave it alone" in reviewer
     assert "/azimut start" not in improver.split("---\n")[1]
 
 
