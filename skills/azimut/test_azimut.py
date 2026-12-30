@@ -1904,6 +1904,8 @@ def check_delivery(_: Repo) -> None:
     agents = texts["subagents.md"]
     assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
     resumed = agents.split("Taken up again")[1].split("the relay is done")[0]
+    # a line left there would have the next step, interrupted, deleted as if it were the pass
+    assert resumed.index("git clean -fd") < resumed.index("take its line out") < resumed.index("Only at step 2")
     assert resumed.index("Only at step 2 of *Deliver*") < resumed.index("merge of `dev`") < resumed.index("run that pass again")
     who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
     assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
@@ -1946,6 +1948,14 @@ def check_protections(_: Repo) -> None:
     assert reader.startswith("always read by an `azimut:reviewer` of Claude"), reader
     assert "Any other tool is only ever asked for correctness" in reader
     assert "Never you nor a subagent in its place" in models and "then left on its branch, not merged" in models
+    agents = (skills / "azimut/subagents.md").read_text(encoding="utf-8")
+    assert "whoever asked for it" in agents and "even when no such review was planned" in agents
+    # taken up again: a file of the user is not deleted unasked, a check the tester broke is not finished as a step
+    resumed = models.split("Taken up again, use the `before`")[1].split("\n")[0]
+    assert "ask before deleting" in resumed and "in autopilot, park the feature" in resumed
+    assert resumed.index("ask before deleting") < resumed.index("Delete the folder once its work is kept or undone")
+    taken = build_text.split("**Taking up a branch**")[1].split("\n\n")[0]
+    assert taken.index("has `Steps`, all ticked") < taken.index("keep only the tests") < taken.index("have a builder finish")
     # a big change stops the discussion, even the short one of a small feature, then the start and a builder's question
     small = discuss.split("obviously small feature")[1].split("\n")[0]
     assert "check for a big change in step 4" in small
