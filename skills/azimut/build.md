@@ -24,7 +24,7 @@ Coming straight from *Start*, the branch is ready. Otherwise follow **Taking up 
 1. **`dev`** merged into the branch if it has moved, so that what is read and tested is what `dev` will be.
 2. **The relay**, or what is left of it, for a medium or large feature when `relay` lists models.
 3. **The full test suite**, once, by you, green: whoever comes next is told so.
-4. **The tester**, and what it found fixed. It alone goes through `Done when`: you try only what it says it could not. Without one (a small feature, or none that answered), check every line yourself by using the feature, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface). Ask the user only for what no tool reaches, and say what that is.
+4. **The tester** : after a FAIL, what it found is fixed and it is called back: no reviewer before its PASS. It alone goes through `Done when`: you try only what it says it could not. Without one (a small feature, or none that answered), check every line yourself by using the feature, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface). Ask the user only for what no tool reaches, and say what that is.
 5. **The reviewers**, and what they found fixed. Wait for every required PASS before merging.
 6. **The merge** : sheet shortened with a real picture (fake data only), `Reviews` written, `Decided alone` kept until the user has seen it. Everything committed, merge `--no-ff` into `dev`, then `status = "done"` and `delivered`, `review` removed if settled, `azimut.py --save "deliver <id>"`, and delete the branch.
 

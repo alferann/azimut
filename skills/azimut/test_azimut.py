@@ -1924,6 +1924,7 @@ def check_delivery(_: Repo) -> None:
     # what it could not try is said, and only that is left to the session
     tester = deliver.split("4. **The tester**")[1].split("\n")[0]
     assert "It alone goes through `Done when`: you try only what it says it could not" in tester
+    assert "after a FAIL, what it found is fixed and it is called back: no reviewer before its PASS" in tester
     assert "Without one" in tester and deliver.split("6. **The merge**")[0].count("Done when") == 1
     says, improver = ((folder / f"../../agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "improver"))
     assert "| not tested, why>" in says and "tries only the lines marked `not tested`" in says
