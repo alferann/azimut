@@ -1952,10 +1952,11 @@ def check_protections(_: Repo) -> None:
     assert "whoever asked for it" in agents and "even when no such review was planned" in agents
     # taken up again: a file of the user is not deleted unasked, a check the tester broke is not finished as a step
     resumed = models.split("Taken up again, use the `before`")[1].split("\n")[0]
-    assert "ask before deleting" in resumed and "in autopilot, park the feature" in resumed
+    assert "new or changed since the call" in resumed and "ask before deleting" in resumed and "in autopilot, park the feature" in resumed
     assert resumed.index("ask before deleting") < resumed.index("Delete the folder once its work is kept or undone")
     taken = build_text.split("**Taking up a branch**")[1].split("\n\n")[0]
-    assert taken.index("has `Steps`, all ticked") < taken.index("keep only the tests") < taken.index("have a builder finish")
+    assert taken.index("`Steps` all ticked, or a snapshot `s0`") < taken.index("show their diff and ask") < taken.index("have a builder finish")
+    assert "`git stash -u`" in taken and "undo the rest" not in taken
     # a big change stops the discussion, even the short one of a small feature, then the start and a builder's question
     small = discuss.split("obviously small feature")[1].split("\n")[0]
     assert "check for a big change in step 4" in small
