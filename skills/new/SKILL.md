@@ -35,7 +35,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
   1. an `azimut:reviewer`, not a builder, reads the whole project for security;
   2. "read the whole project" is ticked, and each finding becomes an unticked step of this sheet, with its place and the case that shows it, never the value of a secret found there. The sheet stays on this disk; a commit does not: its message says what is protected now, never how to attack what is not fixed yet;
   3. a builder for each, then the reviewer once more on the findings.
-- Step 7 : no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md` until `--next` says nothing is left.
+- Step 7 : put every sheet right, then no `/clear`. Go on with *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md` until `--next` says nothing is left.
 
 ## Steps
 
@@ -57,9 +57,9 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
 
    Then a short `AGENTS.md` (context, constraints, what is sensitive, "Method: Azimut, see /azimut", and the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`).
    Every instruction lives in it, and Codex and Antigravity read it as it is. A pointer of one line sends Claude Code to it: `CLAUDE.md` with `@AGENTS.md` (read even when a `CLAUDE.md` in a folder above would hide `AGENTS.md`). Nothing else ever goes in it.
-   First commit on `main` as `chore: ...`, `dev` from it. Then `roadmap.toml`, with `architecture = "draft"` above the first `[[area]]`, and the first feature's sheet: what was settled with the user in `Decisions`, what was found in `Research`, and in `To decide` only what a builder could not do without. With such a point left, the feature is `idea`: `planned`, it would pass for ready. Then `azimut.py --hook` and `azimut.py --save "new project"`.
+   First commit on `main` as `chore: ...`, `dev` from it. Then `roadmap.toml`, with `architecture = "draft"` above the first `[[area]]`, and the first feature's sheet: what the user can try in `Done when`, what was settled in `Decisions`, what was found in `Research`, and in `To decide` only what a builder could not do without. Outside autopilot set its status as in 7. Then `azimut.py --hook` and `azimut.py --save "new project"`.
    Last, `azimut.toml`, since the opponent of step 5 is one of its models: ask its choices now, as *Choices* in `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says.
 5. **Settle the architecture** : *From the draft to the yes* in `${CLAUDE_SKILL_DIR}/../azimut/architecture.md`. It is the hardest thing to undo.
 6. **The skeleton**, once `roadmap.toml` says `approved` : on `dev`, what was chosen and nothing more, versions checked in the current docs, one passing test and one command that runs everything. `AGENTS.md` gets the stack, its limits, how to run and test. One commit, `chore: ...`. A remote repository only if the user asks.
-7. **Finish** : the first sheet put right where the architecture changed or settled something (nothing left in `To decide`: `planned`), `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
-   `/azimut start <first feature>`, just discussed: it is not discussed twice. With a point left in its `To decide`, `/azimut:discuss <first feature>`, for that point only. Stopped before the yes of step 5, `/azimut:progress`.
+7. **Finish** : put the first sheet right where the architecture changed or settled something. Remove the points settled from `To decide`. With one left, the feature is `idea`, otherwise `planned`. Then `azimut.py --save "first sheet"`, `azimut.py --check`, open the page and close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*).
+   Next: `/azimut start <first feature>`, just discussed. With a point left, `/azimut:discuss <first feature>`, for that point only. Stopped before the yes of step 5, `/azimut:progress`.

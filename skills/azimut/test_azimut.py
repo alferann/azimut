@@ -1268,6 +1268,11 @@ def check_before_build(repo: Repo) -> None:
     end, sheets = new.split("7. **Finish**")[1], repo.root / "roadmap"
     assert end.index("`/azimut start <first feature>`") < end.index("With a point left") < end.index("`/azimut:discuss <first feature>`")
     assert "the feature is `idea`" in new and "settle that point only" in discuss
+    assert "`Done when`" in new.split("4. **Lay the ground**")[1].split("5. **Settle")[0]
+    assert end.index("Remove the points settled") < end.index("`planned`") < end.index("--save")
+    # The first feature is small by design. Its open question still goes through the save and the go.
+    shortcuts = discuss.split("without a critic of the sheet")[1].split("In autopilot (")[0]
+    assert shortcuts.index("settle that point only") < shortcuts.index("then 7 and 8") < shortcuts.index("obviously small feature")
     sheets.mkdir()
 
     def given(status: str, sheet: str, top: str = "") -> tuple[str, str | None]:
@@ -1286,6 +1291,8 @@ def check_before_build(repo: Repo) -> None:
     assert given("idea", ready)[1] == "/azimut:discuss first"
     small = discuss.split("In autopilot (")[1].split("\n\n")[0].split("A small feature")[1]
     assert "short sheet" in small and '`status = "planned"`' in small
+    assert given("planned", "## Done when\n- One user.\n")[1] == "/azimut:discuss first"
+    assert "`Decisions`" in small, "planned alone would still send the sheet back to discuss"
     assert "autopilot" not in discuss.split("obviously small feature")[1].split("\n")[0]
 
     # drawing the architecture of a converted project does not read its code again
@@ -1298,6 +1305,10 @@ def check_before_build(repo: Repo) -> None:
     assert both.startswith(", only when a big change already waits in `To decide`")
     assert "write its table first" in both and "No answer: the fresh one judges the choice" in both
     assert "one line in `Reviews`" in both and "**Critic**" in discuss.split("2. **Look")[0].split("already waits")[1]
+    first = discuss.split("1. **Read first**")[1].split("2. **Look")[0]
+    assert first.index("already waits") < first.index("One call for both") < first.index("start the critic")
+    assert "no second line" in discuss.split("7. **Write the sheet**")[1]
+    assert "without calling it again" in shape.split("## A big change")[1]
     assert "asks for the sheet too" in (skills.parent / "agents/critic.md").read_text(encoding="utf-8")
 
 
