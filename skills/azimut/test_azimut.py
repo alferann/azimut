@@ -1895,7 +1895,7 @@ def check_delivery(_: Repo) -> None:
     assert [n for n, step in steps.items() if "relay" in step] == ["3"], steps
     assert "*Deliver*" in steps["4"]
     assert "azimut:improver" not in start
-    assert not re.search(r"\b(?:launch|run|start) (?:the )?relay\b", start, re.I)
+    assert not re.search(r"\b(?:launch|run|start|call)(?: \w+){0,6} relay\b", start, re.I)
     order = re.findall(r"^\d\. \*\*(.+?)\*\*", deliver, re.M)
     assert order == ["`dev`", "The relay", "The full test suite", "The tester", "The reviewers", "The merge"], order
     (told,) = re.findall(r"^\| Deliver : .*", texts["SKILL.md"], re.M)  # the map gives the same order
@@ -1919,6 +1919,7 @@ def check_delivery(_: Repo) -> None:
     for name, text in texts.items():  # nor does the file of another tool say otherwise
         assert not re.search(r"tester[^.\n]*together|together[^.\n]*tester", text), name
         assert not re.search(r"tester[^.\n]*in parallel|in parallel[^.\n]*tester", text, re.I), name
+        assert not re.search(r"tester[^.\n]*(?:same time|side by side)|(?:same time|side by side)[^.\n]*tester", text, re.I), name
 
     # what it could not try is said, and only that is left to the session
     tester = deliver.split("4. **The tester**")[1].split("\n")[0]
@@ -1931,6 +1932,28 @@ def check_delivery(_: Repo) -> None:
     reviewer = (folder / "../../agents/reviewer.md").read_text(encoding="utf-8")
     assert "suite is green, leave it alone" in reviewer
     assert "/azimut start" not in improver.split("---\n")[1]
+
+
+def check_protections(_: Repo) -> None:
+    """What moved between the files took no protection with it: who reads for security, where a big change stops."""
+    skills = Path(__file__).parents[1]
+    main, build_text, models, discuss = (
+        (skills / name).read_text(encoding="utf-8") for name in ("azimut/SKILL.md", "azimut/build.md", "azimut/models.md", "discuss/SKILL.md")
+    )
+    # security is read by Claude, in the file that every command loads, and nobody takes that role over
+    (reader,) = re.findall(r"^- \*\*By whom\*\* : (.*)", main, re.M)
+    assert reader.startswith("always read by an `azimut:reviewer` of Claude"), reader
+    assert "Any other tool is only ever asked for correctness" in reader
+    assert "Never you nor a subagent in its place" in models and "then left on its branch, not merged" in models
+    # a big change stops the discussion, even the short one of a small feature, then the start and a builder's question
+    small = discuss.split("obviously small feature")[1].split("\n")[0]
+    assert "check for a big change in step 4" in small
+    assert discuss.split("\n4. **Ask**.")[1].startswith(" A big change first")
+    assert "park the feature on a big change" in discuss
+    assert "`BLOCKED` on a big change follows *A big change*" in build_text
+    # a discussion that settles the last point says so in the status, or the feature is never started
+    written = discuss.split("7. **Write the sheet**")[1].split("\n8. ")[0]
+    assert written.index("Remove the points settled") < written.index("an `idea` becomes `planned`") < written.index('--save "discuss')
 
 
 def check_agents(_: Repo) -> None:
@@ -5484,6 +5507,7 @@ if __name__ == "__main__":
         check_harness,
         check_antigravity,
         check_delivery,
+        check_protections,
         check_agents,
         check_paseo_behind,
         check_each_project,
