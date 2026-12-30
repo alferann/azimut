@@ -37,6 +37,7 @@ These forms are the only ones the rule lets through, chained with `&&` between t
 | push | `git push --dry-run origin dev --`, `git push origin dev --` |
 | `git reset --hard <hash>`, to undo a pass | `git checkout -f -B <branch> <hash>`, on that branch only |
 | `git revert <hash>` | `git diff --binary <hash> <hash of its parent> \| git apply`, then add and commit `Revert <hash>` |
+| `git stash -u` | none, and nothing in its place: park the feature, leave the files and stop there, or they would follow to the next branch |
 
 - **No `git fetch`** : no rule opens it. At the start, with a remote: `git merge --ff-only origin/dev` when the last fetch already brought something, then `git push --dry-run origin dev --`, which sends nothing. Rejected: `origin` has commits that are not here. Stop, and ask the user to type `git fetch origin dev`, then the same command. No answer after a minute, no network or no access: go on, push nothing, and say so at the end. A push refused later is left, and said.
 - **No worktree** : the builders come one after the other on the branch. Codex opened in a worktree cannot write in the roadmap, which is in the main folder: say so and stop.
