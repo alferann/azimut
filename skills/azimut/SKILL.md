@@ -103,8 +103,8 @@ The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-
 | Size | Process |
 | --- | --- |
 | Fix or small feature | branch, code, tests, merge |
-| Medium feature | discuss, build, relay, tester and reviewer |
-| Large feature | discuss, split, `Steps` in the sheet, one fresh builder per step, relay, tester and reviewer |
+| Medium feature | discuss, build, relay, tester, then reviewer |
+| Large feature | discuss, split, `Steps` in the sheet, one fresh builder per step, relay, tester, then reviewer |
 
 Tick each of the `Steps` once its commit is made. One that ends with `(codex)` or `(antigravity)` was built in a session of that tool; nothing else sets it apart. A decision made while building goes into the sheet at once.
 

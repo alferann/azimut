@@ -4,7 +4,7 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
 In the commands, `<azimut>` is the folder of this file: write its whole path, no variable holds it.
 
 `[models]` of `azimut.toml` says which model does each role, wherever the method launches it: `build` (`azimut:builder`), `test` (`azimut:tester`, and the critic of a delivered feature, on the session when `test` is another tool), `review` (`azimut:reviewer`). Nothing answered: `"session"` for all, the agent launched as usual.
-`relay`, a list, says which models take a feature further once it is built (`azimut:improver`), in that order; nothing answered or `[]`: no relay.
+`relay`, a list, says which models take a feature further when it is delivered (`azimut:improver`), in that order; nothing answered or `[]`: no relay.
 `discuss`, an effort or `"off"`, says at what effort the first model of `relay` judges a sheet while it is discussed (`azimut:critic`); it follows `relay` when that changes. Nothing answered, an invalid effort, `"off"` or no `relay`: no critic, the discussion as before; an architecture has one all the same (*Agents*, **Critic**).
 Take them from `settings.models`, `settings.relay` and `settings.discuss` of `azimut.py --json`, never from the file: it may come from someone else, and only the command takes out what is not a model. `settings.discuss` is already the model to call, at its effort (`"codex/gpt-6.3-astra medium"`), or null.
 

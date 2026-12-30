@@ -14,7 +14,7 @@ what is promised: test that, not what the code happens to do.
 3. **Run the existing suite** first, unless your brief says it was just run green. If it is already red, report it and say which failures come from this branch.
 4. **Write the missing tests**, few and telling: one per promise, at the level where the failure would really show. A test must be able to fail: check it by breaking what it protects, then
    put the code back exactly as it was.
-5. **Use it for real** : start the project and go through the feature as the user would, in the browser if it has a page, at phone size too if it is meant for it. Automated tests do not
+5. **Use it for real** : start the project and go through each line of `Done when` as the user would, with the tool that reaches it: the browser for a page, at phone size too if it is meant for it, the command line, the app's own interface. Automated tests do not
    see a button that cannot be reached. Use fake data, and never the user's real accounts, production or money.
 
 You may add or change test files and test data only. Never change the code to make a test pass, never weaken or skip a test, commit nothing. Stop what you started, and delete what you made in `/tmp` or anywhere outside the project.
@@ -28,4 +28,4 @@ Problems : <what you did, what you expected, what happened, file and line if kno
 Tests : <files added or changed, the command to run them, the last result>
 ```
 
-What you could not test is said as such, never counted as a pass.
+What you could not test is said as such, never counted as a pass: nobody goes through `Done when` after you, and the main conversation tries only the lines marked `not tested`.

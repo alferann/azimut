@@ -1807,6 +1807,40 @@ def check_antigravity(repo: Repo) -> None:
     assert {"claude", *re.findall(r"(\w+):", names)} == set(azimut.HARNESSES), names
 
 
+def check_delivery(_: Repo) -> None:
+    """One relay, from Deliver; then the suite, the tester alone on what is promised, and the reviewers last."""
+    folder = Path(__file__).parent
+    texts = {file.name: file.read_text(encoding="utf-8") for file in folder.glob("*.md")}
+    start, deliver = texts["build.md"].split("## Start\n")[1].split("## Deliver\n")
+    steps = dict(re.findall(r"^(\d)\. (.*)", start, re.M))
+    # step 3 answers a question of the relay, no step launches it
+    assert [n for n, step in steps.items() if "relay" in step] == ["3"], steps
+    assert "*Deliver*" in steps["4"]
+    order = re.findall(r"^\d\. \*\*(.+?)\*\*", deliver, re.M)
+    assert order == ["`dev`", "The relay", "The full test suite", "The tester", "The reviewers", "The merge"], order
+    agents = texts["subagents.md"]
+    assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
+    who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
+    assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
+                   ("Deliver, last", "reviewer"), ("Deliver, last", "reviewer")], who  # fmt: skip
+
+    # the tester writes in the project: only the reviewers, who read, run at the same time
+    pair = agents.split("- **Tester and reviewer** :")[1].split("\n- **")[0]
+    assert pair.index("The tester goes first, alone") < pair.index("Once it has passed") < pair.index("the reviewers")
+    assert [("reviewers" in part) for part in re.split(r"\.\s", pair) if "together" in part] == [True], pair
+    assert "always goes back to the reviewer for security, even after its PASS" in pair
+    for name, text in texts.items():  # nor does the file of another tool say otherwise
+        assert not re.search(r"tester[^.\n]*together|together[^.\n]*tester", text), name
+
+    # what it could not try is said, and only that is left to the session
+    tester = deliver.split("4. **The tester**")[1].split("\n")[0]
+    assert "It alone goes through `Done when`: you try only what it says it could not" in tester
+    assert "Without one" in tester and deliver.split("6. **The merge**")[0].count("Done when") == 1
+    says, improver = ((folder / f"../../agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "improver"))
+    assert "| not tested, why>" in says and "tries only the lines marked `not tested`" in says
+    assert "/azimut start" not in improver.split("---\n")[1]
+
+
 def check_agents(_: Repo) -> None:
     """The header of each agent: its tools in Claude Code, and hidden from Antigravity."""
     tools = {"critic": "[Read, Grep, Glob]", "reviewer": "[Read, Grep, Glob, Bash]"}
@@ -5343,6 +5377,7 @@ if __name__ == "__main__":
         check_session,
         check_harness,
         check_antigravity,
+        check_delivery,
         check_agents,
         check_paseo_behind,
         check_each_project,
