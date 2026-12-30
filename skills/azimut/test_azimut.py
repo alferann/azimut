@@ -1329,12 +1329,12 @@ def check_architecture_later(repo: Repo) -> None:
         assert not [p for p in build(root)[1] if "rchitecture" in p]
     (root / "roadmap/couleurs.md").unlink()
 
-    texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "autopilot.md", "architecture.md", "choices.md")}
+    texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "build.md", "autopilot.md", "architecture.md", "choices.md")}
     main, shape = texts["SKILL.md"], texts["architecture.md"]
     big = main.split("**A big change** :")[1].split("\n")[0]
     for word in ("database", "hosting", "framework", "log in", "paid service", "receives data", "in every project", "before any code", "park the feature"):
         assert word in big, word
-    assert "no big change left to settle" in main.split("**Start** :")[1].split("\n")[0]
+    assert "no big change left to settle" in texts["build.md"].split("## Start\n\n")[1].split("\n")[0]
     assert "a big change" in texts["autopilot.md"].split("6. **Park**")[1].split("\n")[0]
     assert "`architecture` aside" in texts["autopilot.md"], "nobody is there to read it"
     for name in ("builder", "improver"):  # they do not read the method
@@ -2357,6 +2357,9 @@ def check_skill_files(repo: Repo) -> None:
         # the file of another tool names it, to say what it is there
         own = file.name in ("SKILL.md", *layers)
         assert own or "CLAUDE_SKILL_DIR" not in text, name
+        if file.name != "SKILL.md" or file.parent != folder:  # who names them says where they are
+            known = "`build.md`" in text or "/build.md`" in text or "in the file it gives for them" in text
+            assert known or not re.search(r"\*(?:Start|Deliver)\*", text), name
         for path in re.findall(re.escape(mark) + r"/([\w./]+)", text):
             assert (file.parent / path).is_file(), f"{name} sends to {path}"
         # *Section* in `file`: that section is in that file, and not in the one it was in before
@@ -2368,7 +2371,16 @@ def check_skill_files(repo: Repo) -> None:
     # every tool reads AGENTS.md but Claude Code: no other pointer is made
     assert "`GEMINI.md`" not in "".join((folder.parent / name / "SKILL.md").read_text(encoding="utf-8") for name in ("azimut", "new"))
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
-    named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
+    rows = re.findall(r"^\| (\*.+?\*) \| `(\w+\.md)` \| (.*)", main, re.M)
+    named = {path for _, path, _ in rows}
+    for sections, path, _ in rows:  # one file may hold several, and none stays here too
+        for section in re.findall(r"\*([\w ]+)\*", sections):
+            heading = rf"^(?:#+ {section}$|\*\*{section}\*\* :)"
+            assert re.search(heading, (folder / path).read_text(encoding="utf-8"), re.M), f"no {section} in {path}"
+            assert not re.search(heading, main, re.M), f"{section} is in {path} and in SKILL.md"
+    (before,) = (when for sections, _, when in rows if sections == "*Start*, *Deliver*")
+    for word in ("building, delivering or improving anything", "a fix", "in autopilot", "active feature"):
+        assert word in before, word
     assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex_autopilot.md", "antigravity_autopilot.md", *layers}, named
     for file in folder.parent.glob("*/SKILL.md"):  # before anything else in the skill
         first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
@@ -3042,7 +3054,7 @@ def check_clean(repo: Repo) -> None:
     typed = re.findall(r"--folder \"?<id>\"? ([^\s`]+)", "".join(texts.values()))
     assert sorted(typed) == ["<n>", "brief", "roadmap", "tmp"], typed
     assert all(re.fullmatch(azimut.KIND, kind) for kind in typed if kind != "<n>")
-    deliver = re.search(r"^\*\*Deliver\*\*(?:.*\n)*?(?=\n)", texts["SKILL.md"], re.M)[0]
+    deliver = texts["build.md"].split("## Deliver\n")[1]
     assert deliver.index('--save "deliver <id>"') < deliver.index("--clean <id>")
     assert "only this session" in deliver and "naming anything left" in deliver
     assert "self-reported" in texts["models.md"]
