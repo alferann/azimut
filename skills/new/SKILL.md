@@ -25,7 +25,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
   Look for it in the `AGENTS.md` of this folder, then of the folders where projects live. Found: go on there, at the first thing below that is not done, the discussion included; what is settled stays. Until its skeleton is committed, what is not committed in it is yours, then rule 1 of *Autopilot* holds. Otherwise create the folder now, never one that already
   holds something, with `git init -b main`, a `.gitignore` with the lines of step 4 and an `AGENTS.md` whose last line is the mark, committed on `main` before anything else, then `dev`. That line stays for good. No remote repository.
 - Step 2 : answer yourself, as the person who wrote the description would. Name who it is for, and what is sensitive (*Security* in `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`). Skip the ideas they did not mention.
-- Step 3 : two to six features, all `planned`, in order, each with a sheet that says why it exists. No `idea`: the autopilot would build it. What you leave out goes in `Out of scope` of the first sheet, one line each. One `[[release]]`, `0.1`, has them all, `security_review` included.
+- Step 3 : two to six features, all `planned`, in order, each with a sheet that says why it exists. No `idea`: the autopilot would build it. A point of `To decide` is asked in step 5. What you leave out goes in `Out of scope` of the first sheet, one line each. One `[[release]]`, `0.1`, has them all, `security_review` included.
 - Step 4 : take the recommended option of each choice of Azimut, `azimut.toml` still unwritten: the opponent of step 5 is the first model of that `relay`, at the effort of that `discuss`, though `settings.discuss` is still null.
 - Step 5 : *From the draft to the yes*, with **the only discussion** in place of its point 3:
   1. AskUserQuestion, two rounds of four questions at most, the choices that are hard to undo first. Login, exposure and sensitive data are always among them, however obvious the answer; so are the releases, with their goals and features.
@@ -40,7 +40,7 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
 ## Steps
 
 1. **Listen** : take the idea in the user's words. Look for a note they already have about it and for what already exists, theirs or
-   others': say so plainly if a tool already does the job.
+   others' (**Research** in `${CLAUDE_SKILL_DIR}/../azimut/subagents.md`, kept for the first sheet): say so plainly if a tool already does the job.
 2. **Frame it** with AskUserQuestion, two rounds at most, skipping what is already known : who uses it and when; what the first version must
    change for them; what it must not become; what is sensitive (data, money, public exposure); where it runs. Then propose three to five ideas the user
    did not mention, with what each costs.
@@ -57,9 +57,9 @@ python3 -c 'import hashlib,re,sys,unicodedata as u; print("azimut-mvp-" + hashli
 
    Then a short `AGENTS.md` (context, constraints, what is sensitive, "Method: Azimut, see /azimut", and the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`).
    Every instruction lives in it, and Codex and Antigravity read it as it is. A pointer of one line sends Claude Code to it: `CLAUDE.md` with `@AGENTS.md` (read even when a `CLAUDE.md` in a folder above would hide `AGENTS.md`). Nothing else ever goes in it.
-   First commit on `main` as `chore: ...`, `dev` from it. Then `roadmap.toml`, with `architecture = "draft"` above the first `[[area]]`, and the first feature's sheet, `azimut.py --hook` and `azimut.py --save "new project"`.
-   Last, `azimut.toml`, since the opponent of step 5 is one of its models: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that `azimut.py --json` gives in `pending`, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says; those without options are `"seen"` without a word, nothing changed for a new project. A go on the rest is not an answer to them. Nothing to write: no file.
+   First commit on `main` as `chore: ...`, `dev` from it. Then `roadmap.toml`, with `architecture = "draft"` above the first `[[area]]`, and the first feature's sheet: what was settled with the user in `Decisions`, what was found in `Research`, and in `To decide` only what a builder could not do without. With such a point left, the feature is `idea`: `planned`, it would pass for ready. Then `azimut.py --hook` and `azimut.py --save "new project"`.
+   Last, `azimut.toml`, since the opponent of step 5 is one of its models: ask its choices now, as *Choices* in `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says.
 5. **Settle the architecture** : *From the draft to the yes* in `${CLAUDE_SKILL_DIR}/../azimut/architecture.md`. It is the hardest thing to undo.
 6. **The skeleton**, once `roadmap.toml` says `approved` : on `dev`, what was chosen and nothing more, versions checked in the current docs, one passing test and one command that runs everything. `AGENTS.md` gets the stack, its limits, how to run and test. One commit, `chore: ...`. A remote repository only if the user asks.
-7. **Finish** : `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
-   `/azimut:discuss <first feature>`.
+7. **Finish** : the first sheet put right where the architecture changed or settled something (nothing left in `To decide`: `planned`), `azimut.py --check`, open the page. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`, then
+   `/azimut start <first feature>`, just discussed: it is not discussed twice. With a point left in its `To decide`, `/azimut:discuss <first feature>`, for that point only. Stopped before the yes of step 5, `/azimut:progress`.

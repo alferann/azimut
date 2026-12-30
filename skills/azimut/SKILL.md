@@ -87,8 +87,8 @@ feature it grows from, possibly in another part), `review` (one text or a list: 
 
 Short, in the project's language, no personal data, no secret (nor in `roadmap.toml`, `AGENTS.md` or a commit message, whatever the user's description says). Only the sections that have something to say, in this order:
 `Flow`, `Done when`, `Decisions` (each with its reason), `Decided alone` (autopilot only), `Edge cases`, `To decide`, `Steps` (`- [ ]`, large features only), `Out of scope`,
-`Where in the code`, `Reviews`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Décidé seul`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
-`Repères dans le code`, `Relectures`. Once delivered, it shrinks to what it does, the decisions, what was set aside, where the code is and the reviews. A planned
+`Research` (one line for each thing found outside: the conclusion, its source, the date), `Where in the code`, `Reviews`. In French: `Parcours`, `Terminée quand`, `Décisions`, `Décidé seul`, `Cas limites`, `À décider`, `Étapes`, `Hors périmètre`,
+`Recherche`, `Repères dans le code`, `Relectures`. Once delivered, it shrinks to what it does, the decisions, what was set aside, the research, where the code is and the reviews. A planned
 feature counts as ready when its sheet has a `Decisions` section.
 
 `Reviews` has one line per review, second readings included, none for what the tester reports: `- correctness, codex/gpt-6.3-astra high: 5 reported, 3 true`, true when you have checked that the case happens, fixed or not. The name is the one the tool gives (*Models*), not the one asked for.

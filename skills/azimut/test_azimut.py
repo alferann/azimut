@@ -1199,7 +1199,7 @@ def check_new_project(repo: Repo) -> None:
     # the models are chosen on a draft, with nothing that runs; the skeleton waits for the yes
     ground = steps["4"]
     assert "with nothing that runs" in ground and "passing test" not in ground
-    assert 0 < ground.index('architecture = "draft"') < ground.index("--hook") < ground.index("choices.toml")
+    assert 0 < ground.index('architecture = "draft"') < ground.index("--hook") < ground.index("*Choices* in")
     assert "*From the draft to the yes*" in steps["5"]
     assert "`approved`" in steps["6"] and "passing test" in steps["6"] and "`chore: ...`" in steps["6"]
     given = re.search(r"three lines of step (\d) of `[^`]*new/SKILL.md`", convert)[1]
@@ -1232,6 +1232,73 @@ def check_new_project(repo: Repo) -> None:
     made = ask(skills / "azimut", root, "--copy", "photos")
     copy = Path(made.stdout.strip()) / "copy"
     assert (copy / "roadmap/architecture.md").read_text() == read_example(), made
+
+
+def check_before_build(repo: Repo) -> None:
+    """Before the build, nothing twice: the research, the choices, the first discussion, the code read."""
+    skills = Path(__file__).parents[1]
+    texts = {f"{file.parent.name}/{file.name}": file.read_text(encoding="utf-8") for file in skills.glob("*/*.md")}
+    main, new, convert, discuss, agents, shape = (
+        texts[name] for name in ("azimut/SKILL.md", "new/SKILL.md", "convert/SKILL.md", "discuss/SKILL.md",
+                                 "azimut/subagents.md", "azimut/architecture.md")
+    )  # fmt: skip
+
+    # a rule is in one file, the others send to it
+    for rule, home in (
+        ("`recommended = true`", "choices.md"), ('`"seen"` without a word', "choices.md"), ("a go on the rest", "choices.md"),
+        ("never remembered", "subagents.md"), ("more than a month ago", "subagents.md"), ("**One call for both**", "subagents.md"),
+    ):  # fmt: skip
+        assert [name for name, text in texts.items() if rule in text] == [f"azimut/{home}"], rule
+    for name in ("new", "convert"):
+        assert "*Choices* in `${CLAUDE_SKILL_DIR}/../azimut/choices.md`" in texts[f"{name}/SKILL.md"], name
+        assert "choices.toml" not in texts[f"{name}/SKILL.md"], name
+    for text in (new, discuss, shape):
+        assert "**Research** in" in text
+
+    # the section, at the same place in both languages, and kept after the delivery
+    sheet = main.split("## Sheet\n")[1].split("\n## ")[0]
+    listed, rest = sheet.split("in this order:\n")[1].split("In French: ")
+    english, french = re.findall(r"`([A-Z][\w ]+)`", listed), re.findall(r"`([^`]+)`", rest.split("Once delivered")[0])
+    assert len(english) == len(french) and english.index("Research") == french.index("Recherche"), (english, french)
+    assert "the research" in rest.split("Once delivered")[1].split(".")[0]
+    research = agents.split("- **Research** :")[1].split("\n- **")[0]
+    assert research.index("First read") < research.index("Then search") < research.index("`unknown`")
+
+    # after azimut:new, what the script gives is what the text says
+    end, sheets = new.split("7. **Finish**")[1], repo.root / "roadmap"
+    assert end.index("`/azimut start <first feature>`") < end.index("With a point left") < end.index("`/azimut:discuss <first feature>`")
+    assert "the feature is `idea`" in new and "settle that point only" in discuss
+    sheets.mkdir()
+
+    def given(status: str, sheet: str, top: str = "") -> tuple[str, str | None]:
+        text = f'{top}\n[[feature]]\nid = "first"\ntitle = "F"\nstatus = "{status}"\n'
+        (repo.root / "roadmap.toml").write_text(text)
+        (sheets / "first.md").write_text(sheet)
+        summary = summarize(build(repo.root)[0])
+        return suggest(summary), upcoming(summary)
+
+    ready = "## Decisions\n- One user.\n\n## Research\n- Free up to 5 GB, https://example.com, 2026-12-30\n"
+    point = ready + "\n## To decide\n- Colour?\n"
+    assert given("planned", ready) == ("/azimut start first",) * 2
+    assert given("idea", point) == ("/azimut:discuss first", None), "it waits for the user"
+    assert given("planned", ready, 'architecture = "draft"') == ("/azimut:progress", None)
+    # a small feature in autopilot: a sheet is not enough, an idea would be discussed for ever
+    assert given("idea", ready)[1] == "/azimut:discuss first"
+    small = discuss.split("In autopilot (")[1].split("\n\n")[0].split("A small feature")[1]
+    assert "short sheet" in small and '`status = "planned"`' in small
+    assert "autopilot" not in discuss.split("obviously small feature")[1].split("\n")[0]
+
+    # drawing the architecture of a converted project does not read its code again
+    readers, last = convert.split("\n2. **Read**")[1].split("\n3. ")[0], convert.split("\n7. **Check**")[1]
+    assert all(word in readers for word in ("deployment", "dependencies", "weak points"))
+    assert "without reading the code again" in last and "look up only what is missing" in shape
+
+    # critic and opponent: one call in one case, and the choice is always judged
+    both = agents.split("**One call for both**")[1].split("\n")[0]
+    assert both.startswith(", only when a big change already waits in `To decide`")
+    assert "write its table first" in both and "No answer: the fresh one judges the choice" in both
+    assert "one line in `Reviews`" in both and "**Critic**" in discuss.split("2. **Look")[0].split("already waits")[1]
+    assert "asks for the sheet too" in (skills.parent / "agents/critic.md").read_text(encoding="utf-8")
 
 
 NEWS = """
@@ -5370,6 +5437,7 @@ if __name__ == "__main__":
         check_architecture,
         check_architecture_draft,
         check_new_project,
+        check_before_build,
         check_architecture_later,
         check_choices,
         check_older_projects,
