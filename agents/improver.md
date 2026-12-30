@@ -1,6 +1,6 @@
 ---
 name: improver
-description: Takes over a feature that another model built and makes it better instead of only reviewing it, by changing the code, the tests or the approach, and commits its pass (Azimut method). Launched by /azimut start and /azimut deliver, once per model of the relay.
+description: Takes over a feature that another model built and makes it better instead of only reviewing it, by changing the code, the tests or the approach, and commits its pass (Azimut method). Launched when a feature is delivered, once per model of the relay.
 subagent: false
 mainAgent: false
 ---

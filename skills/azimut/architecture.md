@@ -55,7 +55,7 @@ Browser (phone, computer) -> Server (Python, FastAPI) -> SQLite (one file) + Fol
 ```
 
 - **Drawing** : one path per line, each box with its detail in parentheses, `->` for what calls what, `+` for what stands beside. An objection to the whole goes here too, with its answer.
-- **Table** : at least two options, or a line `- Only one: <why there is no other>`. All five rows filled for each option, a few words per cell. An option the user brings gets its column like the others.
+- **Table** : at least two options, or a line `- Only one: <why there is no other>`. All five rows filled for each option, a few words per cell. An option the user brings gets its column like the others. Prices, limits and what a tool can do come from **Research** in `subagents.md`.
 - **Cost a month** : a number, or `unknown` when it was not found, never a guess. Any price or limit has its line `Source`, with the address and the date it was read, one line per option. `0` alone is for what runs at home; a free plan is written with its limit, `0 € up to 500 MB`, and so has a source. No price of a private contract, and no secret, as in a sheet.
 - **Recommended**, **Chosen** : the name of an option, as in the table. `Chosen` is written when the user has settled that choice, with the date. Without it, the choice is still open. `Settled` does the same for all the small ones.
 - **Objection** : the model that made it, by the name its tool gives (*Models*), then its `Answer` on the next line.
@@ -70,7 +70,7 @@ In French: `Schéma`, `Petits choix`, `Relectures` ; `Pour`, `Contre`, `Coût pa
 
 Stopped halfway, it goes on at the first thing missing: what is `Chosen` stays. `azimut.py --save "architecture"` after each point, and each answer of 3.
 
-1. **Write** the file, nothing `Chosen` yet. Compare the options for this project: its releases, who uses it, what it holds. Fewest pieces first. Prices, limits and what a tool can do are searched now, never remembered, one researcher per open question if there are several; not found, or no network: `unknown`.
+1. **Write** the file, nothing `Chosen` yet. Compare the options for this project: its releases, who uses it, what it holds. Fewest pieces first.
    Login, exposure and sensitive data are choices of their own, or together in a tiny project, never small ones, even when the answer is "none".
 2. **The opponent**, before the user sees anything (*Agents*, **Critic** in `subagents.md`). A serious point goes under its choice, as `Objection` and `Answer`; one that convinces you changes the table or the recommendation too, and the answer says so. The others take one line in the chat, with why. Then `--check`.
 3. **One by one** : open the page, then with AskUserQuestion one choice at a time, the hardest to undo first: the recommended option first, each with what it changes and costs, and the objection if there is one. An option the user brings is searched and gets its column. Then the small ones, in one list and one question. That tool missing or in error: the same in the chat, ending your turn at each choice.
@@ -85,7 +85,7 @@ What counts as one is in *How much process*. Only that choice comes back: the ot
    No `roadmap/architecture.md`, or no `architecture` key in `roadmap.toml` (the file can be a feature's sheet) means the table and its lines go in `Decisions` of the feature concerned. Create no architecture file for that.
    A new choice in an approved or observed project also starts in the sheet. The first option is to do without. This keeps the project settled without inventing a past decision. Save the table and the question with `--save` before asking.
    In a draft, it is one more choice of the file, settled with the others. A feature whose discussion is not finished is `idea` meanwhile: its sheet now has `Decisions`, and would pass for ready.
-2. **The opponent**, on this choice alone, as in 2 of *From the draft to the yes*, even if a critic has read the sheet. Its line goes in `Reviews` of the file that has the table.
+2. **The opponent**, on this choice alone, as in 2 of *From the draft to the yes*, even if a critic has read the sheet. If it already judged this table (*Agents*, **Critic**), use its objections and answer them here, without calling it again.
 3. **Ask**, alone in its question, with the page open on the table: what each option changes and costs, the objection. Keeping what is there is always one of them.
 4. **Write the answer** in `Chosen` with its date. On a replacement, keep the old choice in `Before` (without a date, the day it came into git). Keeping the current option leaves an existing `Chosen` as it was, and the feature does without or goes back to `idea`.
    For a new choice in an approved or observed project, now move the table, its lines and its review into the architecture. In every case, record the answer in `Decisions` of the sheet, ending with `(answered by the user)`, and remove the point from `To decide`. Then `--save`, `--check`. `AGENTS.md` changes with the code.
@@ -98,7 +98,7 @@ With an `architecture` key, open the page and say in a few lines the drawing, ea
 
 Otherwise, draw it from what the project does today. If the file already exists without the key, check it against the code and finish it where it stopped. Nothing changes in the code, and nothing waits for it.
 
-1. **Read** the code, its configuration and how it is deployed, not only what a README says of them. Large project: one reader per part.
+1. **Read** the code, its configuration and how it is deployed, not only what a README says of them. Large project: one reader per part. At the end of a conversion, what its reading brought back is enough: look up only what is missing.
 2. **Write** `roadmap/architecture.md` as **Observed** says, then `architecture = "observed"` in `roadmap.toml`. `Against` holds the weak point, in plain words: what would happen to the user, and when ("two phones that write at once lose an entry"), only if the code shows it.
 3. **Say it** : `azimut.py --save "architecture"`, `--check`, the page open, then the weak points that matter most, three at most, and what is `unknown`.
 4. **Ask once** which of them become a feature. Each one wanted is an `idea`, in its part. No answer, or in autopilot: none, they stay in the file.

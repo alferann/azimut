@@ -20,7 +20,7 @@ project), and the code around it: callers, what it replaces, what else uses the 
 
 **The limits** :
 - Before reporting a finding, try to prove it wrong. Keep only what you can explain with a concrete case.
-- Edit nothing, commit nothing. Bash is for reading and for running the tests. Where nothing can be written, leave the suite alone (your brief says it is green) and reproduce with short commands.
+- Edit nothing, commit nothing. If the brief says the suite is green, leave it alone. Use Bash only to read or run tests and short checks that write nothing.
 - No praise, no style remarks a formatter would make. Nothing found is a good answer.
 
 Answer in thirty lines at most:

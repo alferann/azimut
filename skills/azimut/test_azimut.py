@@ -1199,7 +1199,7 @@ def check_new_project(repo: Repo) -> None:
     # the models are chosen on a draft, with nothing that runs; the skeleton waits for the yes
     ground = steps["4"]
     assert "with nothing that runs" in ground and "passing test" not in ground
-    assert 0 < ground.index('architecture = "draft"') < ground.index("--hook") < ground.index("choices.toml")
+    assert 0 < ground.index('architecture = "draft"') < ground.index("--hook") < ground.index("*Choices* in")
     assert "*From the draft to the yes*" in steps["5"]
     assert "`approved`" in steps["6"] and "passing test" in steps["6"] and "`chore: ...`" in steps["6"]
     given = re.search(r"three lines of step (\d) of `[^`]*new/SKILL.md`", convert)[1]
@@ -1232,6 +1232,84 @@ def check_new_project(repo: Repo) -> None:
     made = ask(skills / "azimut", root, "--copy", "photos")
     copy = Path(made.stdout.strip()) / "copy"
     assert (copy / "roadmap/architecture.md").read_text() == read_example(), made
+
+
+def check_before_build(repo: Repo) -> None:
+    """Before the build, nothing twice: the research, the choices, the first discussion, the code read."""
+    skills = Path(__file__).parents[1]
+    texts = {f"{file.parent.name}/{file.name}": file.read_text(encoding="utf-8") for file in skills.glob("*/*.md")}
+    main, new, convert, discuss, agents, shape = (
+        texts[name] for name in ("azimut/SKILL.md", "new/SKILL.md", "convert/SKILL.md", "discuss/SKILL.md",
+                                 "azimut/subagents.md", "azimut/architecture.md")
+    )  # fmt: skip
+
+    # a rule is in one file, the others send to it
+    for rule, home in (
+        ("`recommended = true`", "choices.md"), ('`"seen"` without a word', "choices.md"), ("a go on the rest", "choices.md"),
+        ("never remembered", "subagents.md"), ("more than a month ago", "subagents.md"), ("**One call for both**", "subagents.md"),
+    ):  # fmt: skip
+        assert [name for name, text in texts.items() if rule in text] == [f"azimut/{home}"], rule
+    for name in ("new", "convert"):
+        assert "*Choices* in `${CLAUDE_SKILL_DIR}/../azimut/choices.md`" in texts[f"{name}/SKILL.md"], name
+        assert "choices.toml" not in texts[f"{name}/SKILL.md"], name
+    for text in (new, discuss, shape):
+        assert "**Research** in" in text
+
+    # the section, at the same place in both languages, and kept after the delivery
+    sheet = main.split("## Sheet\n")[1].split("\n## ")[0]
+    listed, rest = sheet.split("in this order:\n")[1].split("In French: ")
+    english, french = re.findall(r"`([A-Z][\w ]+)`", listed), re.findall(r"`([^`]+)`", rest.split("Once delivered")[0])
+    assert len(english) == len(french) and english.index("Research") == french.index("Recherche"), (english, french)
+    assert "the research" in rest.split("Once delivered")[1].split(".")[0]
+    research = agents.split("- **Research** :")[1].split("\n- **")[0]
+    assert research.index("First read") < research.index("Then search") < research.index("`unknown`")
+
+    # after azimut:new, what the script gives is what the text says
+    end, sheets = new.split("7. **Finish**")[1], repo.root / "roadmap"
+    assert end.index("`/azimut start <first feature>`") < end.index("With a point left") < end.index("`/azimut:discuss <first feature>`")
+    assert "the feature is `idea`" in new and "settle that point only" in discuss
+    assert "`Done when`" in new.split("4. **Lay the ground**")[1].split("5. **Settle")[0]
+    assert end.index("Remove the points settled") < end.index("`planned`") < end.index("--save")
+    # The first feature is small by design. Its open question still goes through the save and the go.
+    shortcuts = discuss.split("without a critic of the sheet")[1].split("In autopilot (")[0]
+    assert shortcuts.index("settle that point only") < shortcuts.index("then 7 and 8") < shortcuts.index("obviously small feature")
+    sheets.mkdir()
+
+    def given(status: str, sheet: str, top: str = "") -> tuple[str, str | None]:
+        text = f'{top}\n[[feature]]\nid = "first"\ntitle = "F"\nstatus = "{status}"\n'
+        (repo.root / "roadmap.toml").write_text(text)
+        (sheets / "first.md").write_text(sheet)
+        summary = summarize(build(repo.root)[0])
+        return suggest(summary), upcoming(summary)
+
+    ready = "## Decisions\n- One user.\n\n## Research\n- Free up to 5 GB, https://example.com, 2026-12-30\n"
+    point = ready + "\n## To decide\n- Colour?\n"
+    assert given("planned", ready) == ("/azimut start first",) * 2
+    assert given("idea", point) == ("/azimut:discuss first", None), "it waits for the user"
+    assert given("planned", ready, 'architecture = "draft"') == ("/azimut:progress", None)
+    # a small feature in autopilot: a sheet is not enough, an idea would be discussed for ever
+    assert given("idea", ready)[1] == "/azimut:discuss first"
+    small = discuss.split("In autopilot (")[1].split("\n\n")[0].split("A small feature")[1]
+    assert "short sheet" in small and '`status = "planned"`' in small
+    assert given("planned", "## Done when\n- One user.\n")[1] == "/azimut:discuss first"
+    assert "`Decisions`" in small, "planned alone would still send the sheet back to discuss"
+    assert "autopilot" not in discuss.split("obviously small feature")[1].split("\n")[0]
+
+    # drawing the architecture of a converted project does not read its code again
+    readers, last = convert.split("\n2. **Read**")[1].split("\n3. ")[0], convert.split("\n7. **Check**")[1]
+    assert all(word in readers for word in ("deployment", "dependencies", "weak points"))
+    assert "without reading the code again" in last and "look up only what is missing" in shape
+
+    # critic and opponent: one call in one case, and the choice is always judged
+    both = agents.split("**One call for both**")[1].split("\n")[0]
+    assert both.startswith(", only when a big change already waits in `To decide`")
+    assert "write its table first" in both and "No answer: the fresh one judges the choice" in both
+    assert "one line in `Reviews`" in both and "**Critic**" in discuss.split("2. **Look")[0].split("already waits")[1]
+    first = discuss.split("1. **Read first**")[1].split("2. **Look")[0]
+    assert first.index("already waits") < first.index("One call for both") < first.index("start the critic")
+    assert "no second line" in discuss.split("7. **Write the sheet**")[1]
+    assert "without calling it again" in shape.split("## A big change")[1]
+    assert "asks for the sheet too" in (skills.parent / "agents/critic.md").read_text(encoding="utf-8")
 
 
 NEWS = """
@@ -1329,12 +1407,12 @@ def check_architecture_later(repo: Repo) -> None:
         assert not [p for p in build(root)[1] if "rchitecture" in p]
     (root / "roadmap/couleurs.md").unlink()
 
-    texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "autopilot.md", "architecture.md", "choices.md")}
+    texts = {name: (folder / name).read_text(encoding="utf-8") for name in ("SKILL.md", "build.md", "autopilot.md", "architecture.md", "choices.md")}
     main, shape = texts["SKILL.md"], texts["architecture.md"]
     big = main.split("**A big change** :")[1].split("\n")[0]
     for word in ("database", "hosting", "framework", "log in", "paid service", "receives data", "in every project", "before any code", "park the feature"):
         assert word in big, word
-    assert "no big change left to settle" in main.split("**Start** :")[1].split("\n")[0]
+    assert "no big change left to settle" in texts["build.md"].split("## Start\n\n")[1].split("\n")[0]
     assert "a big change" in texts["autopilot.md"].split("6. **Park**")[1].split("\n")[0]
     assert "`architecture` aside" in texts["autopilot.md"], "nobody is there to read it"
     for name in ("builder", "improver"):  # they do not read the method
@@ -1805,6 +1883,89 @@ def check_antigravity(repo: Repo) -> None:
     script = (folder / "common.js").read_text(encoding="utf-8")
     names = re.search(r"const tool = \{(.*?)\}\[data\.harness\]", script)[1]
     assert {"claude", *re.findall(r"(\w+):", names)} == set(azimut.HARNESSES), names
+
+
+def check_delivery(_: Repo) -> None:
+    """One relay, from Deliver; then the suite, the tester alone on what is promised, and the reviewers last."""
+    folder = Path(__file__).parent
+    texts = {file.name: file.read_text(encoding="utf-8") for file in folder.glob("*.md")}
+    start, deliver = texts["build.md"].split("## Start\n")[1].split("## Deliver\n")
+    steps = dict(re.findall(r"^(\d)\. (.*)", start, re.M))
+    # step 3 answers a question of the relay, no step launches it
+    assert [n for n, step in steps.items() if "relay" in step] == ["3"], steps
+    assert "*Deliver*" in steps["4"]
+    assert "azimut:improver" not in start
+    assert not re.search(r"\b(?:launch|run|start|call)(?: \w+){0,6} relay\b", start, re.I)
+    order = re.findall(r"^\d\. \*\*(.+?)\*\*", deliver, re.M)
+    assert order == ["`dev`", "The relay", "The full test suite", "The tester", "The reviewers", "The merge"], order
+    (told,) = re.findall(r"^\| Deliver : .*", texts["SKILL.md"], re.M)  # the map gives the same order
+    places = [told.index(step) for step in ("`dev`", "relay", "suite", "tester", "reviewers", ", merge |")]
+    assert places == sorted(places), told
+    agents = texts["subagents.md"]
+    assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
+    resumed = agents.split("Taken up again")[1].split("the relay is done")[0]
+    # a line left there would have the next step, interrupted, deleted as if it were the pass
+    assert resumed.index("git clean -fd") < resumed.index("take its line out") < resumed.index("Only at step 2")
+    assert resumed.index("Only at step 2 of *Deliver*") < resumed.index("merge of `dev`") < resumed.index("run that pass again")
+    who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
+    assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
+                   ("Deliver, last", "reviewer"), ("Deliver, last", "reviewer")], who  # fmt: skip
+
+    # the tester writes in the project: only the reviewers, who read, run at the same time
+    pair = agents.split("- **Tester and reviewer** :")[1].split("\n- **")[0]
+    assert pair.index("The tester goes first, alone") < pair.index("Once it has passed") < pair.index("the reviewers")
+    assert [("reviewers" in part) for part in re.split(r"\.\s", pair) if "together" in part] == [True], pair
+    assert "always goes back to the reviewer for security, even after its PASS" in pair
+    assert "change nothing until both have answered" in pair and "every required PASS" in deliver
+    assert "except for security" in texts["models.md"].split("- **Not answering**")[1]
+    for name, text in texts.items():  # nor does the file of another tool say otherwise
+        assert not re.search(r"tester[^.\n]*together|together[^.\n]*tester", text), name
+        assert not re.search(r"tester[^.\n]*in parallel|in parallel[^.\n]*tester", text, re.I), name
+        assert not re.search(r"tester[^.\n]*(?:same time|side by side)|(?:same time|side by side)[^.\n]*tester", text, re.I), name
+
+    # what it could not try is said, and only that is left to the session
+    tester = deliver.split("4. **The tester**")[1].split("\n")[0]
+    assert "It alone goes through `Done when`: you try only what it says it could not" in tester
+    assert "after a FAIL, what it found is fixed and it is called back: no reviewer before its PASS" in tester
+    assert "Without one" in tester and deliver.split("6. **The merge**")[0].count("Done when") == 1
+    says, improver = ((folder / f"../../agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "improver"))
+    assert "| not tested, why>" in says and "tries only the lines marked `not tested`" in says
+    assert "being retired" in says and "being retired" in pair
+    assert "Called back after a fix" in says and "all it left on no answer" in pair
+    reviewer = (folder / "../../agents/reviewer.md").read_text(encoding="utf-8")
+    assert "suite is green, leave it alone" in reviewer
+    assert "/azimut start" not in improver.split("---\n")[1]
+
+
+def check_protections(_: Repo) -> None:
+    """What moved between the files took no protection with it: who reads for security, where a big change stops."""
+    skills = Path(__file__).parents[1]
+    main, build_text, models, discuss = (
+        (skills / name).read_text(encoding="utf-8") for name in ("azimut/SKILL.md", "azimut/build.md", "azimut/models.md", "discuss/SKILL.md")
+    )
+    # security is read by Claude, in the file that every command loads, and nobody takes that role over
+    (reader,) = re.findall(r"^- \*\*By whom\*\* : (.*)", main, re.M)
+    assert reader.startswith("always read by an `azimut:reviewer` of Claude"), reader
+    assert "Any other tool is only ever asked for correctness" in reader
+    assert "Never you nor a subagent in its place" in models and "then left on its branch, not merged" in models
+    agents = (skills / "azimut/subagents.md").read_text(encoding="utf-8")
+    assert "whoever asked for it" in agents and "even when no such review was planned" in agents
+    # taken up again: a file of the user is not deleted unasked, a check the tester broke is not finished as a step
+    resumed = models.split("Taken up again, use the `before`")[1].split("\n")[0]
+    assert "new or changed since the call" in resumed and "ask before deleting" in resumed and "in autopilot, park the feature" in resumed
+    assert resumed.index("ask before deleting") < resumed.index("Delete the folder once its work is kept or undone")
+    taken = build_text.split("**Taking up a branch**")[1].split("\n\n")[0]
+    assert taken.index("`Steps` all ticked, or a snapshot `s0`") < taken.index("show their diff and ask") < taken.index("have a builder finish")
+    assert "`git stash -u`" in taken and "park the feature and leave the files" in taken and "undo the rest" not in taken
+    # a big change stops the discussion, even the short one of a small feature, then the start and a builder's question
+    small = discuss.split("obviously small feature")[1].split("\n")[0]
+    assert "check for a big change in step 4" in small
+    assert discuss.split("\n4. **Ask**.")[1].startswith(" A big change first")
+    assert "park the feature on a big change" in discuss
+    assert "`BLOCKED` on a big change follows *A big change*" in build_text
+    # a discussion that settles the last point says so in the status, or the feature is never started
+    written = discuss.split("7. **Write the sheet**")[1].split("\n8. ")[0]
+    assert written.index("Remove the points settled") < written.index("an `idea` becomes `planned`") < written.index('--save "discuss')
 
 
 def check_agents(_: Repo) -> None:
@@ -2357,6 +2518,9 @@ def check_skill_files(repo: Repo) -> None:
         # the file of another tool names it, to say what it is there
         own = file.name in ("SKILL.md", *layers)
         assert own or "CLAUDE_SKILL_DIR" not in text, name
+        if file.name != "SKILL.md" or file.parent != folder:  # who names them says where they are
+            known = "`build.md`" in text or "/build.md`" in text or "in the file it gives for them" in text
+            assert known or not re.search(r"\*(?:Start|Deliver)\*", text), name
         for path in re.findall(re.escape(mark) + r"/([\w./]+)", text):
             assert (file.parent / path).is_file(), f"{name} sends to {path}"
         # *Section* in `file`: that section is in that file, and not in the one it was in before
@@ -2368,7 +2532,25 @@ def check_skill_files(repo: Repo) -> None:
     # every tool reads AGENTS.md but Claude Code: no other pointer is made
     assert "`GEMINI.md`" not in "".join((folder.parent / name / "SKILL.md").read_text(encoding="utf-8") for name in ("azimut", "new"))
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
-    named = set(re.findall(r"^\| \*[\w ]+\* \| `(\w+\.md)` \|", main, re.M))
+    # loaded by every command, so it keeps some room: what only one phase needs goes in the file of that phase
+    assert len(main.encode()) < 20_500, "SKILL.md is too long: see its Map of the phases"
+    phases = main.split("## Map of the phases\n")[1].split("\n## ")[0]
+    sent = re.findall(r"^\| (\w+) : (.+?) \|", phases, re.M)
+    assert [phase for phase, _ in sent] == ["Frame", "Architecture", "Discuss", "Start", "Deliver", "Release"], sent
+    for phase, files in sent:
+        for name in re.findall(r"`(.+?)`", files):
+            path = f"../{name.removeprefix('azimut:')}/SKILL.md" if name.startswith("azimut:") else name
+            assert (folder / path).is_file(), f"{phase} sends to {name}"
+    rows = re.findall(r"^\| (\*.+?\*) \| `(\w+\.md)` \| (.*)", main, re.M)
+    named = {path for _, path, _ in rows}
+    for sections, path, _ in rows:  # one file may hold several, and none stays here too
+        for section in re.findall(r"\*([\w ]+)\*", sections):
+            heading = rf"^(?:#+ {section}$|\*\*{section}\*\* :)"
+            assert re.search(heading, (folder / path).read_text(encoding="utf-8"), re.M), f"no {section} in {path}"
+            assert not re.search(heading, main, re.M), f"{section} is in {path} and in SKILL.md"
+    (before,) = (when for sections, _, when in rows if sections == "*Start*, *Deliver*")
+    for word in ("building, delivering or improving anything", "a fix", "in autopilot", "active feature"):
+        assert word in before, word
     assert named == {file.name for file in folder.glob("*.md")} - {"SKILL.md", "codex_autopilot.md", "antigravity_autopilot.md", *layers}, named
     for file in folder.parent.glob("*/SKILL.md"):  # before anything else in the skill
         first = re.search(r"^# .*\n\n(.*)", file.read_text(encoding="utf-8"), re.M)[1]
@@ -2928,12 +3110,16 @@ def check_clean(repo: Repo) -> None:
         return Path(done.stdout.removesuffix("\n"))
 
     # named for who reads, and as the rule of Antigravity wants
-    made = [folder("--folder", "a", kind) for kind in ("brief", "s1", "r2", "tmp", "brief")]
+    models = (script / "models.md").read_text(encoding="utf-8")
+    (tester,) = re.findall(r"`(\w+)` for the tester", models)
+    assert tester not in ("s1", "r2", "tmp") and azimut.GUARDED.fullmatch(tester)
+    assert models.index("even on no answer") < models.index("compared with `diff`") < models.index("outside its sandbox")
+    made = [folder("--folder", "a", kind) for kind in ("brief", "s1", "r2", "tmp", "brief", tester)]
     made += [folder("--copy", "a"), folder("--clone", "a")]
-    kinds = ["brief", "s1", "r2", "tmp", "brief", "copy", "clone"]
+    kinds = ["brief", "s1", "r2", "tmp", "brief", tester, "copy", "clone"]
     for path, kind in zip(made, kinds, strict=True):
         # a rule of Antigravity opens the first one: what no tool must write is in the other
-        place = "azimut_guarded" if kind in ("s1", "r2", "tmp") else "azimut_copies"
+        place = "azimut_guarded" if kind in ("s1", "r2", "tmp", tester) else "azimut_copies"
         assert path.parent == cache / place and path.stat().st_mode & 0o777 == 0o700, path
         title = "" if kind == "tmp" else "mon_projet_a_"
         assert re.fullmatch(rf"{title}[0-9a-f]{{16}}_{kind}_[a-z0-9_]{{8}}", path.name), path
@@ -3013,7 +3199,7 @@ def check_clean(repo: Repo) -> None:
         if not os.access(cache / "azimut_copies", os.W_OK):  # root writes everywhere
             made = [folder("--folder", "a", "brief"), folder("--clone", "a")]
             assert {path.parent for path in made} == {tmp} and listed("a") == set(made)
-            for kind in ("s1", "r12", "tmp"):
+            for kind in ("s1", "r12", "tmp", tester):
                 done = ask(script, root, "--folder", "a", kind)
                 assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
             # what Claude Code left there cannot be deleted from that sandbox: said, not hidden
@@ -3042,7 +3228,7 @@ def check_clean(repo: Repo) -> None:
     typed = re.findall(r"--folder \"?<id>\"? ([^\s`]+)", "".join(texts.values()))
     assert sorted(typed) == ["<n>", "brief", "roadmap", "tmp"], typed
     assert all(re.fullmatch(azimut.KIND, kind) for kind in typed if kind != "<n>")
-    deliver = re.search(r"^\*\*Deliver\*\*(?:.*\n)*?(?=\n)", texts["SKILL.md"], re.M)[0]
+    deliver = texts["build.md"].split("## Deliver\n")[1]
     assert deliver.index('--save "deliver <id>"') < deliver.index("--clean <id>")
     assert "only this session" in deliver and "naming anything left" in deliver
     assert "self-reported" in texts["models.md"]
@@ -5324,6 +5510,7 @@ if __name__ == "__main__":
         check_architecture,
         check_architecture_draft,
         check_new_project,
+        check_before_build,
         check_architecture_later,
         check_choices,
         check_older_projects,
@@ -5331,6 +5518,8 @@ if __name__ == "__main__":
         check_session,
         check_harness,
         check_antigravity,
+        check_delivery,
+        check_protections,
         check_agents,
         check_paseo_behind,
         check_each_project,

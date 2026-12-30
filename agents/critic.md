@@ -39,7 +39,7 @@ Model : <the exact ID your environment gives you, or unknown>
 
 The user is about to choose. What is above holds, except this.
 
-**The goal** is to say where this architecture would fail them before they say yes. For a new project, read `roadmap/architecture.md`. For a big change, judge only the choice named in the brief, in the architecture or the feature's sheet. Check the cost of leaving what the code uses today. In both cases read the releases and features of `roadmap.toml` and the constraints of `AGENTS.md`.
+**The goal** is to say where this architecture would fail them before they say yes. For a new project, read `roadmap/architecture.md`. For a big change, judge only the choice named in the brief, in the architecture or the feature's sheet; if the brief asks for the sheet too, judge it in the same answer, with the questions above. Check the cost of leaving what the code uses today. In both cases read the releases and features of `roadmap.toml` and the constraints of `AGENTS.md`.
 
 **The questions**, for each choice then for the whole:
 - **Breaks** : the feature or the release that the recommended option cannot carry, or only at a cost its table does not say; two choices that do not go together.

@@ -10,9 +10,9 @@ In Codex, first read `../azimut/codex.md`, in Antigravity `../azimut/antigravity
 
 1. Run `python3 ${CLAUDE_SKILL_DIR}/../azimut/azimut.py <project> --progress`. No page is opened: `/azimut` does that.
 2. If a feature is active, read its sheet, `git log --oneline -5` and `git status` : the sheet and git hold everything the last conversation knew. Files not committed
-   are work that stopped halfway, or that another session still open is doing, in Claude Code or in another tool: say what they are. *Start* and *Deliver* ask before touching them.
+   are work that stopped halfway, or that another session still open is doing, in Claude Code or in another tool: say what they are. *Start* and *Deliver* in `${CLAUDE_SKILL_DIR}/../azimut/build.md` ask before touching them: read that file before you go on with them.
    **Architecture: draft** in the output: nothing is built before the user's yes. Go on with *From the draft to the yes* in `${CLAUDE_SKILL_DIR}/../azimut/architecture.md`; when `AGENTS.md` has a line `azimut-mvp-...`, with the single discussion of *In autopilot* in `${CLAUDE_SKILL_DIR}/../new/SKILL.md`, whose yes lets the autopilot go on.
-   Approved, but `git ls-files` shows nothing that runs: the skeleton comes before any feature, step 6 of `azimut:new`.
+   Approved, but `git ls-files` shows nothing that runs: the skeleton comes before any feature, steps 6 and 7 of `azimut:new`.
 3. **Decided without you** in the output: choices made in autopilot that the user has not seen. Say how many, in how many features, and offer to go through them
    now, one feature at a time: *Review*, under *Autopilot* in `${CLAUDE_SKILL_DIR}/../azimut/autopilot.md`. Never as one long list.
 4. **New in Azimut** in the output: what this project has not settled. Say each one with the lines under it and the command that settles them; until then, a choice changes nothing.

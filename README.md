@@ -79,6 +79,8 @@ next command. `/azimut:progress` then picks the work up where it stopped, from t
 
 A new project has no code before you have seen its whole architecture and said yes to it. The page shows a drawing, then a table for each choice that shapes the project (language, storage, hosting, login, outside services): the options side by side, for, against, cost a month with its source, what it depends on, how hard it is to leave. Another model attacks it first, and its serious objections are shown with their answers. You settle the choices one by one, then the whole; until then, a hook refuses the code.
 
+Then comes a skeleton that runs, and `/azimut start` on the first feature: it was just discussed, so it is not discussed again. If a point of it is still open, `/azimut:discuss` settles that point only.
+
 Later, a feature that brings another database, a paid service, or another way to log in stops until you have settled that choice, in every project. The others stay as they are. In autopilot, that feature waits for you and the next one goes on.
 
 **In a project already there**, `/azimut architecture` draws it from the code, with its weak points in plain words. It changes nothing in the code and blocks nothing: a weak point becomes a feature only if you want it.
@@ -200,6 +202,8 @@ goal = "A whole trip is kept, with its photos."
 
 Dates, versions and what is in production are never written by hand: they are read from git.
 
+**What was searched is kept.** A price, a limit, what a tool can do: the sheet concerned keeps the conclusion, its source and its date, and Claude reads it before searching again. Only a price, a limit or a version found more than a month ago is checked again.
+
 **Their history** is kept by Azimut in `.git/azimut`, a second repository that no push sends. When you come back from an old version that still had these files, they are put back at the next command. All the branches and worktrees share one roadmap. A hook refuses a push that would publish them.
 
 **What you lose with the disk.** Azimut copies them nowhere else: if the disk fails, or the project's folder is deleted, the roadmap, the sheets and their history are gone, unless your own backups hold them. A new clone has the code, not the roadmap.
@@ -241,12 +245,12 @@ feature/photos    ●─●               one branch per feature, deleted once m
 ## Agents
 
 The main conversation keeps the decisions, the roadmap and git. Claude calls an agent when it brings a fresh eye, parallel work, or a long read whose conclusion is
-all that matters: readers for a large codebase, one researcher per outside question, a fresh **builder** for each step of a feature, and, before a medium or large feature is delivered, two agents who have not seen how it was
-built: a **tester**, who tries it as you would and writes the missing tests, and a **reviewer**, who reads the diff. Neither fixes anything. The brief of an agent is the sheet of the feature. When the same check fails three times, Claude stops and asks you.
+all that matters. There are readers for a large codebase, one researcher per outside question still open and a fresh **builder** for each step. An agent's brief is the feature sheet. When the same check fails three times, Claude stops and asks you.
+
+**The order of a delivery** is the same for every medium or large feature. Azimut merges `dev` into the branch, runs the relay if you have one, then runs the whole test suite once. A fresh **tester** tries everything the sheet promises and writes the missing tests. Claude tries only what the tester could not, asking you only for what no tool can reach. Once the problems are fixed, any **reviewers** needed read the diff. Neither tester nor reviewer fixes the code.
 
 **A model for each role.** `/azimut choices` asks which model builds, tests and reviews, and with what effort: the one of the session, another Claude model, or another coding agent such as [Codex](https://github.com/openai/codex), installed and signed in.
-Recommended: the other tool reviews, Codex what Claude built and Claude what Codex built, because another model sees other mistakes. It looks for bugs and needless cost; security is always read by Claude. It can change nothing in the project, but **your code is then sent to OpenAI**, or to Anthropic from Codex and Antigravity, and in autopilot that starts before you have answered. A model that does not answer stops
-nothing: the one of the session takes over, and you are told why. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
+Recommended: the other tool reviews, Codex what Claude built and Claude what Codex built, because another model sees other mistakes. It looks for bugs and needless cost. It can change nothing in the project, but **your code is then sent to OpenAI**, or to Anthropic from Codex and Antigravity, and in autopilot that starts before you have answered. If a model for one of these roles does not answer, the session model takes over and you are told why. Security is always read by Claude, even on a small fix. The sheet of a delivered feature says who reviewed it, how many problems were reported and how many were true.
 
 **A relay.** `/azimut choices` also asks which models take each feature further once it is built, one after the other, as many as you list. Each one may change the code, the tests, even the
 approach, and fixes what it finds weak instead of reporting it; Claude keeps or undoes each pass, and keeps only what has a reason you would care about. The relay takes the place of the reviewer
@@ -256,7 +260,7 @@ works on a copy and only edits files; Claude runs the tests and brings back what
 **A model in the discussion.** In `/azimut choices`, choose how hard the first model of the relay should think about each sheet. Autopilot takes the recommended `discuss = "medium"` if unanswered.
 With the choice still pending, `discuss = "off"` or an empty relay, the discussion stays between you and Claude.
 The critic reads the sheet and code alongside Claude, looking for gaps, simpler designs and the assumption most worth testing. **The model's provider receives your code** (OpenAI for Codex). The critic gets none of your conversation and changes no files.
-Claude weighs the suggestions, tags those it uses with their origin, such as `(Codex)`, and says why it set the others aside. The sheet records the count. If the critic fails or takes over ten minutes, Claude continues without a substitute.
+Claude weighs the suggestions, tags those it uses with their origin, such as `(Codex)`, and says why it set the others aside. The sheet records the count. If the critic fails or takes over ten minutes, the discussion continues. An architectural choice still gets a fresh opinion.
 
 **A critic on request.** `/azimut improve <feature>` has an agent that did not build a delivered feature use it, in a copy of the project, read its code and return four leads at most: what each one changes, the case that shows why, what it costs. At least one removes something, if there is anything to remove.
 You can keep any of them or none. Run `/azimut start <feature>` to build the steps you kept. With autopilot on, Claude records its recommendations in `Decided alone` and starts building them without asking.
@@ -266,6 +270,7 @@ After delivery, the same `improve` command gives a second round on the result, n
 
 Everything is in [`skills/azimut`](skills/azimut): `azimut.py` reads the roadmap and git and writes a standalone HTML page in `~/.cache/azimut`. No server, no account,
 it sends nothing out of your computer, no dependency beyond the standard library.
+The rules Claude follows are beside it: `SKILL.md`, with a map of the phases from the idea to the release, and one file for each part read only when it is needed, such as `build.md` to build and deliver.
 
 ```bash
 python3 skills/azimut/azimut.py <project>          # the page

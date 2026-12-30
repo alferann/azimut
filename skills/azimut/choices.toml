@@ -33,6 +33,7 @@ asks_nothing = [
   "local_roadmap", # nothing to answer: --check and the page tell a project that commits its roadmap, until it converts
   "clean_up", # nothing to answer: only the folders made from now on are concerned
   "release_plan", # nothing to answer: a project without a [[release]] is as before
+  "workflow_review", # nothing to answer: the order of the work, and a sheet without Research is read as before
 ]
 
 [[choice]]

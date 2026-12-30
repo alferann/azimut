@@ -28,9 +28,9 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 
 1. **Check the ground** : uncommitted work, another session at work there (stop and say so), branches, what is on the server, existing git hooks, whether
    the repository is public. Work on a `feature/roadmap` branch, whose first commit adds to `.gitignore` the three lines of step 4 of `${CLAUDE_SKILL_DIR}/../new/SKILL.md`: the roadmap never enters git. If git already follows a `roadmap/` folder that is something else, ask before anything.
-2. **Read** : README, `AGENTS.md`, `CLAUDE.md`, the code's structure, `git log` by scope and by period. With GSD, `.planning/` : ROADMAP, STATE (blockers), REQUIREMENTS (v2,
+2. **Read** : README, `AGENTS.md`, `CLAUDE.md`, the code's structure, how it is deployed, `git log` by scope and by period. With GSD, `.planning/` : ROADMAP, STATE (blockers), REQUIREMENTS (v2,
    out of scope), todos, deferred items, reviews, the CONTEXT of each phase. Large project : one reader per part, each returning its features, the decisions worth
-   keeping and the concerns still open, never the files themselves.
+   keeping, the concerns still open and what the architecture of 7 needs (what it runs on, its deployment, its dependencies, its weak points with the code that shows them), never the files themselves.
 3. **Propose the parts**, two to six, as the user would name them, and the features in each : one per capability, not per phase, oversized ones split. Ask
    only where two splits are equally good.
 4. **Write** `roadmap.toml`, old commit scopes or phase numbers in `scopes`, and a sheet for what is active, planned, or carries decisions worth keeping. A few lines
@@ -39,7 +39,7 @@ The project keeps its code and its history; it gains `roadmap.toml`, the sheets 
 6. **Switch** : `azimut.py --hook`, and the method's section in `AGENTS.md` in place of the old ones (keep a copy of the old file), with the line on `azimut.toml` given at the top of `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md`. Instructions still in
    `CLAUDE.md` or `GEMINI.md` : move them to `AGENTS.md`, which Codex and Antigravity read as it is, then leave one line in its place, `@AGENTS.md` in `CLAUDE.md` (Claude Code then reads it even when a `CLAUDE.md` in a folder above would hide it), `@./AGENTS.md` in `GEMINI.md`. No `CLAUDE.md`: create it. Never a `GEMINI.md`. If git ignores one of them, it may hold something private: say so first, and never move it into a file that git follows without the user's go. Planning files stay untouched until the user
    validates, then are archived.
-   `azimut.toml` too: ask now every choice of `${CLAUDE_SKILL_DIR}/../azimut/choices.toml` that is not `optional`, but `architecture`, kept for 7, the option with `recommended = true` shown as the recommended one, as *Choices* of `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says; those without options are `"seen"` without a word, the project never worked otherwise. The answers come before the end of the conversion, and a go on the rest is not one of them. Nothing to write: no file.
+   `azimut.toml` too: ask its choices now, as *Choices* in `${CLAUDE_SKILL_DIR}/../azimut/choices.md` says, but `architecture`, kept for 7. The answers come before the end of the conversion.
 7. **Check** : `azimut.py --check` clean, test suite green, commit what git follows, `azimut.py --save "convert"`. Open the page and report what the conversion turned up : unpushed work, stale branches, open
-   concerns. Merge into `dev` when the user agrees. Last, ask the choice `architecture` : you have just read the code, so it is quick to draw now (*From the code* in `${CLAUDE_SKILL_DIR}/../azimut/architecture.md`). No answer: it stays pending, and nothing waits for it. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,
+   concerns. Merge into `dev` when the user agrees. Last, ask the choice `architecture` : it is quick to draw now, from what 2 brought back and without reading the code again (*From the code* in `${CLAUDE_SKILL_DIR}/../azimut/architecture.md`). No answer: it stays pending, and nothing waits for it. Then close the cycle as `${CLAUDE_SKILL_DIR}/../azimut/SKILL.md` says (*End of a cycle*) : `/clear`,
    then `/azimut:progress`.

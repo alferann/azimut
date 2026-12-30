@@ -13,6 +13,7 @@ Part of the Azimut method. `SKILL.md`, beside this file, is read first: the sect
    Then call each model named, in `models` and `relay`, `session` aside, once and for real, as *Models* says but with `Say only: hello` as the whole brief. One that does not answer: say why at once, and ask whether to keep it or name another.
    `other` is written, and shown, as it is, with the tool it is in this session: `settings` gives that one, and that one is called.
    A change without options is not a question: say what changed, it is then `"seen"`.
+   In a project new to Azimut (`azimut:new`, `azimut:convert`), it is `"seen"` without a word: that project never worked otherwise. There, a go on the rest is not an answer to these questions, and with nothing to write, no file.
 3. **Show** each setting with its answer. An `optional` one is shown with what applies meanwhile, and asked only if the user names it; its key taken out, it is as before.
 4. **Write** each answer in `azimut.toml`, "stay as before" included, above the first `[table]` unless it is one. The rest of the file stays as it is, keys Azimut does not know included. With it: the line of a `Decided alone` about that choice taken out, `autopilot` taken out of `roadmap.toml` if it is the one changed.
    `architecture` answered with "Draw it" is not written: draw it once the others are (*From the code* in `architecture.md`), and `roadmap.toml` says it is settled.
