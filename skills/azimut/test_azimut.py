@@ -3064,12 +3064,16 @@ def check_clean(repo: Repo) -> None:
         return Path(done.stdout.removesuffix("\n"))
 
     # named for who reads, and as the rule of Antigravity wants
-    made = [folder("--folder", "a", kind) for kind in ("brief", "s1", "r2", "tmp", "brief")]
+    models = (script / "models.md").read_text(encoding="utf-8")
+    (tester,) = re.findall(r"`(\w+)` for the tester", models)
+    assert tester not in ("s1", "r2", "tmp") and azimut.GUARDED.fullmatch(tester)
+    assert models.index("even on no answer") < models.index("compared with `diff`") < models.index("outside its sandbox")
+    made = [folder("--folder", "a", kind) for kind in ("brief", "s1", "r2", "tmp", "brief", tester)]
     made += [folder("--copy", "a"), folder("--clone", "a")]
-    kinds = ["brief", "s1", "r2", "tmp", "brief", "copy", "clone"]
+    kinds = ["brief", "s1", "r2", "tmp", "brief", tester, "copy", "clone"]
     for path, kind in zip(made, kinds, strict=True):
         # a rule of Antigravity opens the first one: what no tool must write is in the other
-        place = "azimut_guarded" if kind in ("s1", "r2", "tmp") else "azimut_copies"
+        place = "azimut_guarded" if kind in ("s1", "r2", "tmp", tester) else "azimut_copies"
         assert path.parent == cache / place and path.stat().st_mode & 0o777 == 0o700, path
         title = "" if kind == "tmp" else "mon_projet_a_"
         assert re.fullmatch(rf"{title}[0-9a-f]{{16}}_{kind}_[a-z0-9_]{{8}}", path.name), path
@@ -3149,7 +3153,7 @@ def check_clean(repo: Repo) -> None:
         if not os.access(cache / "azimut_copies", os.W_OK):  # root writes everywhere
             made = [folder("--folder", "a", "brief"), folder("--clone", "a")]
             assert {path.parent for path in made} == {tmp} and listed("a") == set(made)
-            for kind in ("s1", "r12", "tmp"):
+            for kind in ("s1", "r12", "tmp", tester):
                 done = ask(script, root, "--folder", "a", kind)
                 assert done.returncode and not done.stdout and "sandbox" in done.stderr, done
             # what Claude Code left there cannot be deleted from that sandbox: said, not hidden
