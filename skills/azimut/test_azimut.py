@@ -1885,6 +1885,9 @@ def check_delivery(_: Repo) -> None:
     assert "*Deliver*" in steps["4"]
     order = re.findall(r"^\d\. \*\*(.+?)\*\*", deliver, re.M)
     assert order == ["`dev`", "The relay", "The full test suite", "The tester", "The reviewers", "The merge"], order
+    (told,) = re.findall(r"^\| Deliver : .*", texts["SKILL.md"], re.M)  # the map gives the same order
+    places = [told.index(step) for step in ("`dev`", "relay", "suite", "tester", "reviewers", ", merge |")]
+    assert places == sorted(places), told
     agents = texts["subagents.md"]
     assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
     who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
@@ -2472,6 +2475,15 @@ def check_skill_files(repo: Repo) -> None:
     # every tool reads AGENTS.md but Claude Code: no other pointer is made
     assert "`GEMINI.md`" not in "".join((folder.parent / name / "SKILL.md").read_text(encoding="utf-8") for name in ("azimut", "new"))
     main = (folder / "SKILL.md").read_text(encoding="utf-8")
+    # loaded by every command, so it keeps some room: what only one phase needs goes in the file of that phase
+    assert len(main.encode()) < 20_500, "SKILL.md is too long: see its Map of the phases"
+    phases = main.split("## Map of the phases\n")[1].split("\n## ")[0]
+    sent = re.findall(r"^\| (\w+) : (.+?) \|", phases, re.M)
+    assert [phase for phase, _ in sent] == ["Frame", "Architecture", "Discuss", "Start", "Deliver", "Release"], sent
+    for phase, files in sent:
+        for name in re.findall(r"`(.+?)`", files):
+            path = f"../{name.removeprefix('azimut:')}/SKILL.md" if name.startswith("azimut:") else name
+            assert (folder / path).is_file(), f"{phase} sends to {name}"
     rows = re.findall(r"^\| (\*.+?\*) \| `(\w+\.md)` \| (.*)", main, re.M)
     named = {path for _, path, _ in rows}
     for sections, path, _ in rows:  # one file may hold several, and none stays here too

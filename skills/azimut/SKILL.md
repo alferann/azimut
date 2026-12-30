@@ -98,6 +98,19 @@ The critic of a discussion: `- discussion, codex/gpt-6.3-astra medium: 6 points,
 The page adds up the lines of the relay and of the discussions for each model: one left out or still running keeps its full name, the value asked for.
 The critic of a delivered feature, with its round: `- critique 1, claude-opus-5-5 high: 4 points, 2 kept`.
 
+## Map of the phases
+
+Each thing is done once, in its phase. A new rule goes in the file of the phase that does the work; what a phase takes as done, it does not search, ask or try again, unless that file says so.
+
+| Phase and file | Takes as done | Does | Leaves |
+| --- | --- | --- | --- |
+| Frame : `azimut:new`, `azimut:convert` | the user's notes, or the code and its history | what already exists, parts, features, releases, choices of Azimut | `roadmap.toml`, `azimut.toml`, sheets with their `Decisions` and `Research` |
+| Architecture : `architecture.md` | `Research`, the releases, what a conversion read | options and prices, the opponent, the user's yes | `roadmap/architecture.md`; for a new project, `azimut:new` then makes the skeleton |
+| Discuss : `azimut:discuss` | the sheet, `Research`, the architecture | the critic, what is missing, the questions still open, ideas | a sheet ready to build from |
+| Start : `build.md` | the sheet | one builder per step, who tests and tries its own | commits, steps ticked |
+| Deliver : `build.md` | the steps, the passes counted in `Reviews` | `dev` merged in, relay, whole suite, tester, reviewers, merge | the feature on `dev`, its sheet shortened |
+| Release : `release.md` | the features delivered | what the plan still misses, pre-production checks, the user's go | a tag on `main` |
+
 ## How much process
 
 | Size | Process |

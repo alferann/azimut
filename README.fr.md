@@ -79,6 +79,8 @@ commande suivante. `/azimut:progress` reprend ensuite le travail là où il s'es
 
 Un nouveau projet n'a pas de code avant que tu aies vu toute son architecture et dit oui. La page montre un schéma, puis un tableau pour chaque choix qui structure le projet (langage, stockage, hébergement, connexion, services extérieurs) : les options côte à côte, pour, contre, coût par mois avec sa source, de quoi cela dépend, s'il est difficile d'en sortir. Un autre modèle l'attaque d'abord, et ses objections sérieuses sont montrées avec leur réponse. Tu règles les choix un par un, puis l'ensemble ; d'ici là, un hook refuse le code.
 
+Viennent ensuite un squelette qui tourne, puis `/azimut start` sur la première feature : elle vient d'être discutée, elle ne l'est pas une deuxième fois. S'il y reste un point ouvert, `/azimut:discuss` ne règle que ce point.
+
 Plus tard, une feature qui amène une autre base de données, un service payant ou une autre façon de se connecter s'arrête jusqu'à ce que tu aies réglé ce choix, dans tous les projets. Les autres ne bougent pas. En autopilote, cette feature t'attend et la suivante avance.
 
 **Dans un projet déjà là**, `/azimut architecture` la dessine à partir du code, avec ses points faibles en mots simples. Rien ne change dans le code et rien n'est bloqué : un point faible ne devient une feature que si tu le veux.
@@ -202,6 +204,8 @@ goal = "Une sortie est gardée en entier, avec ses photos."
 
 Les dates, les versions et ce qui est en production ne s'écrivent jamais à la main : ils sont lus dans git.
 
+**Ce qui a été cherché est gardé.** Un prix, une limite, ce qu'un outil sait faire : la fiche concernée garde la conclusion, sa source et sa date, et Claude la lit avant toute nouvelle recherche. Seuls un prix, une limite ou une version trouvés il y a plus d'un mois sont vérifiés à nouveau.
+
 **Leur historique** est gardé par Azimut dans `.git/azimut`, un second dépôt qu'aucun push n'envoie. Quand tu reviens d'une ancienne version qui avait encore ces fichiers, ils sont remis à la commande suivante. Toutes les branches et tous les worktrees partagent une seule roadmap. Un hook refuse un push qui les publierait.
 
 **Ce que tu perds avec le disque.** Azimut ne les copie nulle part ailleurs : si le disque lâche, ou si le dossier du projet est supprimé, la roadmap, les fiches et leur historique sont perdus, sauf si tes propres sauvegardes les ont. Un nouveau clone a le code, pas la roadmap.
@@ -243,10 +247,12 @@ feature/photos    ●─●               une branche par feature, supprimée ap
 ## Agents
 
 La conversation principale garde les décisions, la roadmap et git. Claude appelle un agent quand il apporte un regard neuf, du travail en parallèle, ou une longue lecture
-dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure, un **constructeur** neuf pour chaque étape d'une feature,
+dont seule la conclusion compte : des lecteurs pour un grand dépôt, un chercheur par question extérieure encore ouverte, un **constructeur** neuf pour chaque étape d'une feature,
 et, avant de livrer une feature moyenne ou grande, deux agents qui n'ont pas vu comment elle a été construite :
 un **testeur**, qui l'essaie comme tu le ferais et écrit les tests manquants, et un **relecteur**, qui lit le diff. Aucun des deux ne corrige. Le brief d'un agent, c'est la fiche de la feature. Quand la même vérification échoue trois fois,
 Claude s'arrête et te demande.
+
+**L'ordre d'une livraison** est le même pour toute feature moyenne ou grande : `dev` est fusionnée dans la branche, le relais passe si tu en as un, toute la suite de tests tourne une fois, puis le testeur vérifie tout ce que la fiche promet, et les relecteurs lisent en dernier, une fois corrigé ce que le testeur a trouvé. On ne te demande d'essayer que ce qu'aucun outil n'atteint.
 
 **Un modèle par rôle.** `/azimut choices` demande quel modèle développe, teste et relit, et avec quel effort : celui de la session, un autre modèle de Claude, ou un autre agent de code comme [Codex](https://github.com/openai/codex), installé et connecté.
 Conseillé : l'autre outil relit, Codex ce que Claude a développé et Claude ce que Codex a développé, parce qu'un autre modèle voit d'autres erreurs. Il cherche les bugs et les coûts inutiles ; la sécurité est toujours relue par Claude. Il ne peut rien changer dans le projet, mais **ton code est alors envoyé à OpenAI**, ou à Anthropic depuis Codex et Antigravity, et en autopilote cela commence avant que tu aies répondu. Un modèle qui ne répond
@@ -270,6 +276,7 @@ Après livraison, la même commande `improve` donne un second tour sur le résul
 
 Tout est dans [`skills/azimut`](skills/azimut) : `azimut.py` lit la roadmap et git, et écrit une page HTML autonome dans `~/.cache/azimut`. Pas de serveur, pas de compte,
 il n'envoie rien hors de ton ordinateur, aucune dépendance en dehors de la bibliothèque standard.
+Les règles que Claude suit sont à côté : `SKILL.md`, avec une carte des phases de l'idée à la publication, et un fichier pour chaque partie lue seulement quand il le faut, comme `build.md` pour construire et livrer.
 
 ```bash
 python3 skills/azimut/azimut.py <projet>           # la page
