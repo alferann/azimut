@@ -1978,6 +1978,7 @@ def check_clean_up(_: Repo) -> None:
     assert len(rules[0]) == 1 and all(rule == rules[0] for rule in rules), rules
     (rule,) = rules[0]
     for said in ("outside the project and inside", "ignored by git or not", "by name", "caches stay",
+                 "fresh names", "note paths", "only files you made this phase", "only once it is empty, but for a `.gitignore` that git does not track",
                  "never delete a database, data, a dependency or an `.env`", "In doubt, leave the file and name it"):  # fmt: skip
         assert said in rule, said
     assert not any("anywhere outside the project" in text or "elsewhere outside the project" in text for text in texts)
@@ -1985,15 +1986,27 @@ def check_clean_up(_: Repo) -> None:
     start, deliver = build_text.split("## Start\n")[1].split("## Deliver\n")
     own = start.split(rule)[1]
     assert "`git status --short --ignored`" in own and "delete only what you can tie to that phase" in own
+    assert "in the worktree tested" in own
     assert "its check in *Models* comes first" in own and "`TMPDIR` there stays until the merge" in own
     assert "**Clean up**" in re.findall(r"^2\. .*", start, re.M)[0]
     assert "**Clean up**" in re.findall(r"^3\. .*", deliver, re.M)[0]
-    (stopped,) = re.findall(r"^- \*\*Failed or stopped halfway\*\* : .*", (folder / "subagents.md").read_text(encoding="utf-8"), re.M)
+    agents = (folder / "subagents.md").read_text(encoding="utf-8")
+    (stopped,) = re.findall(r"^- \*\*Failed or stopped halfway\*\* : .*", agents, re.M)
     assert "**Clean up** in *Start*" in stopped
+    assert "before any takeover" in stopped and "tool calls and results" in stopped and "outside the project" in stopped
+    # A pass that timed out must not take another session's untracked screenshot with it.
+    relay = agents.split("- **Relay** : ")[1].split("\n- **")[0]
+    assert "(`git reset --hard <sha>`, then its new files by name" in relay
     # the browser tool writes elsewhere, by the same command in both README
-    commands = [re.findall(r"^claude mcp add playwright .*", (root / name).read_text(encoding="utf-8"), re.M) for name in ("README.md", "README.fr.md")]
+    commands = []
+    for name, warning in (("README.md", "subfolders"), ("README.fr.md", "sous-dossiers")):
+        readme = (root / name).read_text(encoding="utf-8")
+        setup = readme.split("[Playwright MCP]")[1].split("\n## ")[0]
+        assert warning in setup and "claude mcp remove playwright" not in setup
+        commands.append(re.findall(r"^claude mcp add playwright .*", readme, re.M))
     assert len(commands[0]) == 1 and commands[0] == commands[1], commands
-    assert '--output-dir "$HOME/' in commands[0][0] and "--output-max-size " in commands[0][0]
+    assert '--output-dir "$HOME/.cache/playwright-mcp-output"' in commands[0][0]
+    assert commands[0][0].endswith(f"--output-max-size {200 * 1024**2}")
 
 
 def check_agents(_: Repo) -> None:
