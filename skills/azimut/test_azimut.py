@@ -1968,6 +1968,34 @@ def check_protections(_: Repo) -> None:
     assert written.index("Remove the points settled") < written.index("an `idea` becomes `planned`") < written.index('--save "discuss')
 
 
+def check_clean_up(_: Repo) -> None:
+    """Whoever tested deletes what it made, by one rule, and nothing that could be another session's."""
+    folder = Path(__file__).parent
+    root = folder.parents[1]
+    build_text = (folder / "build.md").read_text(encoding="utf-8")
+    texts = [build_text, *((root / f"agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "builder", "improver"))]
+    rules = [re.findall(r"^(?:- )?(\*\*Clean up\*\* : .*)", text, re.M) for text in texts]
+    assert len(rules[0]) == 1 and all(rule == rules[0] for rule in rules), rules
+    (rule,) = rules[0]
+    for said in ("outside the project and inside", "ignored by git or not", "by name", "caches stay",
+                 "never delete a database, data, a dependency or an `.env`", "In doubt, leave the file and name it"):  # fmt: skip
+        assert said in rule, said
+    assert not any("anywhere outside the project" in text or "elsewhere outside the project" in text for text in texts)
+    # the session: after a builder, its own suite, the tester, and for an agent that stopped
+    start, deliver = build_text.split("## Start\n")[1].split("## Deliver\n")
+    own = start.split(rule)[1]
+    assert "`git status --short --ignored`" in own and "delete only what you can tie to that phase" in own
+    assert "its check in *Models* comes first" in own and "`TMPDIR` there stays until the merge" in own
+    assert "**Clean up**" in re.findall(r"^2\. .*", start, re.M)[0]
+    assert "**Clean up**" in re.findall(r"^3\. .*", deliver, re.M)[0]
+    (stopped,) = re.findall(r"^- \*\*Failed or stopped halfway\*\* : .*", (folder / "subagents.md").read_text(encoding="utf-8"), re.M)
+    assert "**Clean up** in *Start*" in stopped
+    # the browser tool writes elsewhere, by the same command in both README
+    commands = [re.findall(r"^claude mcp add playwright .*", (root / name).read_text(encoding="utf-8"), re.M) for name in ("README.md", "README.fr.md")]
+    assert len(commands[0]) == 1 and commands[0] == commands[1], commands
+    assert '--output-dir "$HOME/' in commands[0][0] and "--output-max-size " in commands[0][0]
+
+
 def check_agents(_: Repo) -> None:
     """The header of each agent: its tools in Claude Code, and hidden from Antigravity."""
     tools = {"critic": "[Read, Grep, Glob]", "reviewer": "[Read, Grep, Glob, Bash]"}
@@ -5520,6 +5548,7 @@ if __name__ == "__main__":
         check_antigravity,
         check_delivery,
         check_protections,
+        check_clean_up,
         check_agents,
         check_paseo_behind,
         check_each_project,

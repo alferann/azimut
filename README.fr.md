@@ -48,6 +48,14 @@ Paseo garde sa propre copie d'Azimut : mettre à jour le plugin de Claude Code n
 paseo plugin update azimut
 ```
 
+Si tes agents testent dans un navigateur avec [Playwright MCP](https://github.com/microsoft/playwright-mcp), fais-lui écrire ses relevés de page, ses journaux et ses captures sans nom hors de tes projets. Dans Claude Code, depuis un terminal, après `claude mcp remove playwright -s user` si tu l'as déjà :
+
+```bash
+claude mcp add playwright -s user -- npx -y @playwright/mcp --output-dir "$HOME/.cache/playwright-mcp-output" --output-max-size 209715200
+```
+
+Dans un autre outil, donne-lui les deux mêmes options, le chemin écrit en entier. Au-delà de cette taille, ici 200 Mo, les fichiers les plus anciens partent. Une capture à qui l'on donne un nom va toujours à la racine du projet : l'agent qui l'a prise la supprime.
+
 ## Commandes
 
 | Commande | Ce qu'elle fait |

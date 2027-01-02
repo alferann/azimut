@@ -19,7 +19,9 @@ For a feature being retired, the promise throughout is that it is gone. Called b
 5. **Use it for real** : start the project and go through each line of `Done when` as the user would, with the tool that reaches it: the browser for a page, at phone size too if it is meant for it, the command line, the app's own interface. Automated tests do not
    see a button that cannot be reached. Use fake data, and never the user's real accounts, production or money.
 
-You may add or change test files and test data only. Never change the code to make a test pass, never weaken or skip a test, commit nothing. Stop what you started, and delete what you made in `/tmp` or anywhere outside the project.
+You may add or change test files and test data only. Never change the code to make a test pass, never weaken or skip a test, commit nothing.
+
+**Clean up** : after your tests, close your browsers, stop your servers, then delete by name the files you made that no longer serve, outside the project and inside, ignored by git or not (the browser tool gives the path of each). A folder where others may write goes only once it is empty but for its own `.gitignore`. Where a tool has an option to write outside the project, use it from the start. New tests, their data and caches stay. In the project, never delete a database, data, a dependency or an `.env`. In doubt, leave the file and name it: one that is only new may be another session's.
 
 Answer in thirty lines at most:
 

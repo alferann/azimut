@@ -13,9 +13,12 @@ Before any merge or change of branch, compare any snapshot as *Models* says. A p
 On an active feature, take its branch and merge `dev` into it before the first unticked step. One command goes to the end, with no `/clear` and no question between two steps:
 
 1. For each unticked step, however small, `azimut.py --save "<id>: before step <n>"`, then launch one `azimut:builder` and wait for it. Its brief: the sheet, the step, the branch, how to run the tests, whether the autopilot is on, the settings that concern it. Without `Steps`, build it yourself, or launch one builder for the whole sheet when `build` is not `"session"`.
-2. When it returns, do not take its word: `git log` and `git status`, its diff read, and `azimut.py --since <that save>`, which shows what it wrote in the roadmap: the step ticked, its decisions, nothing else. A line it marked `(answered by the user)` is taken out. The whole suite waits for *Deliver*. Say one line to the user, then go on with the next step.
+2. When it returns, do not take its word: `git log` and `git status`, its diff read, and `azimut.py --since <that save>`, which shows what it wrote in the roadmap: the step ticked, its decisions, nothing else. A line it marked `(answered by the user)` is taken out. The whole suite waits for *Deliver*. **Clean up**, below. Say one line to the user, then go on with the next step.
 3. `BLOCKED` on a big change follows *A big change* in `architecture.md`, including for a question from the relay. Otherwise ask the user with AskUserQuestion and write the answer in `Decisions`. Launch a new builder once settled. A step that only the user can do (a real device, an account) waits: do the others first.
 4. All steps ticked : go on with *Deliver*. A step still waits for the user : stop there and say exactly what to do.
+
+**Clean up** : after your tests, close your browsers, stop your servers, then delete by name the files you made that no longer serve, outside the project and inside, ignored by git or not (the browser tool gives the path of each). A folder where others may write goes only once it is empty but for its own `.gitignore`. Where a tool has an option to write outside the project, use it from the start. New tests, their data and caches stay. In the project, never delete a database, data, a dependency or an `.env`. In doubt, leave the file and name it: one that is only new may be another session's.
+This is for you too. After each test phase, yours or an agent's, look at `git status --short --ignored`, name in one line what looks like a leftover, and delete only what you can tie to that phase. When another tool wrote, its check in *Models* comes first, and the `TMPDIR` there stays until the merge.
 
 ## Deliver
 
@@ -23,7 +26,7 @@ Coming straight from *Start*, the branch is ready. Otherwise follow **Taking up 
 
 1. **`dev`** merged into the branch if it has moved, so that what is read and tested is what `dev` will be.
 2. **The relay**, or what is left of it, for a medium or large feature when `relay` lists models.
-3. **The full test suite**, once, by you, green: whoever comes next is told so.
+3. **The full test suite**, once, by you, green: whoever comes next is told so. Then **Clean up** (*Start*), as after the tester and your own checks.
 4. **The tester** : after a FAIL, what it found is fixed and it is called back: no reviewer before its PASS. It alone goes through `Done when`: you try only what it says it could not. Without one (a small feature, or none that answered), check every line yourself by using the feature, with the tool that reaches it (Playwright for a page, at phone size too; the command line; the app's own interface). Ask the user only for what no tool reaches, and say what that is.
 5. **The reviewers**, and what they found fixed. Wait for every required PASS before merging.
 6. **The merge** : sheet shortened with a real picture (fake data only), `Reviews` written, `Decided alone` kept until the user has seen it. Everything committed, merge `--no-ff` into `dev`, then `status = "done"` and `delivered`, `review` removed if settled, `azimut.py --save "deliver <id>"`, and delete the branch.

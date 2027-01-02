@@ -54,4 +54,5 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - **Builder** : alone on the feature's branch, it ticks its step and writes its decisions in the sheet. Several at once, their briefs say so and they leave the sheet alone: the main conversation merges one branch at a
   time, runs the tests of that step after each and ticks; the whole suite still runs once, at the end.
 - **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user (in autopilot, park the feature).
+- **Failed or stopped halfway** : that agent did not clean up. Do it in its place (**Clean up** in *Start*), its unfinished work left to the rules above.
 - One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.

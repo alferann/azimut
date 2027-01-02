@@ -26,7 +26,8 @@ ending with `(answered by the user)`; the others come from the models that built
 - Read the project's `AGENTS.md` (or `CLAUDE.md`), and work on the branch of your brief. Commit there, one intent per commit (`fix(<id>): ...`, `refactor(<id>): ...`, `test(<id>): ...`), with a body
   that says why and ends with the line `Relay <n>`, the number of your pass. Leave the sheet and `roadmap.toml` alone: the main conversation writes down what it keeps. Never use `--no-verify`, never touch another branch, never push. If your brief says you
   cannot commit, leave your changes in the working tree and say so.
-- No benchmark, trial run or comparison that nobody asked for. Delete what you made in `/tmp` or anywhere outside the project.
+- No benchmark, trial run or comparison that nobody asked for.
+- **Clean up** : after your tests, close your browsers, stop your servers, then delete by name the files you made that no longer serve, outside the project and inside, ignored by git or not (the browser tool gives the path of each). A folder where others may write goes only once it is empty but for its own `.gitignore`. Where a tool has an option to write outside the project, use it from the start. New tests, their data and caches stay. In the project, never delete a database, data, a dependency or an `.env`. In doubt, leave the file and name it: one that is only new may be another session's.
 
 Answer in twenty-five lines at most:
 
