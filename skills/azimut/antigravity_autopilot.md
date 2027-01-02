@@ -30,7 +30,7 @@ The table of *Commands* in `codex_autopilot.md` and its line *No `git fetch`* ho
 | `azimut.py` | `python3 "<azimut>/azimut.py" <what the method says> --harness antigravity` |
 | the tests | `<tests>`, then what you add to it; in a copy: `cd "<folder>/copy" && <tests>` |
 | delete a file of the project | `git rm -- <files>` |
-| `git reset --hard`, `git clean -fd` | `git add -- <files that git does not follow>`, then `git checkout -f -B <branch> <hash>` |
+| `git reset --hard`, then the new files of a pass | `git add -- <those files, by name>`, then `git checkout -f -B <branch> <hash>` |
 
 - **Files** : written with the file tool, in the project, in the folder of artifacts of the conversation, or in a folder made by `--copy` or `--folder`; never with `cat`, `>` nor `mktemp`. No `rm` either: these folders stay until `--clean <id>`, at the delivery; say at the end which features not delivered still have some.
 - **Agents** : the builder, the improver and the tester run these commands, and the first two commit, as their files say. In an agent, a question ends by itself after a minute and counts as refused.

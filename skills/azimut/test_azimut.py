@@ -1905,7 +1905,7 @@ def check_delivery(_: Repo) -> None:
     assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
     resumed = agents.split("Taken up again")[1].split("the relay is done")[0]
     # a line left there would have the next step, interrupted, deleted as if it were the pass
-    assert resumed.index("git clean -fd") < resumed.index("take its line out") < resumed.index("Only at step 2")
+    assert resumed.index("git reset --hard HEAD") < resumed.index("take its line out") < resumed.index("Only at step 2")
     assert resumed.index("Only at step 2 of *Deliver*") < resumed.index("merge of `dev`") < resumed.index("run that pass again")
     who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
     assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
@@ -1994,9 +1994,10 @@ def check_clean_up(_: Repo) -> None:
     (stopped,) = re.findall(r"^- \*\*Failed or stopped halfway\*\* : .*", agents, re.M)
     assert "**Clean up** in *Start*" in stopped
     assert "before any takeover" in stopped and "tool calls and results" in stopped and "outside the project" in stopped
-    # A pass that timed out must not take another session's untracked screenshot with it.
+    # A pass left out, or taken up again, must not take another session's untracked screenshot with it.
     relay = agents.split("- **Relay** : ")[1].split("\n- **")[0]
-    assert "(`git reset --hard <sha>`, then its new files by name" in relay
+    assert "(`git reset --hard <sha>`, then its new files by name" in relay and "(`git reset --hard HEAD`, then its new files by name" in relay
+    assert not any("git clean -fd" in path.read_text(encoding="utf-8") for path in folder.glob("*.md"))
     # the browser tool writes elsewhere, by the same command in both README
     commands = []
     for name, warning in (("README.md", "subfolders"), ("README.fr.md", "sous-dossiers")):
@@ -3722,7 +3723,7 @@ def check_antigravity_rules(repo: Repo) -> None:
     quoted = said | {
         "files": "a 'b c'", "file": "/home/u/artifacts/a", "folder": f"{said['copies']}/tmpa_1", "id": "a",
         "branch": "feature/a", "hash": "0" * 40, "hash of its parent": "1" * 40, "subject": "feat(a): b",
-        "body, on several lines": "one; $(two)\n`three` && four *", "files that git does not follow": "d",
+        "body, on several lines": "one; $(two)\n`three` && four *", "those files, by name": "d",
         "what the method says": "'/a b' --check",
     }  # fmt: skip
     section = text[text.index("## Commands"):text.index("## The rules")]
@@ -3763,7 +3764,7 @@ def check_antigravity_rules(repo: Repo) -> None:
     known = {rule[1] for rule in prefixes if rule[0] == "git"} | {"tag"}  # a release waits for the user
     from_codex = codex[codex.index("| For |"):codex.index("- **No worktree**")]
     known |= set(re.findall(r"`git ([a-z-]+)", section + from_codex))
-    replaced = {"clone": "not in a clone", "symbolic-ref": "the branch: `git rev-parse", "init": "`/azimut:new`"}
+    replaced = {"clone": "not in a clone", "clean": "the new files of a pass", "symbolic-ref": "the branch: `git rev-parse", "init": "`/azimut:new`"}
     for file in (*folder.glob("*.md"), *folder.parent.glob("*/SKILL.md"), *folder.parents[1].glob("agents/*.md")):
         if file.name.startswith("codex"):  # what is typed in Codex alone
             continue
