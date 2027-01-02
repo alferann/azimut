@@ -1998,6 +1998,8 @@ def check_clean_up(_: Repo) -> None:
     relay = agents.split("- **Relay** : ")[1].split("\n- **")[0]
     assert "(`git reset --hard <sha>`, then its new files by name" in relay and "(`git reset --hard HEAD`, then its new files by name" in relay
     assert not any("git clean -fd" in path.read_text(encoding="utf-8") for path in folder.glob("*.md"))
+    antigravity = (folder / "antigravity_autopilot.md").read_text(encoding="utf-8")
+    assert "then the new files of a pass | `git add -- <those files, by name>`, then `git checkout -f" in antigravity
     # the browser tool writes elsewhere, by the same command in both README
     commands = []
     for name, warning in (("README.md", "subfolders"), ("README.fr.md", "sous-dossiers")):
