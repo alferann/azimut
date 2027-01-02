@@ -22,7 +22,8 @@ Files not committed there are this step, interrupted: read them, then finish the
 
 **Done when** :
 - A test that fails without your change exists, and the tests of what you changed pass. The main conversation runs the whole suite once at delivery.
-- You used what you built for real, as its user would: in a browser (Playwright) if it has a page, on the command line, or with what the project offers. Fake data only, and nothing of it left in `/tmp` or elsewhere outside the project. What you could not try is said.
+- You used what you built for real, as its user would: in a browser (Playwright) if it has a page, on the command line, or with what the project offers. Fake data only. What you could not try is said.
+- **Clean up** : direct test output outside the project when possible. Choose fresh names and note paths as you go (see browser replies). After each test phase, close your browsers, stop your servers, then delete by name only files you made this phase and no longer need, outside the project and inside, ignored by git or not. A folder where others may write goes only once it is empty, but for a `.gitignore` that git does not track. New tests, their data and caches stay. In the project, never delete a database, data, a dependency or an `.env`. In doubt, leave the file and name it. A new file may be another session's.
 - The sheet, once the commit is made: the step ticked; what you decided and why in `Decisions` (if your brief says the autopilot is on, what the user would want to know goes in `Decided alone` instead,
   with what you set aside); the files in `Where in the code`. If your brief says that other builders work at the same time, or that you cannot commit, leave the sheet
   alone and return this instead; in the second case, you do not commit either.

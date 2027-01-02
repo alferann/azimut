@@ -1905,7 +1905,7 @@ def check_delivery(_: Repo) -> None:
     assert agents.split("- **Relay** : ")[1].startswith("launched by *Deliver* only, every step ticked and `dev` merged")
     resumed = agents.split("Taken up again")[1].split("the relay is done")[0]
     # a line left there would have the next step, interrupted, deleted as if it were the pass
-    assert resumed.index("git clean -fd") < resumed.index("take its line out") < resumed.index("Only at step 2")
+    assert resumed.index("git reset --hard HEAD") < resumed.index("take its line out") < resumed.index("Only at step 2")
     assert resumed.index("Only at step 2 of *Deliver*") < resumed.index("merge of `dev`") < resumed.index("run that pass again")
     who = re.findall(r"^\| (.+?) \| .*?`azimut:(improver|tester|reviewer)`", agents, re.M)
     assert who == [("Deliver, first", "improver"), ("Deliver, then", "tester"),
@@ -1966,6 +1966,50 @@ def check_protections(_: Repo) -> None:
     # a discussion that settles the last point says so in the status, or the feature is never started
     written = discuss.split("7. **Write the sheet**")[1].split("\n8. ")[0]
     assert written.index("Remove the points settled") < written.index("an `idea` becomes `planned`") < written.index('--save "discuss')
+
+
+def check_clean_up(_: Repo) -> None:
+    """Whoever tested deletes what it made, by one rule, and nothing that could be another session's."""
+    folder = Path(__file__).parent
+    root = folder.parents[1]
+    build_text = (folder / "build.md").read_text(encoding="utf-8")
+    texts = [build_text, *((root / f"agents/{name}.md").read_text(encoding="utf-8") for name in ("tester", "builder", "improver"))]
+    rules = [re.findall(r"^(?:- )?(\*\*Clean up\*\* : .*)", text, re.M) for text in texts]
+    assert len(rules[0]) == 1 and all(rule == rules[0] for rule in rules), rules
+    (rule,) = rules[0]
+    for said in ("outside the project and inside", "ignored by git or not", "by name", "caches stay",
+                 "fresh names", "note paths", "only files you made this phase", "only once it is empty, but for a `.gitignore` that git does not track",
+                 "never delete a database, data, a dependency or an `.env`", "In doubt, leave the file and name it"):  # fmt: skip
+        assert said in rule, said
+    assert not any("anywhere outside the project" in text or "elsewhere outside the project" in text for text in texts)
+    # the session: after a builder, its own suite, the tester, and for an agent that stopped
+    start, deliver = build_text.split("## Start\n")[1].split("## Deliver\n")
+    own = start.split(rule)[1]
+    assert "`git status --short --ignored`" in own and "delete only what you can tie to that phase" in own
+    assert "in the worktree tested" in own
+    assert "its check in *Models* comes first" in own and "`TMPDIR` there stays until the merge" in own
+    assert "**Clean up**" in re.findall(r"^2\. .*", start, re.M)[0]
+    assert "**Clean up**" in re.findall(r"^3\. .*", deliver, re.M)[0]
+    agents = (folder / "subagents.md").read_text(encoding="utf-8")
+    (stopped,) = re.findall(r"^- \*\*Failed or stopped halfway\*\* : .*", agents, re.M)
+    assert "**Clean up** in *Start*" in stopped
+    assert "before any takeover" in stopped and "tool calls and results" in stopped and "outside the project" in stopped
+    # A pass left out, or taken up again, must not take another session's untracked screenshot with it.
+    relay = agents.split("- **Relay** : ")[1].split("\n- **")[0]
+    assert "(`git reset --hard <sha>`, then its new files by name" in relay and "(`git reset --hard HEAD`, then its new files by name" in relay
+    assert not any("git clean -fd" in path.read_text(encoding="utf-8") for path in folder.glob("*.md"))
+    antigravity = (folder / "antigravity_autopilot.md").read_text(encoding="utf-8")
+    assert "then the new files of a pass | `git add -- <those files, by name>`, then `git checkout -f" in antigravity
+    # the browser tool writes elsewhere, by the same command in both README
+    commands = []
+    for name, warning in (("README.md", "subfolders"), ("README.fr.md", "sous-dossiers")):
+        readme = (root / name).read_text(encoding="utf-8")
+        setup = readme.split("[Playwright MCP]")[1].split("\n## ")[0]
+        assert warning in setup and "claude mcp remove playwright" not in setup
+        commands.append(re.findall(r"^claude mcp add playwright .*", readme, re.M))
+    assert len(commands[0]) == 1 and commands[0] == commands[1], commands
+    assert '--output-dir "$HOME/.cache/playwright-mcp-output"' in commands[0][0]
+    assert commands[0][0].endswith(f"--output-max-size {200 * 1024**2}")
 
 
 def check_agents(_: Repo) -> None:
@@ -3681,7 +3725,7 @@ def check_antigravity_rules(repo: Repo) -> None:
     quoted = said | {
         "files": "a 'b c'", "file": "/home/u/artifacts/a", "folder": f"{said['copies']}/tmpa_1", "id": "a",
         "branch": "feature/a", "hash": "0" * 40, "hash of its parent": "1" * 40, "subject": "feat(a): b",
-        "body, on several lines": "one; $(two)\n`three` && four *", "files that git does not follow": "d",
+        "body, on several lines": "one; $(two)\n`three` && four *", "those files, by name": "d",
         "what the method says": "'/a b' --check",
     }  # fmt: skip
     section = text[text.index("## Commands"):text.index("## The rules")]
@@ -3722,7 +3766,7 @@ def check_antigravity_rules(repo: Repo) -> None:
     known = {rule[1] for rule in prefixes if rule[0] == "git"} | {"tag"}  # a release waits for the user
     from_codex = codex[codex.index("| For |"):codex.index("- **No worktree**")]
     known |= set(re.findall(r"`git ([a-z-]+)", section + from_codex))
-    replaced = {"clone": "not in a clone", "symbolic-ref": "the branch: `git rev-parse", "init": "`/azimut:new`"}
+    replaced = {"clone": "not in a clone", "clean": "the new files of a pass", "symbolic-ref": "the branch: `git rev-parse", "init": "`/azimut:new`"}
     for file in (*folder.glob("*.md"), *folder.parent.glob("*/SKILL.md"), *folder.parents[1].glob("agents/*.md")):
         if file.name.startswith("codex"):  # what is typed in Codex alone
             continue
@@ -5520,6 +5564,7 @@ if __name__ == "__main__":
         check_antigravity,
         check_delivery,
         check_protections,
+        check_clean_up,
         check_agents,
         check_paseo_behind,
         check_each_project,

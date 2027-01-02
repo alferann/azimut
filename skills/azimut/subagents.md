@@ -38,9 +38,9 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
   is undone, and so is a test weakened or skipped. Its tests are not run again: the whole suite comes after the last pass. An approach it
   changed and you keep goes into `Decisions`. Its line in `Reviews` then gets its count, before the next pass.
   Every model listed passes, even after a pass that brought nothing; one that does not answer (*Models*) is left out, not taken over by the session, which already had its say, and leaves nothing behind:
-  the branch goes back to the commit of its line, what it did not commit removed (`git reset --hard <sha>`, then `git clean -fd`), and its line says `left out` with the reason.
+  the branch goes back to the commit of its line, what it did not commit removed (`git reset --hard <sha>`, then its new files by name: another session may have some there), and its line says `left out` with the reason.
   The improver's `Question`: its pass is arbitrated as usual, then the question is asked as in *Start*, step 3, or handled by *Autopilot* rule 6; what the answer changes is built before the next pass.
-  Taken up again (*Start*, **Taking up a branch**), a line still `started` is a pass that stopped. After the snapshot check, remove only what the pass did not commit (`git reset --hard HEAD`, then `git clean -fd`). Arbitrate its commits once from their own diffs
+  Taken up again (*Start*, **Taking up a branch**), a line still `started` is a pass that stopped. After the snapshot check, remove only what the pass did not commit (`git reset --hard HEAD`, then its new files by name; in doubt a file stays and is named). Arbitrate its commits once from their own diffs
   (`git log dev.. --grep='^Relay <n>$'`: `dev` may have been merged since). Then take its line out: nothing done later is mistaken for that pass. Only at step 2 of *Deliver*, after the merge of `dev`, run that pass again, with a new line. Then each model of `relay` that has no line yet, in its order (below the last `critique` line of `Reviews`, if there is one: those above are of an earlier delivery);
   the relay is done when every model has its count or `left out`.
   The relay takes the place of the reviewer for correctness, not of the tester nor of the reviewer for security. `relay` missing or empty, or every pass left out: no relay, the reviewer for correctness
@@ -54,4 +54,5 @@ a fresh eye, work in parallel, or a long read whose conclusion is all that matte
 - **Builder** : alone on the feature's branch, it ticks its step and writes its decisions in the sheet. Several at once, their briefs say so and they leave the sheet alone: the main conversation merges one branch at a
   time, runs the tests of that step after each and ticks; the whole suite still runs once, at the end.
 - **Stuck** : the same check failing twice means the approach is wrong, look for the cause instead of patching. A third time, stop and ask the user (in autopilot, park the feature).
+- **Failed or stopped halfway** : before any takeover, do **Clean up** in *Start* for the agent. Trace its output paths from its tool calls and results, even outside the project. Its unfinished work follows the rules above.
 - One level only, no agent reviewing a reviewer, four at once at most. Never an agent for what two tool calls settle.
